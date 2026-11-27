@@ -161,20 +161,20 @@ Before step 1, checked 2026-11-25:
   hosted orchestrator override then shows what that seat buys. It is
   not comparable with any hosted-seat result from before v0.25.5, when
   a keyed seat ignored its `timeout_seconds` and `options`.
-- **T1 has no recorded driver.** T1 is the ladder's first turn run
-  alone; the 2026-09-27 row (in the archive) names no script and no
-  run directory. Write the r=5 loop around
-  `benchmarks/agentic_serving/ladder_battery.sh`'s first turn, record
-  it, and read that script's header before the first run.
-- **The probe driver carries placeholder paths.**
-  `docs/plans/2026-09-11-daily-driver-probe/dd-turn.sh` hardcodes a
-  scratch directory and a virtualenv path that the history rewrite
-  neutralized; set both, and seed the repo from that directory's
-  README.
+- **The drivers exist and were run once each (2026-11-27).**
+  `docs/plans/2026-11-27-rebaseline/README.md` has the commands. In
+  `benchmarks/agentic_serving/`: `serve_local_seats.sh` starts a serve
+  on the committed serving project with an empty global config;
+  `seats_check.sh` fails unless every agentic seat is local;
+  `ladder_seed.sh` makes the ladder's fixture, verified against the
+  recorded hashes; `t1_battery.sh` repeats the ladder's first turn
+  (`LADDER_TURNS=1`) over fresh fixtures and classifies each from
+  workspace truth; `probe_battery.sh` runs the seven existing-repo asks
+  from the 2026-09-11 record. One T1 repetition and the probe's control
+  turn each ran end to end through real OpenCode. Those are not rows.
 - **Running it.** `opencode run` hangs when launched inside an agent's
   command sandbox; run it detached with the sandbox off. One serve per
-  tree, restarted before each gate. The 8B model is already in the
-  local model cache.
+  gate. The 8B model is already in the local model cache.
 
 The exit instrument is #182's: probe turns 1, 2, 3 and 6 convert to
 correct workspace truth while turn 7 and the 13-turn ladder hold.
