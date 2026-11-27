@@ -130,14 +130,17 @@ of 10 correct on llama-server against 3 of 8 on Ollama (2026-09-27),
 every miss traced to the 8B test-writer (tests with no import,
 self-contradicting expectations). Neither has been run since.
 
-0. **First, the unconfirmed-write claim (#155).** The serve answered
-   "Wrote todo.py." after the client refused the write (found
-   2026-11-27, `docs/plans/2026-11-27-pi-client-spike/`). "A write
-   happened" is derived from the tool call the serve emitted, not from
-   the client's result, in the ack, the fix chain, the history later
-   turns read, and the ledger the recap post-check trusts. A baseline
-   taken before this is fixed measures a serve that can claim a write
-   it did not make.
+0. **Done 2026-11-27, merged locally as `2db7e4f6`: the
+   unconfirmed-write claim (#155).** The serve answered "Wrote
+   todo.py." after the client refused the write
+   (`docs/plans/2026-11-27-pi-client-spike/`). A write now counts only
+   when the client's own result for that call is a recognized success
+   text, in the ack, the fix chain, the history later turns read, and
+   the recall ledger; anything else is answered "Write not confirmed
+   for <path>". Two independent review rounds; the first found that
+   OpenCode appends LSP diagnostics to its success text, which the
+   exact match would have read as a failed write. Live rows and what
+   was left open: `docs/plans/2026-11-27-unconfirmed-write-live/`.
 1. **Re-baseline (RIG, free).** T1 at r=5 and the 7-turn probe
    (`docs/plans/2026-09-11-daily-driver-probe/`) on current main with
    the llama-server backend, one row each. This is also #90's owed

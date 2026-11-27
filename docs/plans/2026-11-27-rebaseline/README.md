@@ -9,11 +9,12 @@ here yet; this file is how to take them.
 
 From the repo root, in a normal shell (not an agent's command sandbox:
 `opencode run` hangs there). Keep the run directory outside the repo and
-outside `/tmp`; copy the records here afterwards.
+outside `/tmp`, and outside any home directory: the client transcripts
+record absolute paths, and the records are copied here afterwards.
 
 ```sh
 B=benchmarks/agentic_serving
-RUN=$HOME/llm-orc-runs/2026-11-27-rebaseline
+RUN=/Users/Shared/llm-orc-runs/2026-11-27-rebaseline
 mkdir -p "$RUN"
 
 # 1. The serve: the committed serving project, an empty global config.

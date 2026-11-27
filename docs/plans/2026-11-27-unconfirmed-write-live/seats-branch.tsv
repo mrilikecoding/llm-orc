@@ -1,0 +1,6 @@
+profile	provider	model
+agentic-summarizer	llama-server	qwen3-0.6b
+agentic-tier-cheap-general	llama-server	qwen3-8b
+agentic-tier-cheap-summary	llama-server	qwen3-1.7b
+agentic-tier-escalated-general	llama-server	qwen3-14b
+agentic-tier-escalated-reasoning	llama-server	deepseek-r1-8b
