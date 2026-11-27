@@ -130,6 +130,14 @@ of 10 correct on llama-server against 3 of 8 on Ollama (2026-09-27),
 every miss traced to the 8B test-writer (tests with no import,
 self-contradicting expectations). Neither has been run since.
 
+0. **First, the unconfirmed-write claim (#155).** The serve answered
+   "Wrote todo.py." after the client refused the write (found
+   2026-11-27, `docs/plans/2026-11-27-pi-client-spike/`). "A write
+   happened" is derived from the tool call the serve emitted, not from
+   the client's result, in the ack, the fix chain, the history later
+   turns read, and the ledger the recap post-check trusts. A baseline
+   taken before this is fixed measures a serve that can claim a write
+   it did not make.
 1. **Re-baseline (RIG, free).** T1 at r=5 and the 7-turn probe
    (`docs/plans/2026-09-11-daily-driver-probe/`) on current main with
    the llama-server backend, one row each. This is also #90's owed
@@ -218,6 +226,14 @@ Recorded on the issues named; none is in the next tranche.
 - A symlinked script category that points outside the scripts
   directory is refused; a symlinked script file that points outside
   still runs.
+- **A second client (practitioner, 2026-11-27).** OpenCode stays the
+  client for the baseline, for comparability with the 2026-09 rows.
+  After it, Pi becomes the second client. The spike shows what stands
+  in the way: the serve asks for `glob` and `grep`, which Pi does not
+  ship (a small extension can register them); it sends OpenCode's
+  argument names (`filePath` where Pi's `write` takes `path`); and it
+  parses OpenCode's result text in about two dozen places. That is the
+  untested half of "the serve upgrades any client".
 
 ### Owed live rows
 
