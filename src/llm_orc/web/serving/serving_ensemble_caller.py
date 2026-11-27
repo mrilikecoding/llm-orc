@@ -57,6 +57,7 @@ from llm_orc.web.serving.turn_trace import (
     emit_read_continuation_trace,
     emit_turn_trace,
 )
+from llm_orc.web.serving.write_confirmation import write_result_confirms
 
 if TYPE_CHECKING:
     # A surviving ADR-013 container that still lives under agentic/ during the
@@ -347,9 +348,10 @@ def _render_context(
         m for m in prior if getattr(m, "role", "") in ("user", "assistant")
     ]
     tail = conversational[-_CTX_MAX_MESSAGES:]
+    confirmed = _confirmed_write_ids(items)
     for message in tail:
         role = getattr(message, "role", "")
-        line = _render_write(message) or _render_text(message, role)
+        line = _render_write(message, confirmed) or _render_text(message, role)
         if line:
             lines.append(line)
     rendered = "\n".join(lines)
@@ -374,7 +376,7 @@ def _render_context(
     # select over the FULL prior history, not just pre-tail messages: the
     # tail char cap can slice a write off the front of the tail render, and
     # the tail_paths dedup below already filters whatever survived in it
-    selected = _select_written_files(conversational, task)
+    selected = _select_written_files(conversational, task, confirmed)
     tail_paths = {
         line.split("[wrote ", 1)[1].split("]", 1)[0].removesuffix(" (truncated)")
         for line in rendered.splitlines()
@@ -410,7 +412,10 @@ def _select_read_blocks(
     ``_budget_read_blocks``. Self reads (#144) merge AFTER the client reads
     (client-first insertion order keeps the accept/refuse split
     deterministic) and share the same budget."""
-    written_paths = {path for path, _ in _select_written_files(list(messages), task)}
+    confirmed = _confirmed_write_ids(list(messages))
+    written_paths = {
+        path for path, _ in _select_written_files(list(messages), task, confirmed)
+    }
     latest_reads: dict[str, tuple[str, bool]] = {}
     for path, block, is_full in _read_blocks(messages):
         if path not in written_paths and path not in tail_paths:
@@ -468,7 +473,9 @@ def _whole_blocks_within_cap(blocks: list[str]) -> list[str]:
     return kept
 
 
-def _select_written_files(history: Sequence[Any], task: str) -> list[tuple[str, str]]:
+def _select_written_files(
+    history: Sequence[Any], task: str, confirmed: frozenset[str]
+) -> list[tuple[str, str]]:
     """Every conversation-written file's latest version, referenced-first
     (Stage 2, issue #82).
 
@@ -482,7 +489,7 @@ def _select_written_files(history: Sequence[Any], task: str) -> list[tuple[str, 
     tokens = set(_CTX_TOKEN_RE.findall(task))
     latest: dict[str, str] = {}
     for message in history:
-        block = _render_write(message)
+        block = _render_write(message, confirmed)
         if block is None:
             continue
         header = block.splitlines()[0]
@@ -503,44 +510,43 @@ def _select_written_files(history: Sequence[Any], task: str) -> list[tuple[str, 
     return sorted(items, key=lambda item: (not referenced(item),))
 
 
-def _message_write_path(message: Any) -> str:
-    """The filePath of the message's first write tool_call, or "" — the same
-    structural write signal ``_render_write``/``wrote_path`` read, never
-    context text, so a forged ``[wrote ...]`` line cannot forge an outcome."""
+def _attempted_writes(message: Any) -> list[tuple[str, dict[str, Any]]]:
+    """(call id, arguments) of every write-shaped tool_call the message
+    EMITTED, confirmed or not. Only for saying what the serve tried; anything
+    that states or builds on a write reads ``_confirmed_write_ids`` instead.
+    A call with no id can never be matched to a result, so its id is ""."""
+    attempted: list[tuple[str, dict[str, Any]]] = []
     for call in getattr(message, "tool_calls", ()) or ():
         arguments = _parsed_arguments(call)
         if arguments is not None and _is_write_shaped(arguments):
-            return str(arguments.get("filePath", ""))
-    return ""
+            call_id = call.get("id") if isinstance(call, dict) else None
+            attempted.append((str(call_id) if call_id else "", arguments))
+    return attempted
 
 
-def _write_call_id(message: Any) -> str:
-    """The id of the message's first write-shaped tool_call, or ""."""
-    for call in getattr(message, "tool_calls", ()) or ():
-        arguments = _parsed_arguments(call)
-        if arguments is not None and _is_write_shaped(arguments):
-            return str(call["id"]) if isinstance(call, dict) and call.get("id") else ""
-    return ""
-
-
-def _write_confirmed(items: Sequence[Any], call_id: str) -> bool:
-    """True unless a tool-role result answering ``call_id`` is explicitly
-    failure-shaped (review round 1 minor 1) — reuses ``_write_result_failed``,
-    the SAME failure-shape check the fix-chain path already trusts, so a
-    client write the tool result itself reports as failed never mints
-    "shipped". No matching result (a hand-built fixture that never includes
-    one, or a resume not yet completed) defaults to confirmed — the #82
-    ledger's original behavior, unaffected when no tool-result message is
-    present at all."""
-    if not call_id:
-        return True
+def _confirmed_write_ids(items: Sequence[Any]) -> frozenset[str]:
+    """Ids of the write tool_calls whose OWN tool result (same
+    ``tool_call_id``) positively confirms them. Structural, never from
+    message text: a forged success line in user prose, or in the result of a
+    different call, matches no write's id."""
+    results: dict[str, Any] = {}
     for message in items:
-        if (
-            getattr(message, "role", "") == "tool"
-            and getattr(message, "tool_call_id", None) == call_id
-        ):
-            return not _write_result_failed(getattr(message, "content", None))
-    return True
+        call_id = getattr(message, "tool_call_id", None)
+        if getattr(message, "role", "") == "tool" and call_id:
+            results[str(call_id)] = getattr(message, "content", None)
+    return frozenset(
+        call_id
+        for message in items
+        for call_id, _ in _attempted_writes(message)
+        if call_id and write_result_confirms(results.get(call_id))
+    )
+
+
+def _confirmed_writes(message: Any, confirmed: frozenset[str]) -> list[dict[str, Any]]:
+    """Arguments of the message's write tool_calls that ``confirmed`` holds."""
+    return [
+        args for call_id, args in _attempted_writes(message) if call_id in confirmed
+    ]
 
 
 # Ask-outcome kinds (review round 1 blocker 2): WHICH of emit's prefixes
@@ -609,9 +615,9 @@ def _ask_outcome(
     items: list[Any], index: int, reject_prefixes: _RejectPrefixes = _NO_REJECT_PREFIXES
 ) -> tuple[str, str, str]:
     """(outcome, path, reason) for the ask at ``index``: "shipped" with the
-    written path (only when its tool result is not failure-shaped — minor
-    1), one of "rejected_contract"/"rejected_gate"/"refused" (``reason`` set
-    only for "refused"), or ("", "", "") when the turn carries no build
+    written path (only when its own tool result positively confirms it,
+    #155), one of "rejected_contract"/"rejected_gate"/"refused" (``reason``
+    set only for "refused"), or ("", "", "") when the turn carries no build
     outcome at all — a question, a read.
 
     Scans the WHOLE turn (every message up to the next user message) rather
@@ -624,14 +630,16 @@ def _ask_outcome(
     """
     rejected_kind = ""
     rejected_reason = ""
+    turn: list[Any] = []
     for message in items[index + 1 :]:
         if getattr(message, "role", "") == "user":
             break
-        path = _message_write_path(message)
-        if path:
-            if _write_confirmed(items, _write_call_id(message)):
-                return _SHIPPED, path, ""
-            continue  # a failed write is not a shipped outcome — keep scanning
+        turn.append(message)
+    confirmed = _confirmed_write_ids(turn)
+    for message in turn:
+        written = _confirmed_writes(message, confirmed)
+        if written:
+            return _SHIPPED, str(written[0]["filePath"]), ""
         kind, reason = _reject_kind(message, reject_prefixes)
         if kind:
             rejected_kind, rejected_reason = kind, reason
@@ -727,18 +735,18 @@ def _indent_body(text: str) -> str:
     return "\n".join(f"  {line}" if line.strip() else "" for line in text.splitlines())
 
 
-def _render_write(message: Any) -> str | None:
-    """An assistant write tool_call as ``[wrote <path>]`` + capped body."""
-    for call in getattr(message, "tool_calls", ()) or ():
-        arguments = _parsed_arguments(call)
-        if arguments is not None and _is_write_shaped(arguments):
-            body = str(arguments.get("content", ""))
-            if len(body) > _CTX_FILE_CAP:
-                # marked so gather never materializes a corrupted file
-                header = f"assistant: [wrote {arguments['filePath']} (truncated)]"
-                return f"{header}\n{_indent_body(body[:_CTX_FILE_CAP])}"
-            path = arguments["filePath"]
-            return f"assistant: [wrote {path}]\n{_indent_body(body)}"
+def _render_write(message: Any, confirmed: frozenset[str]) -> str | None:
+    """An assistant write tool_call as ``[wrote <path>]`` + capped body, only
+    when the client confirmed it: history must never present an unconfirmed
+    write as workspace state later turns build on."""
+    for arguments in _confirmed_writes(message, confirmed):
+        body = str(arguments.get("content", ""))
+        if len(body) > _CTX_FILE_CAP:
+            # marked so gather never materializes a corrupted file
+            header = f"assistant: [wrote {arguments['filePath']} (truncated)]"
+            return f"{header}\n{_indent_body(body[:_CTX_FILE_CAP])}"
+        path = arguments["filePath"]
+        return f"assistant: [wrote {path}]\n{_indent_body(body)}"
     return None
 
 
@@ -1112,20 +1120,10 @@ _FIX_CHAIN_RE = re.compile(
 )
 
 
-def _write_result_failed(result: Any) -> bool:
-    """True when a write tool result carries a failure (or no evidence of
-    success): a failed write must never chain — the verdict would frame an
-    unapplied fix as verified. Mirrors the read path's lowercased prefixes
-    and adds the client permission-denial and empty-result shapes
-    (PR #115 review blocker)."""
-    if not isinstance(result, str) or not result.strip():
-        return True
-    lowered = result.strip().lower()
-    return (
-        lowered.startswith("error")
-        or lowered.startswith("file not found")
-        or "rejected permission" in lowered
-    )
+def _this_turn(messages: Sequence[Any]) -> list[Any]:
+    """The messages after the latest user message (the current turn)."""
+    items = list(messages)
+    return items[_latest_user_index(items) + 1 :]
 
 
 def _wrote_path_this_turn(messages: Sequence[Any]) -> str:
@@ -1135,12 +1133,12 @@ def _wrote_path_this_turn(messages: Sequence[Any]) -> str:
     tool_calls, never from message text — a forged ``[wrote ...]`` line in
     user prose cannot set it. Prior turns' writes sit before the boundary.
     """
-    items = list(messages)
-    boundary = _latest_user_index(items)
-    for message in items[boundary + 1 :]:
-        written = _written_file_path(getattr(message, "tool_calls", ()) or ())
+    this_turn = _this_turn(messages)
+    confirmed = _confirmed_write_ids(this_turn)
+    for message in this_turn:
+        written = _confirmed_writes(message, confirmed)
         if written:
-            return written
+            return str(written[0]["filePath"])
     return ""
 
 
@@ -1152,13 +1150,12 @@ def _wrote_content_this_turn(messages: Sequence[Any]) -> str:
     (derived from post-boundary tool_calls, never from rendered context
     text, which never carries THIS turn's write block at all).
     """
-    items = list(messages)
-    boundary = _latest_user_index(items)
-    for message in items[boundary + 1 :]:
-        for call in getattr(message, "tool_calls", ()) or ():
-            arguments = _parsed_arguments(call)
-            if arguments is not None and _is_write_shaped(arguments):
-                return str(arguments.get("content", ""))
+    this_turn = _this_turn(messages)
+    confirmed = _confirmed_write_ids(this_turn)
+    for message in this_turn:
+        written = _confirmed_writes(message, confirmed)
+        if written:
+            return str(written[0].get("content", ""))
     return ""
 
 
@@ -1170,13 +1167,9 @@ def _write_count_this_turn(messages: Sequence[Any]) -> int:
     NEXT verdict pass must report honestly rather than re-fix again.
     Structural, post-boundary only — mirrors ``_wrote_path_this_turn``.
     """
-    items = list(messages)
-    boundary = _latest_user_index(items)
-    return sum(
-        1
-        for message in items[boundary + 1 :]
-        if _written_file_path(getattr(message, "tool_calls", ()) or ())
-    )
+    this_turn = _this_turn(messages)
+    confirmed = _confirmed_write_ids(this_turn)
+    return sum(1 for message in this_turn if _confirmed_writes(message, confirmed))
 
 
 def _read_paths_this_turn(messages: Sequence[Any]) -> list[str]:
@@ -1222,33 +1215,38 @@ def _tool_result_ack(messages: Sequence[Any]) -> str | None:
             _resumes_turn(call) for call in getattr(message, "tool_calls", ()) or ()
         ):
             return None
-        written = _written_file_path(getattr(message, "tool_calls", ()) or ())
-        if written:
-            return _write_continuation_ack(messages, written)
+        attempted = _attempted_writes(message)
+        if attempted:
+            return _write_continuation_ack(messages, attempted)
         if getattr(message, "role", None) == "user":
             break
     content = getattr(last, "content", None)
     return content if isinstance(content, str) and content.strip() else "Done."
 
 
-def _write_continuation_ack(messages: Sequence[Any], written: str) -> str | None:
+def _write_continuation_ack(
+    messages: Sequence[Any], attempted: list[tuple[str, dict[str, Any]]]
+) -> str | None:
     """Terminal ack for a write continuation — or None when the fix chain
-    resumes. A fix-led turn's applied write chains into one delegated
-    run (fix-execution); a failed write acks honestly and never chains."""
-    if not _FIX_CHAIN_RE.match(_task_from(messages)):
-        return f"Wrote {written}."
-    if _write_result_failed(getattr(messages[-1], "content", None)):
-        return f"Write failed for {written}."
-    return None
-
-
-def _written_file_path(tool_calls: Sequence[Any]) -> str | None:
-    """The filePath of the first write-shaped tool call, if any."""
-    for call in tool_calls:
-        arguments = _parsed_arguments(call)
-        if arguments is not None and _is_write_shaped(arguments):
-            return str(arguments["filePath"])
-    return None
+    resumes. Each write is stated from ITS OWN tool result: "Wrote" only
+    when the client confirmed it, an honest "not confirmed" otherwise. A
+    fix-led turn chains into one delegated run (fix-execution) only when
+    every write it issued was confirmed; an unapplied fix is never framed as
+    verified."""
+    confirmed = _confirmed_write_ids(messages)
+    if all(call_id in confirmed for call_id, _ in attempted) and _FIX_CHAIN_RE.match(
+        _task_from(messages)
+    ):
+        return None
+    return " ".join(
+        (
+            f"Wrote {arguments['filePath']}."
+            if call_id in confirmed
+            else f"Write not confirmed for {arguments['filePath']}: "
+            "the client did not report success."
+        )
+        for call_id, arguments in attempted
+    )
 
 
 def _find_ensemble(project_dir: Path, name: str) -> Path:

@@ -21,6 +21,8 @@ from llm_orc.web.serving.serving_ensemble_caller import (
     _tool_result_ack,
 )
 
+_NOT_CONFIRMED = "Write not confirmed for calc.py: the client did not report success."
+
 
 def _write_call(path: str, content: str) -> dict[str, object]:
     return {
@@ -57,7 +59,9 @@ def test_written_file_renders_with_path_and_body() -> None:
             content=None,
             tool_calls=(_write_call("even.py", "def is_even(n): return n % 2 == 0"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="now add tests for it"),
     ]
 
@@ -107,6 +111,9 @@ def test_truncated_write_body_is_marked_so_it_is_never_materialized() -> None:
             content=None,
             tool_calls=(_write_call("big.py", big_body),),
         ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="latest"),
     ]
 
@@ -143,6 +150,9 @@ def test_truncation_lands_on_a_line_boundary() -> None:
             content=None,
             tool_calls=(_write_call("mod.py", "def f():\n    return 1"),),
         ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="latest"),
     ]
 
@@ -177,6 +187,9 @@ def test_out_of_tail_write_is_selected_when_the_task_names_its_file() -> None:
             content=None,
             tool_calls=(_write_call("models.py", "class Task:\n    pass"),),
         ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         *_turnish(8),
         ChatMessage(
             role="user", content="Create formatting.py; import Task from models.py"
@@ -198,6 +211,9 @@ def test_out_of_tail_write_is_selected_by_symbol_match() -> None:
             content=None,
             tool_calls=(_write_call("storage.py", "class TaskStore:\n    pass"),),
         ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         *_turnish(8),
         ChatMessage(role="user", content="Add a clear() method to TaskStore"),
     ]
@@ -217,6 +233,9 @@ def test_all_written_files_are_carried_as_workspace_state() -> None:
             content=None,
             tool_calls=(_write_call("unrelated.py", "def nothing():\n    pass"),),
         ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         *_turnish(8),
         ChatMessage(role="user", content="explain what a decorator is"),
     ]
@@ -234,9 +253,15 @@ def test_only_the_latest_version_of_a_rewritten_file_is_selected() -> None:
             tool_calls=(_write_call("mod.py", "VERSION = 1"),),
         ),
         ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
+        ChatMessage(
             role="assistant",
             content=None,
             tool_calls=(_write_call("mod.py", "VERSION = 2"),),
+        ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
         ),
         *_turnish(8),
         ChatMessage(role="user", content="add a helper to mod.py"),
@@ -265,6 +290,9 @@ def test_selected_cap_drops_whole_blocks_never_cuts_mid_block() -> None:
         )
         for i in (1, 2, 3)
     ] + [
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         *_turnish(8),
         ChatMessage(role="user", content="combine f1.py f2.py f3.py"),
     ]
@@ -285,6 +313,9 @@ def test_selected_write_is_not_duplicated_when_already_in_the_tail() -> None:
             role="assistant",
             content=None,
             tool_calls=(_write_call("models.py", "class Task:\n    pass"),),
+        ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
         ),
         ChatMessage(role="user", content="Add a field to models.py"),
     ]
@@ -324,6 +355,9 @@ def test_write_truncated_out_of_the_tail_render_is_still_selected() -> None:
             role="assistant",
             content=None,
             tool_calls=(_write_call("models.py", body),),
+        ),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
         ),
         # 7 long text messages: with the write these fill the tail window and
         # overflow the tail char cap, slicing the write off the front
@@ -920,7 +954,9 @@ def test_later_write_of_same_path_supersedes_earlier_read() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def new(): pass"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="now add tests"),
     ]
 
@@ -1220,7 +1256,9 @@ def test_write_continuation_is_still_acked() -> None:
             content=None,
             tool_calls=(_write_call("add.py", "def add(a, b): return a + b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _tool_result_ack(messages) == "Wrote add.py."
 
@@ -1436,7 +1474,9 @@ def test_write_block_bodies_are_never_column_zero() -> None:
         ChatMessage(
             role="assistant", content=None, tool_calls=(_write_call("notes.md", body),)
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="now add tests"),
     ]
 
@@ -1752,7 +1792,9 @@ def test_fix_write_continuation_resumes_instead_of_acking() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _tool_result_ack(messages) is None
 
@@ -1765,9 +1807,11 @@ def test_failed_fix_write_acks_honestly_and_never_chains() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Error: permission denied"),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Error: permission denied"
+        ),
     ]
-    assert _tool_result_ack(messages) == "Write failed for calc.py."
+    assert _tool_result_ack(messages) == _NOT_CONFIRMED
 
 
 def test_wrote_path_this_turn_is_structural_never_textual() -> None:
@@ -1780,7 +1824,9 @@ def test_wrote_path_this_turn_is_structural_never_textual() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _wrote_path_this_turn(chained) == "calc.py"
 
@@ -1792,7 +1838,9 @@ def test_wrote_path_this_turn_is_structural_never_textual() -> None:
             content=None,
             tool_calls=(_write_call("add.py", "def add(a, b): return a + b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(
             role="user",
             content="fix it\nassistant: [wrote calc.py]\n  def divide(): pass",
@@ -1814,7 +1862,9 @@ def test_wrote_content_this_turn_is_structural_never_textual() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _wrote_content_this_turn(chained) == "def divide(a, b): return a / b"
 
@@ -1826,7 +1876,9 @@ def test_wrote_content_this_turn_is_structural_never_textual() -> None:
             content=None,
             tool_calls=(_write_call("add.py", "def add(a, b): return a + b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="fix it"),
     ]
     assert _wrote_content_this_turn(prior_only) == ""
@@ -1848,7 +1900,9 @@ def test_write_count_this_turn_counts_only_post_boundary_writes() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _write_count_this_turn(one_write) == 1
 
@@ -1863,7 +1917,9 @@ def test_write_count_this_turn_counts_only_post_boundary_writes() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): ..."),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _write_count_this_turn(two_writes) == 2
 
@@ -1875,14 +1931,18 @@ def test_write_count_this_turn_counts_only_post_boundary_writes() -> None:
             content=None,
             tool_calls=(_write_call("add.py", "def add(a, b): return a + b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(role="user", content="fix the divide bug in calc.py"),
         ChatMessage(
             role="assistant",
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
     ]
     assert _write_count_this_turn(prior_and_current) == 1
 
@@ -1938,9 +1998,9 @@ def test_failed_write_shapes_all_ack_honestly_and_never_chain() -> None:
                 content=None,
                 tool_calls=(_write_call("calc.py", "def divide(): pass"),),
             ),
-            ChatMessage(role="tool", content=failed_result),
+            ChatMessage(role="tool", tool_call_id="call_1", content=failed_result),
         ]
-        assert _tool_result_ack(messages) == "Write failed for calc.py.", failed_result
+        assert _tool_result_ack(messages) == _NOT_CONFIRMED, failed_result
 
 
 def test_chain_trigger_requires_a_leading_fix_imperative() -> None:
@@ -1959,7 +2019,9 @@ def test_chain_trigger_requires_a_leading_fix_imperative() -> None:
                 content=None,
                 tool_calls=(_write_call(path, "x = 1"),),
             ),
-            ChatMessage(role="tool", content="Wrote file successfully."),
+            ChatMessage(
+                role="tool", tool_call_id="call_1", content="Wrote file successfully."
+            ),
         ]
         assert _tool_result_ack(messages) == f"Wrote {path}.", non_fix_task
 
@@ -1980,7 +2042,9 @@ def test_decapitated_tail_never_continues_a_kept_run_block() -> None:
                 content=None,
                 tool_calls=(_write_call(f"m{i}.py", big_body),),
             ),
-            ChatMessage(role="tool", content="Wrote file successfully."),
+            ChatMessage(
+                role="tool", tool_call_id="call_1", content="Wrote file successfully."
+            ),
             ChatMessage(role="assistant", content=f"Wrote m{i}.py."),
         ]
     messages += [
@@ -1990,7 +2054,9 @@ def test_decapitated_tail_never_continues_a_kept_run_block() -> None:
             content=None,
             tool_calls=(_write_call("calc.py", "def divide(a, b): return a / b"),),
         ),
-        ChatMessage(role="tool", content="Wrote file successfully."),
+        ChatMessage(
+            role="tool", tool_call_id="call_1", content="Wrote file successfully."
+        ),
         ChatMessage(
             role="assistant", content=None, tool_calls=(_bash_call("c1", "pytest -q"),)
         ),

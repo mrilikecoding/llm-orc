@@ -83,6 +83,15 @@ def _tool_write_result(text: str, call_id: str = "call_1") -> SimpleNamespace:
     )
 
 
+def _shipped_write(path: str, content: str) -> list[SimpleNamespace]:
+    """A write the client confirmed: the call and its own success result."""
+    call_id = f"call_{path}"
+    return [
+        _assistant_write(path, content, call_id),
+        _tool_write_result("Wrote file successfully.", call_id),
+    ]
+
+
 def _assistant_read_request(path: str) -> SimpleNamespace:
     call: dict[str, Any] = {
         "id": "call_read",
@@ -257,9 +266,9 @@ def test_ledger_prefers_an_eventual_write_over_an_earlier_reject_in_the_same_tur
 def test_ledger_still_lists_shipped_builds_unaffected_by_reject_prefixes() -> None:
     messages = [
         _user("build a todo app"),
-        _assistant_write("todo.py", "def add_item(): ..."),
+        *_shipped_write("todo.py", "def add_item(): ..."),
         _user("build a calculator"),
-        _assistant_write("calc.py", "def add(a, b): ..."),
+        *_shipped_write("calc.py", "def add(a, b): ..."),
         _user("what did I ask for?"),
     ]
 
@@ -287,10 +296,10 @@ def test_ledger_does_not_ship_a_write_whose_result_is_failure_shaped() -> None:
     assert ledger == []
 
 
-def test_ledger_ships_a_write_with_no_tool_result_present() -> None:
-    # Backward compat: a hand-built fixture (or any wire never carrying an
-    # explicit tool-result message) defaults to shipped — unchanged #82
-    # behavior, only an EXPLICIT failure disqualifies.
+def test_ledger_does_not_ship_a_write_with_no_tool_result_present() -> None:
+    # #155: a write is shipped only when the client's own result confirms
+    # it. Silence (a wire with no tool-result message for the call) is not
+    # confirmation; this used to default to shipped.
     messages = [
         _user("build a todo app"),
         _assistant_write("todo.py", "def add_item(): ..."),
@@ -299,16 +308,14 @@ def test_ledger_ships_a_write_with_no_tool_result_present() -> None:
 
     ledger = _recall_ledger(messages, _PREFIXES)
 
-    assert ledger == [
-        {"ask": "build a todo app", "outcome": "shipped", "index": 0, "path": "todo.py"}
-    ]
+    assert ledger == []
 
 
 def test_ledger_truncates_a_long_ask_with_a_marker_within_the_cap() -> None:
     # Minor 2: a truncated ask must never present as verbatim.
     messages = [
         _user("build a todo app " + "x" * 1000),
-        _assistant_write("todo.py", "def add_item(): ..."),
+        *_shipped_write("todo.py", "def add_item(): ..."),
         _user("what was the first thing I asked?"),
     ]
 
@@ -323,7 +330,7 @@ def test_ledger_truncates_a_long_ask_with_a_marker_within_the_cap() -> None:
 def test_previous_ask_reports_a_shipped_outcome() -> None:
     messages = [
         _user("build a todo app"),
-        _assistant_write("todo.py", "def add_item(): ..."),
+        *_shipped_write("todo.py", "def add_item(): ..."),
         _user("did you see my previous query?"),
     ]
 

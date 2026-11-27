@@ -754,6 +754,11 @@ def test_explain_of_a_visible_written_file_grounds_on_the_real_content(
                         }
                     ],
                 },
+                {
+                    "role": "tool",
+                    "tool_call_id": "call_1",
+                    "content": "Wrote file successfully.",
+                },
                 {"role": "user", "content": "explain add.py"},
             ],
             "tools": [_WRITE_TOOL],
@@ -833,7 +838,11 @@ def test_deferred_recall_vote_emits_the_honest_first_build_answer(
                         }
                     ],
                 },
-                {"role": "tool", "tool_call_id": "call_1", "content": "ok"},
+                {
+                    "role": "tool",
+                    "tool_call_id": "call_1",
+                    "content": "Wrote file successfully.",
+                },
                 {"role": "user", "content": "what was the earliest thing you built?"},
             ],
             "tools": [_WRITE_TOOL],
@@ -920,7 +929,11 @@ def test_deferred_recap_vote_emits_the_ledger_recap_never_a_guess(
                         }
                     ],
                 },
-                {"role": "tool", "tool_call_id": "call_1", "content": "ok"},
+                {
+                    "role": "tool",
+                    "tool_call_id": "call_1",
+                    "content": "Wrote file successfully.",
+                },
                 {"role": "user", "content": "can you list everything you've made?"},
             ],
             "tools": [_WRITE_TOOL],
