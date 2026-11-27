@@ -10,8 +10,13 @@
 #
 # Usage:
 #   LADDER_REPO=/path/to/fresh-scratch-repo LADDER_OUT=/path/to/out \
-#     [LADDER_MODEL=llm-orc/agentic] [LADDER_TIMEOUT=780] \
+#     [LADDER_MODEL=llm-orc/agentic] [LADDER_TIMEOUT=780] [LADDER_TURNS=13] \
 #     benchmarks/agentic_serving/ladder_battery.sh
+#
+#   LADDER_TURNS stops the conversation after that many turns (default: all
+#   of them). `LADDER_TURNS=1` is the T1 instrument: the first build turn
+#   alone, which t1_battery.sh repeats over fresh fixtures. The prompts stay
+#   here so the two cannot drift. ladder_seed.sh makes the fixture repo.
 #
 #   LADDER_MODEL selects the arm behind the same OpenCode client:
 #     arm 0 (the serve, free) : llm-orc/agentic          [default]
@@ -126,6 +131,9 @@ done
   || { echo "LADDER_OUT is not empty; move the prior run's artifacts aside first: $OUT"; exit 1; }
 MODEL=${LADDER_MODEL:-llm-orc/agentic}
 TIMEOUT=${LADDER_TIMEOUT:-780}
+TURNS=${LADDER_TURNS:-0}
+[[ "$TURNS" == <-> ]] \
+  || { echo "LADDER_TURNS must be a whole number of turns: $TURNS"; exit 1; }
 # The ground-truth runner. Must be able to run the fixture repo's suite; it is
 # the same command for every arm, so the truth it records is arm-independent.
 # Expanded with ${=PYTEST}: zsh does not word-split parameters, so a
@@ -170,6 +178,7 @@ echo "=== LADDER START: model=$MODEL repo=$REPO out=$OUT ==="
 capture_truth 0
 i=0
 for p in "${PROMPTS[@]}"; do
+  [ "$TURNS" -gt 0 ] && [ $i -ge "$TURNS" ] && break
   i=$((i+1))
   n=$(printf %02d $i)
   echo "=== TURN $i: $p ==="
