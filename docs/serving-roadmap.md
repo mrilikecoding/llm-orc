@@ -59,7 +59,7 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
-## State (2026-11-25 handoff)
+## State (2026-11-27 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -141,10 +141,21 @@ self-contradicting expectations). Neither has been run since.
    OpenCode appends LSP diagnostics to its success text, which the
    exact match would have read as a failed write. Live rows and what
    was left open: `docs/plans/2026-11-27-unconfirmed-write-live/`.
-1. **Re-baseline (RIG, free).** T1 at r=5 and the 7-turn probe
-   (`docs/plans/2026-09-11-daily-driver-probe/`) on current main with
-   the llama-server backend, one row each. This is also #90's owed
+1. **Done 2026-11-27: the re-baseline (RIG, free)**, on main
+   `da067eb7`, local seats, records in
+   `docs/plans/2026-11-27-rebaseline/`. This was also #90's owed
    regression gate.
+   - **T1: 0 correct of 5**, all five refused at the build gate,
+     151 to 177 s each. In four of five every test fails whatever the
+     code is (`assert False, "todo.py not found or function not
+     implemented"`), in both rounds; the fifth is a syntax error and
+     then self-contradicting expectations.
+   - **The probe: 3 of 7** (turns 2, 4, 7; it was 1 of 7). Turn 2, an
+     edit of an existing file, now ships the whole post-edit file and
+     is correct. Turn 4 is the seed fix. Turns 1 and 3 still route to
+     the tests seat and are refused; turn 5 still runs nothing; turn 6
+     now globs and reads, then hits the 780 s client timeout with
+     nothing written.
 2. **Diagnose T1 before touching the build round.** Every existing-repo
    slice rides on the build round, and it delivered nothing on this
    backend. Find what changed between backends for the test-writer seat

@@ -1,0 +1,267 @@
+{
+  "ensemble": "serving",
+  "status": "completed",
+  "has_errors": false,
+  "input": {
+    "data": "{\"task\": \"write a function that adds a todo item to a list in todo.py\", \"context\": \"assistant: [globbed py]\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\", \"wrote_path\": \"\", \"wrote_content\": \"\", \"write_count\": 0, \"recall_ledger\": [], \"previous_ask\": {\"ask\": \"\", \"outcome\": \"\", \"path\": \"\", \"reason\": \"\"}, \"self_reference\": true, \"read_paths\": []}"
+  },
+  "results": {
+    "classify": {
+      "response": "{\"target\": \"code-seat\", \"kind\": \"python_module\", \"file\": \"todo.py\", \"task\": \"write a function that adds a todo item to a list in todo.py\", \"dispatch_input\": \"Conversation so far:\\nassistant: [globbed py]\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\n\\nCurrent request: write a function that adds a todo item to a list in todo.py\", \"build\": true, \"needs_decider\": false, \"needs_files\": [], \"read_failed\": \"\", \"needs_run\": \"\", \"needs_glob\": \"\", \"glob_failed\": \"\", \"needs_self_files\": [], \"needs_grep\": \"\", \"defer_pick\": false, \"pick_input\": \"\", \"pick_menu\": {}, \"not_grounded\": \"\", \"not_grounded_reason\": \"\", \"recall_answer\": \"\", \"is_build_ask\": true, \"chain\": \"build\", \"step_index\": 3}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    },
+    "decide": {
+      "response": null,
+      "status": "skipped",
+      "model_substituted": false,
+      "outcome": "skipped_by_guard",
+      "has_errors": false
+    },
+    "pick": {
+      "response": null,
+      "status": "skipped",
+      "model_substituted": false,
+      "outcome": "skipped_by_guard",
+      "has_errors": false
+    },
+    "resolve": {
+      "response": "{\"target\": \"build-gated\", \"kind\": \"python_module\", \"file\": \"todo.py\", \"dispatch_input\": \"Conversation so far:\\nassistant: [globbed py]\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\n\\nCurrent request: write a function that adds a todo item to a list in todo.py\", \"build\": true, \"needs_files\": [], \"read_failed\": \"\", \"needs_run\": \"\", \"needs_glob\": \"\", \"glob_failed\": \"\", \"needs_self_files\": [], \"needs_grep\": \"\", \"picked\": \"\", \"not_grounded\": \"\", \"not_grounded_reason\": \"\", \"recall_answer\": \"\", \"is_build_ask\": true}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    },
+    "seat": {
+      "response": "{\"ensemble\": \"build-gated\", \"status\": \"completed\", \"has_errors\": false, \"input\": {\"data\": \"Conversation so far:\\nassistant: [globbed py]\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\n\\nCurrent request: write a function that adds a todo item to a list in todo.py\"}, \"results\": {\"round\": {\"response\": \"{\\\"output\\\": {\\\"status\\\": \\\"success\\\", \\\"primary\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"structured\\\": {\\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\"}, \\\"artifacts\\\": [{\\\"content_type\\\": \\\"text/x-python\\\", \\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"summary\\\": \\\"# todo.py\\\"}], \\\"diagnostics\\\": {\\\"ensemble\\\": \\\"build-gated\\\", \\\"accept\\\": false, \\\"accept_reason\\\": \\\"tests did not pass; tests inadequate to verify the requirement\\\", \\\"tests_pass\\\": false, \\\"tests_adequate\\\": false, \\\"held_round\\\": false, \\\"retry_input\\\": \\\"Conversation so far:\\\\nassistant: [globbed py]\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\\\n\\\\nCurrent request: write a function that adds a todo item to a list in todo.py\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\"}}, \\\"iterations\\\": 2, \\\"terminated\\\": \\\"exhausted\\\", \\\"has_errors\\\": false}\", \"status\": \"success\", \"model_substituted\": false, \"outcome\": \"succeeded\", \"has_errors\": false}, \"unwrap\": {\"response\": \"{\\\"status\\\": \\\"success\\\", \\\"primary\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"structured\\\": {\\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\"}, \\\"artifacts\\\": [{\\\"content_type\\\": \\\"text/x-python\\\", \\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"summary\\\": \\\"# todo.py\\\"}], \\\"diagnostics\\\": {\\\"ensemble\\\": \\\"build-gated\\\", \\\"accept\\\": false, \\\"accept_reason\\\": \\\"tests did not pass; tests inadequate to verify the requirement\\\", \\\"tests_pass\\\": false, \\\"tests_adequate\\\": false, \\\"held_round\\\": false, \\\"retry_input\\\": \\\"Conversation so far:\\\\nassistant: [globbed py]\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\\\n\\\\nCurrent request: write a function that adds a todo item to a list in todo.py\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\"}}\", \"status\": \"success\", \"model_substituted\": false, \"outcome\": \"succeeded\", \"has_errors\": false, \"agent_requests\": []}}, \"metadata\": {\"agents_used\": 2, \"started_at\": 1795820238.8161778, \"duration\": \"148.57s\", \"completed_at\": 1795820387.385707, \"usage\": {\"agents\": {}, \"totals\": {\"total_tokens\": 0, \"total_input_tokens\": 0, \"total_output_tokens\": 0, \"total_cost_usd\": 0.0, \"total_duration_ms\": 0, \"agents_count\": 0}}, \"adaptive_resource_management\": {\"adaptive_used\": false, \"management_type\": \"user_configured\", \"concurrency_decisions\": [], \"resource_metrics\": [{\"cpu_percent\": 0.0, \"memory_percent\": 80.8, \"circuit_breaker_state\": \"N/A\", \"measurement_point\": \"final_fallback\"}], \"execution_metrics\": {\"peak_cpu\": 0.0, \"avg_cpu\": 0.0, \"peak_memory\": 80.8, \"avg_memory\": 80.8, \"sample_count\": 1, \"raw_cpu_samples\": [0.0], \"raw_memory_samples\": [80.8]}, \"phase_metrics\": [{\"phase_index\": 0, \"phase_name\": \"phase_0\", \"agent_count\": 1, \"phase_start_time\": 1795820238.8161988, \"agent_names\": [\"round\"], \"start_time\": 1795820238.8162, \"duration_seconds\": 148.46657419204712, \"end_time\": 1795820387.2832289, \"agents_completed\": 1, \"peak_cpu\": 87.0, \"avg_cpu\": 0.9890871654083733, \"peak_memory\": 80.9, \"avg_memory\": 79.47831159917638, \"sample_count\": 1457}, {\"phase_index\": 1, \"phase_name\": \"phase_1\", \"agent_count\": 1, \"phase_start_time\": 1795820387.283286, \"agent_names\": [\"unwrap\"], \"start_time\": 1795820387.283286, \"duration_seconds\": 0.030536890029907227, \"end_time\": 1795820387.385588, \"agents_completed\": 1, \"peak_cpu\": 0.0, \"avg_cpu\": 0.0, \"peak_memory\": 0.0, \"avg_memory\": 0.0, \"sample_count\": 0}]}}, \"deliverable\": \"{\\\"status\\\": \\\"success\\\", \\\"primary\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"structured\\\": {\\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\"}, \\\"artifacts\\\": [{\\\"content_type\\\": \\\"text/x-python\\\", \\\"content\\\": \\\"# todo.py\\\\ndef add_todo(todo_list, item):\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    Adds a todo item to the provided list after validation.\\\\n\\\\n    Args:\\\\n        todo_list (list): List to append the todo item to.\\\\n        item (str): The todo item to add.\\\\n\\\\n    Raises:\\\\n        ValueError: If the item is not a string.\\\\n    \\\\\\\"\\\\\\\"\\\\\\\"\\\\n    if not isinstance(item, str):\\\\n        raise ValueError(\\\\\\\"Todo item must be a string\\\\\\\")\\\\n    todo_list.append(item)\\\", \\\"summary\\\": \\\"# todo.py\\\"}], \\\"diagnostics\\\": {\\\"ensemble\\\": \\\"build-gated\\\", \\\"accept\\\": false, \\\"accept_reason\\\": \\\"tests did not pass; tests inadequate to verify the requirement\\\", \\\"tests_pass\\\": false, \\\"tests_adequate\\\": false, \\\"held_round\\\": false, \\\"retry_input\\\": \\\"Conversation so far:\\\\nassistant: [globbed py]\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/calc.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/test_buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/buggy.py\\\\n  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-02/repo/metrics.py\\\\n\\\\nCurrent request: write a function that adds a todo item to a list in todo.py\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\\n\\\\n[Previous round rejected: tests did not pass; tests inadequate to verify the requirement. Executor report: test_add_todo_item_to_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_empty_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_to_existing_list: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\"; test_add_todo_item_raises_error_for_invalid_input: AssertionError: todo.py not found or function not implemented at: assert False, \\\\\\\"todo.py not found or function not implemented\\\\\\\". Regenerate, fixing the failing tests or wrong expectations.]\\\"}}\", \"execution_order\": [\"round\", \"unwrap\"]}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    },
+    "seat_contract": {
+      "response": "{\"seat_admitted\": true, \"seat_contract_reason\": \"\"}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    },
+    "shape": {
+      "response": "{\"build\": true, \"file\": \"todo.py\", \"content\": \"# todo.py\\ndef add_todo(todo_list, item):\\n    \\\"\\\"\\\"\\n    Adds a todo item to the provided list after validation.\\n\\n    Args:\\n        todo_list (list): List to append the todo item to.\\n        item (str): The todo item to add.\\n\\n    Raises:\\n        ValueError: If the item is not a string.\\n    \\\"\\\"\\\"\\n    if not isinstance(item, str):\\n        raise ValueError(\\\"Todo item must be a string\\\")\\n    todo_list.append(item)\", \"accept\": false, \"accept_reason\": \"tests did not pass; tests inadequate to verify the requirement\", \"seat_admitted\": true, \"seat_contract_reason\": \"\", \"needs_files\": [], \"read_failed\": \"\", \"needs_run\": \"\", \"needs_glob\": \"\", \"glob_failed\": \"\", \"needs_self_files\": [], \"needs_grep\": \"\", \"picked\": \"\", \"not_grounded\": \"\", \"not_grounded_reason\": \"\", \"recall_answer\": \"\", \"is_build_ask\": true, \"routing_failed\": \"\", \"seat_gate_failed\": \"\", \"seat_failed\": \"\"}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    },
+    "form_gate": {
+      "response": "{\"build\": true, \"file\": \"todo.py\", \"content\": \"# todo.py\\ndef add_todo(todo_list, item):\\n    \\\"\\\"\\\"\\n    Adds a todo item to the provided list after validation.\\n\\n    Args:\\n        todo_list (list): List to append the todo item to.\\n        item (str): The todo item to add.\\n\\n    Raises:\\n        ValueError: If the item is not a string.\\n    \\\"\\\"\\\"\\n    if not isinstance(item, str):\\n        raise ValueError(\\\"Todo item must be a string\\\")\\n    todo_list.append(item)\", \"valid\": true, \"reason\": \"ok\", \"accept\": false, \"accept_reason\": \"tests did not pass; tests inadequate to verify the requirement\", \"seat_admitted\": true, \"seat_contract_reason\": \"\", \"needs_files\": [], \"read_failed\": \"\", \"needs_run\": \"\", \"needs_glob\": \"\", \"glob_failed\": \"\", \"needs_self_files\": [], \"needs_grep\": \"\", \"picked\": \"\", \"not_grounded\": \"\", \"not_grounded_reason\": \"\", \"recall_answer\": \"\", \"is_build_ask\": true, \"routing_failed\": \"\", \"node_failed\": \"\", \"seat_gate_failed\": \"\", \"seat_failed\": \"\"}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    },
+    "emit": {
+      "response": "{\"finish\": true, \"content\": \"Another round needed: tests did not pass; tests inadequate to verify the requirement\"}",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false,
+      "agent_requests": []
+    }
+  },
+  "metadata": {
+    "agents_used": 9,
+    "started_at": 1795820238.4058912,
+    "duration": "149.46s",
+    "completed_at": 1795820387.866261,
+    "usage": {
+      "agents": {},
+      "totals": {
+        "total_tokens": 0,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 0,
+        "agents_count": 0
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 80.8,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 80.8,
+        "avg_memory": 80.8,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          80.8
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795820238.405941,
+          "agent_names": [
+            "classify"
+          ],
+          "start_time": 1795820238.405941,
+          "duration_seconds": 0.04938316345214844,
+          "end_time": 1795820238.508228,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 0.0,
+          "avg_memory": 0.0,
+          "sample_count": 0
+        },
+        {
+          "phase_index": 1,
+          "phase_name": "phase_1",
+          "agent_count": 0,
+          "phase_start_time": 1795820238.508346,
+          "agent_names": [],
+          "start_time": 1795820238.508346,
+          "duration_seconds": 2.7894973754882812e-05,
+          "end_time": 1795820238.610177,
+          "agents_completed": 0,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 0.0,
+          "avg_memory": 0.0,
+          "sample_count": 0
+        },
+        {
+          "phase_index": 2,
+          "phase_name": "phase_2",
+          "agent_count": 1,
+          "phase_start_time": 1795820238.610264,
+          "agent_names": [
+            "resolve"
+          ],
+          "start_time": 1795820238.610265,
+          "duration_seconds": 0.1894688606262207,
+          "end_time": 1795820238.799781,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 77.9,
+          "avg_memory": 77.9,
+          "sample_count": 1
+        },
+        {
+          "phase_index": 3,
+          "phase_name": "phase_3",
+          "agent_count": 1,
+          "phase_start_time": 1795820238.799859,
+          "agent_names": [
+            "seat"
+          ],
+          "start_time": 1795820238.79986,
+          "duration_seconds": 148.58613896369934,
+          "end_time": 1795820387.3864708,
+          "agents_completed": 1,
+          "peak_cpu": 100.0,
+          "avg_cpu": 0.8462645647703907,
+          "peak_memory": 80.9,
+          "avg_memory": 79.48012337217273,
+          "sample_count": 1459
+        },
+        {
+          "phase_index": 4,
+          "phase_name": "phase_4",
+          "agent_count": 1,
+          "phase_start_time": 1795820387.3866072,
+          "agent_names": [
+            "seat_contract"
+          ],
+          "start_time": 1795820387.3866072,
+          "duration_seconds": 0.17443609237670898,
+          "end_time": 1795820387.561095,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 80.8,
+          "avg_memory": 80.8,
+          "sample_count": 1
+        },
+        {
+          "phase_index": 5,
+          "phase_name": "phase_5",
+          "agent_count": 1,
+          "phase_start_time": 1795820387.5612092,
+          "agent_names": [
+            "shape"
+          ],
+          "start_time": 1795820387.5612092,
+          "duration_seconds": 0.03158283233642578,
+          "end_time": 1795820387.66321,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 0.0,
+          "avg_memory": 0.0,
+          "sample_count": 0
+        },
+        {
+          "phase_index": 6,
+          "phase_name": "phase_6",
+          "agent_count": 1,
+          "phase_start_time": 1795820387.663307,
+          "agent_names": [
+            "form_gate"
+          ],
+          "start_time": 1795820387.6633081,
+          "duration_seconds": 0.033492088317871094,
+          "end_time": 1795820387.763829,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 0.0,
+          "avg_memory": 0.0,
+          "sample_count": 0
+        },
+        {
+          "phase_index": 7,
+          "phase_name": "phase_7",
+          "agent_count": 1,
+          "phase_start_time": 1795820387.763934,
+          "agent_names": [
+            "emit"
+          ],
+          "start_time": 1795820387.763934,
+          "duration_seconds": 0.035732269287109375,
+          "end_time": 1795820387.8660731,
+          "agents_completed": 1,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 0.0,
+          "avg_memory": 0.0,
+          "sample_count": 0
+        }
+      ]
+    }
+  },
+  "deliverable": "{\"finish\": true, \"content\": \"Another round needed: tests did not pass; tests inadequate to verify the requirement\"}"
+}
