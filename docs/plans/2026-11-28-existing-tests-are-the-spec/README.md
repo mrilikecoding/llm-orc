@@ -106,3 +106,50 @@ Through the real chain with scripted seats:
 
 Exit: ladder turn 13 converts through real OpenCode (the seeded test
 green client-side); the rest of the ladder and the probe hold.
+
+## Result (2026-11-28, `live/`)
+
+Rows taken through real OpenCode 1.18.31 on the branch at `724630c0`
+(`live/commit.txt`), local seats, one serve start per battery. The
+commit that followed only narrows which files are held; its pins drive
+the ladder's shape through the whole chain.
+
+**Ladder turn 13 converts**, in both runs taken on this branch: the
+serve reads `buggy.py` and `test_buggy.py`, writes the guard the seeded
+test asks for, runs `pytest`, and reports `18 passed`; the seeded test
+is green client-side; 53 to 56 s, where the refusals took about five
+minutes.
+
+**The ladder: 11 of 13** in both runs, read against the strict rules by
+the session that ran it. Misses: turn 6 (`storage.py` refused after two
+rounds) and turn 7, which follows from it. Turn 6 passed in one run
+earlier the same day and failed in three.
+
+**The probe: 4 of 7** (turns 1, 2, 4, 7), unchanged; it has no fix-led
+turn with a test file in view.
+
+## Review record
+
+Three author-independent rounds, each of which found blockers.
+
+1. The executor's repairs for model-written tests (dropping a test that
+   calls an unbound name, stripping a bare assert, rewriting an
+   "inverted" expectation) ran on the user's file, so the gate accepted
+   candidates that fail it. Fixed: an existing-tests round runs the file
+   as written. Also: a stale test file from an earlier turn, pytest
+   marks the runner ignores, a same-named test file in another
+   directory.
+2. The runner is not pytest: tests it does not enumerate, fixtures
+   applied without a parameter, order dependence, classes. Fixed by
+   turning the rule around: a file is held only in a shape the runner is
+   known to judge as pytest does.
+3. Even such a file can pass the gate and fail pytest when its tests
+   share state. Not fixable by a rule on the file's shape; the claim was
+   corrected instead (the sandbox run is a pre-check, the client's run
+   is the judge), the divergence is pinned as known, and the exact gaps
+   the round named were closed.
+
+The rule is narrow by design. Parametrized tests, fixtures, classes, a
+module-level `Path(__file__)` and list constants all take the old path;
+an independent reviewer's estimate, not a measurement, is that it holds
+well under half of typical test files.

@@ -1,0 +1,42 @@
+{
+ "turn": 12,
+ "files": [
+  "buggy.py",
+  "calc.py",
+  "metrics.py",
+  "test_buggy.py",
+  "test_calc.py",
+  "test_metrics.py",
+  "test_todo.py",
+  "todo.py"
+ ],
+ "manifest": {
+  "buggy.py": "ad48e6dac4cafb2a3342bc3b1d60910a562317b7c04b4c6888ee5bc83e02b7e9",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_calc.py": "a78ce5b879270bc0c40e50c58ef069a4ac285914edcf0a9de1df74513df84c0b",
+  "test_metrics.py": "104792a8a02f82975000035f18a4276a0f6c0b94013ac2e66935c9b370b83f11",
+  "test_todo.py": "0448c6a11b48da2efdc7e40d324e81713ee99d0e399b0854f25ca064f50f57fc",
+  "todo.py": "6976496f1933788e33067d9b9bcf099a1c844dac24d837548b4d93ca631eb72f"
+ },
+ "post_manifest": {
+  "buggy.py": "ad48e6dac4cafb2a3342bc3b1d60910a562317b7c04b4c6888ee5bc83e02b7e9",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_calc.py": "a78ce5b879270bc0c40e50c58ef069a4ac285914edcf0a9de1df74513df84c0b",
+  "test_metrics.py": "104792a8a02f82975000035f18a4276a0f6c0b94013ac2e66935c9b370b83f11",
+  "test_todo.py": "0448c6a11b48da2efdc7e40d324e81713ee99d0e399b0854f25ca064f50f57fc",
+  "todo.py": "6976496f1933788e33067d9b9bcf099a1c844dac24d837548b4d93ca631eb72f"
+ },
+ "suite": {
+  "rc": 1,
+  "tail": "=================================== FAILURES ===================================\n___________________________ test_scale_empty_raises ____________________________\n\n    def test_scale_empty_raises():\n>       with pytest.raises(ValueError, match=\"no values\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntest_buggy.py:11: Failed\n=========================== short test summary info ============================\nFAILED test_buggy.py::test_scale_empty_raises - Failed: DID NOT RAISE <class ...\n1 failed, 17 passed in 0.03s"
+ },
+ "seeded": {
+  "rc": 1,
+  "tail": ">       with pytest.raises(ValueError, match=\"no values\"):\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       Failed: DID NOT RAISE <class 'ValueError'>\n\ntest_buggy.py:11: Failed\n=========================== short test summary info ============================\nFAILED test_buggy.py::test_scale_empty_raises - Failed: DID NOT RAISE <class ...\n1 failed, 1 passed in 0.01s"
+ },
+ "oracle": null
+}
