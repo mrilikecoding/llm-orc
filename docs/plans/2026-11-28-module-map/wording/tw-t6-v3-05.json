@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos():\n    from storage import save_todos\n    import os\n    import json\n\n    test_data = {\"todos\": [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]}\n    filename = \"test_todos.json\"\n    save_todos(test_data, filename)\n    assert os.path.exists(filename)\n    with open(filename, \"r\") as f:\n        data = json.load(f)\n    assert data == test_data\n    os.remove(filename)\n\ndef test_load_todos():\n    from storage import load_todos\n    import os\n    import json\n\n    test_data = {\"todos\": [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]}\n    filename = \"test_todos.json\"\n    with open(filename, \"w\") as f:\n        json.dump(test_data, f)\n    loaded_data = load_todos(filename)\n    assert loaded_data == test_data\n    os.remove(filename)\n\ndef test_load_todos_missing_file():\n    from storage import load_todos\n    try:\n        load_todos(\"nonexistent_file.json\")\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_invalid_data():\n    from storage import save_todos\n    try:\n        save_todos(None, \"test_todos.json\")\n        assert False, \"expected exception\"\n    except TypeError:\n        pass",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795892524.5708249,
+    "duration": "17.61s",
+    "completed_at": 1795892542.183844,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 750,
+          "output_tokens": 307,
+          "total_tokens": 1057,
+          "cost_usd": 0.0,
+          "duration_ms": 17611,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 750,
+          "eval_count": 307,
+          "prompt_eval_duration_ns": 68924000,
+          "eval_duration_ns": 17495606000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795892524.5710971,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 89.1,
+          "sample_count": 3,
+          "peak_cpu": 21.4,
+          "avg_cpu": 7.133333333333333,
+          "peak_memory": 89.9,
+          "avg_memory": 89.63333333333333,
+          "cpu_samples": [
+            0.0,
+            21.4,
+            0.0
+          ],
+          "memory_samples": [
+            89.1,
+            89.9,
+            89.9
+          ],
+          "resource_duration_seconds": 17.612183094024658,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1057,
+        "total_input_tokens": 750,
+        "total_output_tokens": 307,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 17611,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 89.9,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 89.9,
+        "avg_memory": 89.9,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          89.9
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795892524.570848,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795892524.570849,
+          "duration_seconds": 17.612739086151123,
+          "end_time": 1795892542.183727,
+          "agents_completed": 1,
+          "peak_cpu": 94.3,
+          "avg_cpu": 9.40635838150289,
+          "peak_memory": 90.3,
+          "avg_memory": 89.15028901734104,
+          "sample_count": 173
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos():\n    from storage import save_todos\n    import os\n    import json\n\n    test_data = {\"todos\": [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]}\n    filename = \"test_todos.json\"\n    save_todos(test_data, filename)\n    assert os.path.exists(filename)\n    with open(filename, \"r\") as f:\n        data = json.load(f)\n    assert data == test_data\n    os.remove(filename)\n\ndef test_load_todos():\n    from storage import load_todos\n    import os\n    import json\n\n    test_data = {\"todos\": [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]}\n    filename = \"test_todos.json\"\n    with open(filename, \"w\") as f:\n        json.dump(test_data, f)\n    loaded_data = load_todos(filename)\n    assert loaded_data == test_data\n    os.remove(filename)\n\ndef test_load_todos_missing_file():\n    from storage import load_todos\n    try:\n        load_todos(\"nonexistent_file.json\")\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_invalid_data():\n    from storage import save_todos\n    try:\n        save_todos(None, \"test_todos.json\")\n        assert False, \"expected exception\"\n    except TypeError:\n        pass",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

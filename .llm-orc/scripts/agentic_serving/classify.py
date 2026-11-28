@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import ast
 import json
+import keyword
 import re
 import sys
 from pathlib import Path
@@ -48,10 +49,12 @@ from _helpers import PRIOR_CODE_MARKER as _PRIOR_CODE_MARKER
 from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
 from _helpers import accepted_test_places as _accepted_test_places
 from _helpers import child_input_value as _child_input_value
+from _helpers import dotted_module_name as _dotted_module_name
 from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
 from _helpers import named_test_files as _named_test_files
 from _helpers import raw_workspace_entries as _raw_workspace_entries
+from _helpers import resolve_workspace_entries as _resolve_workspace_entries
 from _helpers import tests_companion_file as _tests_companion_file
 from chain_plan import _EXPLAIN_SEAT, _TESTS_SEAT
 from chain_plan import SignalBundle as _SignalBundle
@@ -2516,6 +2519,160 @@ def _listing_relative(path: str, root: str) -> str:
     return path
 
 
+_MODULE_MAP_HEADER = "Workspace modules and how to import each:"
+_MODULE_MAP_LINES = 12
+_MODULE_MAP_PATH_CAP = 200
+_MODULE_MAP_THIS_FILE = " (this task's file)"
+# The seats that write code against the workspace: the build seat (build,
+# build-then-tests, fix-led), the tests seat and the re-fix pass.
+_MODULE_MAP_SEATS = frozenset({"code-seat", _TESTS_SEAT, "re-fix"})
+
+
+def _is_test_path(path: str) -> bool:
+    base = path.rsplit("/", 1)[-1]
+    return (
+        base.startswith("test_") or base.endswith("_test.py") or base == "conftest.py"
+    )
+
+
+def _module_of(path: str) -> str:
+    """The dotted module a root-relative ``.py`` path names, or "" when it
+    names none: every segment (the file's own name without ``.py`` included)
+    must be an identifier and not a keyword, so ``dash-name.py`` and
+    ``a.b.py`` never get a line, and a root ``__init__.py`` has no module."""
+    if not path.endswith(".py") or len(path) > _MODULE_MAP_PATH_CAP:
+        return ""
+    parts = path[: -len(".py")].split("/")
+    if not all(part.isidentifier() and not keyword.iskeyword(part) for part in parts):
+        return ""
+    return _dotted_module_name(path)
+
+
+def _import_is_known(path: str, known: set[str]) -> bool:
+    """Whether ``import <module of path>`` is right in the user's project, as
+    far as the serve has seen: a root-level file always is; a file in a
+    directory only when every directory on its path is a regular package
+    whose ``__init__.py`` is in ``known``. A module shadowed by a package of
+    the same name (``a.py`` beside ``a/__init__.py``) is not."""
+    directories = path.split("/")[:-1]
+    for depth in range(1, len(directories) + 1):
+        if "/".join([*directories[:depth], "__init__.py"]) not in known:
+            return False
+    return f"{path[: -len('.py')]}/__init__.py" not in known
+
+
+# The header stems of a complete listing: ``[globbed py]`` or the comma-joined
+# ``[globbed a,b]``. The serve issues ``**/*<stem>*``, or ``**/*{a,b}*`` for
+# several stems (``_glob_pattern`` and ``_GLOB_BRACE_PATTERN_RE`` in
+# serving_ensemble_caller.py), so a file is listed when its basename contains
+# some stem. A truncated or failed header does not match.
+_LISTING_STEMS_RE = re.compile(
+    r"^assistant: \[globbed ([A-Za-z_]\w*(?:,[A-Za-z_]\w*)*)\]$"
+)
+
+
+def _listing_could_show_an_init(context: str) -> bool:
+    """The latest listing's header stems could have matched ``__init__.py``
+    (some stem is a substring of that basename). Only then does a listing
+    that shows none prove its root is not inside a package."""
+    heads = [
+        line for line in context.splitlines() if line.startswith("assistant: [globbed ")
+    ]
+    match = _LISTING_STEMS_RE.match(heads[-1]) if heads else None
+    if match is None:
+        return False
+    return any(stem in "__init__.py" for stem in match.group(1).split(","))
+
+
+def _listing_is_established(context: str) -> bool:
+    """The latest listing is complete, usable and could have shown an
+    ``__init__.py``: the only listing whose root the map may strip off
+    absolute paths (a root one level too deep looks the same otherwise)."""
+    listing = _latest_glob_listing(context)
+    return (
+        listing is not None
+        and not listing.truncated
+        and not _listing_is_unusable(context)
+        and _listing_could_show_an_init(context)
+    )
+
+
+def _paths_in_view(context: str, target: str) -> list[str]:
+    """Root-relative paths of the files the conversation read or wrote, as
+    the gate's sandbox places them. A path that was relative on the wire is
+    kept as it is. An absolute one had a root stripped off it: it is kept
+    only when the listing's root (rule a) did that and the listing is
+    established; every other rule is a guess at the root."""
+    raw = _raw_workspace_entries(context)
+    entries, rule = _resolve_workspace_entries(context, target)
+    root_known = rule == "glob" and _listing_is_established(context)
+    paths: list[str] = []
+    for (raw_path, _), (path, _) in zip(raw, entries, strict=True):
+        if raw_path.startswith("/") and not root_known:
+            continue
+        paths.append(path)
+    return paths
+
+
+def _paths_in_complete_listing(context: str) -> list[str]:
+    """Paths of the latest listing, relative to its root; none when the
+    listing is missing, cut off, unusable or not established."""
+    listing = _latest_glob_listing(context)
+    if listing is None or not _listing_is_established(context):
+        return []
+    root = _companion_root(context)
+    return [_listing_relative(path, root) for path in listing.paths]
+
+
+def module_map_block(target: str, context: str) -> str:
+    """How each workspace file is imported, or "" when there is nothing true
+    to say (#119). One header line, then ``<path> -> from <module> import
+    <names>`` per file, at most twelve: the turn's target first, then the
+    files in view, then the files a complete listing shows, each once, test
+    files left out. A line is a claim to the model, so a file is listed only
+    when the serve knows the import is right (see ``_import_is_known``); no
+    block when the target is not a ``.py`` file, nor when the listing's own
+    root is a package (the real root is then unknown). The target line is
+    left out for a test file. The wording was measured on the seat, because
+    ``import X`` on the target's line made the test-writer drop the import
+    altogether; see docs/plans/2026-11-28-module-map/README.md before
+    changing it."""
+    shown = _listing_relative(target, "")
+    if not shown.endswith(".py"):
+        return ""
+    listed = _paths_in_complete_listing(context)
+    if "__init__.py" in listed:
+        return ""
+    in_view = _paths_in_view(context, target)
+    known = set(in_view) | set(listed)
+    lines: list[str] = []
+    seen: set[str] = set()
+    candidates = [(shown, True)] + [(p, False) for p in [*in_view, *listed]]
+    for path, is_target in candidates:
+        module = _module_of(path)
+        if len(lines) == _MODULE_MAP_LINES:
+            break
+        if not module or path in seen or _is_test_path(path):
+            continue
+        if not _import_is_known(path, known):
+            continue
+        seen.add(path)
+        note = _MODULE_MAP_THIS_FILE if is_target else ""
+        names = "the names you test" if is_target else "names"
+        lines.append(f"  {path}{note} -> from {module} import <{names}>")
+    return "\n".join([_MODULE_MAP_HEADER, *lines]) if lines else ""
+
+
+def _module_map_section(target: str, file: str, conversation: str, context: str) -> str:
+    """The block and the blank line that follows it, ready to sit before the
+    request marker: "" for a pass whose seat does not write code, and when
+    there is no conversation (no marker to sit before) or nothing to say."""
+    if not conversation or target not in _MODULE_MAP_SEATS:
+        return ""
+    block = module_map_block(file, context)
+    return f"{block}\n\n" if block else ""
+
+
 def _module_file(parts: list[str], shown: set[str]) -> str:
     """The listed file the dotted module ``parts`` names, ``a/b.py`` or
     ``a/b/__init__.py``; ``""`` when the listing shows neither. A package
@@ -3155,9 +3312,16 @@ def main() -> None:
         # yields a single named-after candidate, see
         # _explain_glob_candidates).
         conversation = _strip_truncated_glob_block(conversation)
+    # #119: a seat that writes code is told how each workspace file is
+    # imported. The block sits between the conversation and the request
+    # marker behind a column-0 header, so no block reader takes its lines
+    # for a body or a listing and the requirement after the marker is
+    # unchanged. No conversation means no marker to sit before.
+    map_section = _module_map_section(target, file, conversation, conversation_raw)
     if conversation:
         dispatch_input = (
-            f"Conversation so far:\n{conversation}\n\nCurrent request: {dispatch_input}"
+            f"Conversation so far:\n{conversation}\n\n{map_section}"
+            f"Current request: {dispatch_input}"
         )
     if target == "run-verdict":
         # The verdict derives from the run block alone. The raw task is
@@ -3174,7 +3338,7 @@ def main() -> None:
         # refix_gather can split it back out deterministically.
         wrote_content = str(turn.get("wrote_content", ""))
         dispatch_input = (
-            f"Conversation so far:\n{conversation}\n\n"
+            f"Conversation so far:\n{conversation}\n\n{map_section}"
             f"{_PRIOR_CODE_MARKER}\n{wrote_content}\n\n"
             f"Current request: {task}"
         )

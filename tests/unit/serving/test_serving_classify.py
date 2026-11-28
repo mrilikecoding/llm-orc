@@ -186,6 +186,8 @@ def test_context_composes_into_dispatch_input_after_the_marker() -> None:
     assert decision["dispatch_input"] == (
         "Conversation so far:\n"
         "user: write is_even in even.py\nassistant: [wrote even.py]"
+        "\n\nWorkspace modules and how to import each:\n"
+        "  even.py -> from even import <names>"
         "\n\nCurrent request: add tests for it in test_even.py"
     )
     # the clean turn stays available for consumers that must not see history
@@ -4340,6 +4342,14 @@ _GAINS_FIRST_ROUND_GLOB = (1, 2, 6)  # 1-indexed positions in _LADDER_PROMPTS
 _EMPTY_GLOB_CONTEXT = "assistant: [globbed py (failed)] empty glob result"
 
 
+def _without_module_map(dispatch_input: str) -> str:
+    """``dispatch_input`` with the module map block (#119) taken out."""
+    head, found, tail = dispatch_input.partition(
+        "\n\nWorkspace modules and how to import each:\n"
+    )
+    return head + "\n\n" + tail.split("\n\n", 1)[1] if found else dispatch_input
+
+
 def test_ladder_battery_prompts_route_byte_identical_to_main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         baseline_dir = _main_agentic_serving_dir(Path(tmp))
@@ -4360,6 +4370,11 @@ def test_ladder_battery_prompts_route_byte_identical_to_main() -> None:
                 )
                 after_converged = _classify(
                     {"task": prompt, "context": _EMPTY_GLOB_CONTEXT}
+                )
+                # (the seat's input also carries the module map block,
+                # #119; it is the only difference)
+                after_converged["dispatch_input"] = _without_module_map(
+                    after_converged["dispatch_input"]
                 )
                 assert after_converged == before_converged, prompt
             else:

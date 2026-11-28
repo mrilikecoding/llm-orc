@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertions needed; test passes if no exceptions\n\ndef test_load_todos():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_save_and_load_todos():\n    from storage import save_todos, load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    assert load_todos() == todos\n\ndef test_load_todos_file_not_found():\n    from storage import load_todos\n    try:\n        load_todos()\n    except Exception:\n        assert False, \"expected no exception\"",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795892497.3217878,
+    "duration": "10.89s",
+    "completed_at": 1795892508.207287,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 750,
+          "output_tokens": 190,
+          "total_tokens": 940,
+          "cost_usd": 0.0,
+          "duration_ms": 10883,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 750,
+          "eval_count": 190,
+          "prompt_eval_duration_ns": 74875000,
+          "eval_duration_ns": 10750360000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795892497.3223748,
+          "baseline_cpu": 100.0,
+          "baseline_memory": 88.6,
+          "sample_count": 3,
+          "peak_cpu": 17.9,
+          "avg_cpu": 5.966666666666666,
+          "peak_memory": 88.8,
+          "avg_memory": 88.73333333333333,
+          "cpu_samples": [
+            0.0,
+            17.9,
+            0.0
+          ],
+          "memory_samples": [
+            88.6,
+            88.8,
+            88.8
+          ],
+          "resource_duration_seconds": 10.884665250778198,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 940,
+        "total_input_tokens": 750,
+        "total_output_tokens": 190,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 10883,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 88.8,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 88.8,
+        "avg_memory": 88.8,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          88.8
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795892497.321831,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795892497.321831,
+          "duration_seconds": 10.885328769683838,
+          "end_time": 1795892508.2072341,
+          "agents_completed": 1,
+          "peak_cpu": 85.7,
+          "avg_cpu": 10.050943396226415,
+          "peak_memory": 89.0,
+          "avg_memory": 88.88679245283019,
+          "sample_count": 106
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertions needed; test passes if no exceptions\n\ndef test_load_todos():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_save_and_load_todos():\n    from storage import save_todos, load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    assert load_todos() == todos\n\ndef test_load_todos_file_not_found():\n    from storage import load_todos\n    try:\n        load_todos()\n    except Exception:\n        assert False, \"expected no exception\"",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

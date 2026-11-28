@@ -1,0 +1,21 @@
+Conversation so far:
+assistant: [read todo.py (failed)] File not found: /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/todo.py
+assistant: [globbed py]
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/calc.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/test_buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/metrics.py
+user: "explain how todo.py stores its state"
+assistant: No `todo.py` in this session (no successful build or read of it), so I can't explain its internals without guessing. If it's in your workspace, ask me to read it.
+user: "write tests for todo.py"
+assistant: Build refused: could not read todo.py: client read failed
+user: "did you see my previous query?"
+assistant: Yes — your previous message was: ""write tests for todo.py"". That build was refused: could not read todo.py: client read failed.
+
+Workspace modules and how to import each:
+  storage.py (this task's file) -> import storage
+  calc.py -> import calc
+  buggy.py -> import buggy
+  metrics.py -> import metrics
+
+Current request: create storage.py with save_todos and load_todos functions using json

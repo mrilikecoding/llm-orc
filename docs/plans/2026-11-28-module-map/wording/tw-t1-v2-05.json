@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item():\n    todo_list = []\n    add_todo(todo_list, \"Buy groceries\")\n    assert todo_list == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todo_list = []\n    add_todo(todo_list, \"Buy groceries\")\n    add_todo(todo_list, \"Do laundry\")\n    assert todo_list == [\"Buy groceries\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    todo_list = []\n    add_todo(todo_list, \"\")\n    assert todo_list == [\"\"]\n\ndef test_add_none_todo_item():\n    todo_list = []\n    add_todo(todo_list, None)\n    assert todo_list == [None]",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891715.285644,
+    "duration": "7.30s",
+    "completed_at": 1795891722.581123,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 581,
+          "output_tokens": 131,
+          "total_tokens": 712,
+          "cost_usd": 0.0,
+          "duration_ms": 7294,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 581,
+          "eval_count": 131,
+          "prompt_eval_duration_ns": 61563000,
+          "eval_duration_ns": 7198307000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891715.285923,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 86.9,
+          "sample_count": 3,
+          "peak_cpu": 3.8,
+          "avg_cpu": 1.2666666666666666,
+          "peak_memory": 87.1,
+          "avg_memory": 87.03333333333335,
+          "cpu_samples": [
+            0.0,
+            3.8,
+            0.0
+          ],
+          "memory_samples": [
+            86.9,
+            87.1,
+            87.1
+          ],
+          "resource_duration_seconds": 7.294934034347534,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 712,
+        "total_input_tokens": 581,
+        "total_output_tokens": 131,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 7294,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.1,
+        "avg_memory": 87.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891715.285672,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891715.285673,
+          "duration_seconds": 7.295319080352783,
+          "end_time": 1795891722.581059,
+          "agents_completed": 1,
+          "peak_cpu": 19.0,
+          "avg_cpu": 3.2845070422535207,
+          "peak_memory": 87.3,
+          "avg_memory": 87.17605633802818,
+          "sample_count": 71
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item():\n    todo_list = []\n    add_todo(todo_list, \"Buy groceries\")\n    assert todo_list == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todo_list = []\n    add_todo(todo_list, \"Buy groceries\")\n    add_todo(todo_list, \"Do laundry\")\n    assert todo_list == [\"Buy groceries\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    todo_list = []\n    add_todo(todo_list, \"\")\n    assert todo_list == [\"\"]\n\ndef test_add_none_todo_item():\n    todo_list = []\n    add_todo(todo_list, None)\n    assert todo_list == [None]",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

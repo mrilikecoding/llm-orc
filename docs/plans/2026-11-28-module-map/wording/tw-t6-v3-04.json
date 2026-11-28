@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"title\": \"Buy milk\"}, {\"id\": 2, \"title\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertions needed; test that the function can be called\n\ndef test_load_todos():\n    from storage import load_todos\n    todos = [{\"id\": 1, \"title\": \"Buy milk\"}, {\"id\": 2, \"title\": \"Walk dog\"}]\n    # Simulate file contents\n    with open(\"todos.json\", \"w\") as f:\n        import json\n        json.dump(todos, f)\n    loaded = load_todos()\n    assert loaded == todos\n\ndef test_load_todos_missing_file():\n    from storage import load_todos\n    try:\n        load_todos()\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_invalid_data():\n    from storage import save_todos\n    try:\n        save_todos(\"invalid\")\n        assert False, \"expected exception\"\n    except TypeError:\n        pass",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795892509.723628,
+    "duration": "13.31s",
+    "completed_at": 1795892523.035806,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 750,
+          "output_tokens": 234,
+          "total_tokens": 984,
+          "cost_usd": 0.0,
+          "duration_ms": 13310,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 750,
+          "eval_count": 234,
+          "prompt_eval_duration_ns": 66512000,
+          "eval_duration_ns": 13206695000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795892509.723905,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 88.6,
+          "sample_count": 3,
+          "peak_cpu": 22.2,
+          "avg_cpu": 7.3999999999999995,
+          "peak_memory": 89.1,
+          "avg_memory": 88.93333333333332,
+          "cpu_samples": [
+            0.0,
+            22.2,
+            0.0
+          ],
+          "memory_samples": [
+            88.6,
+            89.1,
+            89.1
+          ],
+          "resource_duration_seconds": 13.311604022979736,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 984,
+        "total_input_tokens": 750,
+        "total_output_tokens": 234,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 13310,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 89.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 89.1,
+        "avg_memory": 89.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          89.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795892509.723653,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795892509.7236538,
+          "duration_seconds": 13.312010049819946,
+          "end_time": 1795892523.035737,
+          "agents_completed": 1,
+          "peak_cpu": 96.7,
+          "avg_cpu": 11.13,
+          "peak_memory": 89.8,
+          "avg_memory": 89.1423076923077,
+          "sample_count": 130
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"title\": \"Buy milk\"}, {\"id\": 2, \"title\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertions needed; test that the function can be called\n\ndef test_load_todos():\n    from storage import load_todos\n    todos = [{\"id\": 1, \"title\": \"Buy milk\"}, {\"id\": 2, \"title\": \"Walk dog\"}]\n    # Simulate file contents\n    with open(\"todos.json\", \"w\") as f:\n        import json\n        json.dump(todos, f)\n    loaded = load_todos()\n    assert loaded == todos\n\ndef test_load_todos_missing_file():\n    from storage import load_todos\n    try:\n        load_todos()\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_invalid_data():\n    from storage import save_todos\n    try:\n        save_todos(\"invalid\")\n        assert False, \"expected exception\"\n    except TypeError:\n        pass",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

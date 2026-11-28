@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos_saves_to_file():\n    from storage import save_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    assert \"test_storage.json\" in os.listdir()\n\ndef test_load_todos_loads_from_file():\n    from storage import save_todos, load_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    loaded_store = load_todos(\"test_storage.json\")\n    assert isinstance(loaded_store, TodoStore)\n    assert len(loaded_store.todos) == len(store.todos)\n\ndef test_load_todos_raises_error_for_missing_file():\n    from storage import load_todos\n    try:\n        load_todos(\"nonexistent_file.json\")\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_overwrites_existing_file():\n    from storage import save_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    new_store = TodoStore()\n    save_todos(new_store, \"test_storage.json\")\n    assert os.path.exists(\"test_storage.json\")",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891817.605563,
+    "duration": "13.63s",
+    "completed_at": 1795891831.240277,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 693,
+          "output_tokens": 241,
+          "total_tokens": 934,
+          "cost_usd": 0.0,
+          "duration_ms": 13633,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 693,
+          "eval_count": 241,
+          "prompt_eval_duration_ns": 63156000,
+          "eval_duration_ns": 13530657000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891817.605817,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 87.6,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 87.6,
+          "avg_memory": 87.53333333333335,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            87.6,
+            87.5,
+            87.5
+          ],
+          "resource_duration_seconds": 13.634068012237549,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 934,
+        "total_input_tokens": 693,
+        "total_output_tokens": 241,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 13633,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.5,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.5,
+        "avg_memory": 87.5,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.5
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891817.6055858,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891817.605587,
+          "duration_seconds": 13.63450813293457,
+          "end_time": 1795891831.2401931,
+          "agents_completed": 1,
+          "peak_cpu": 96.8,
+          "avg_cpu": 10.034586466165413,
+          "peak_memory": 89.5,
+          "avg_memory": 87.96466165413533,
+          "sample_count": 133
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos_saves_to_file():\n    from storage import save_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    assert \"test_storage.json\" in os.listdir()\n\ndef test_load_todos_loads_from_file():\n    from storage import save_todos, load_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    loaded_store = load_todos(\"test_storage.json\")\n    assert isinstance(loaded_store, TodoStore)\n    assert len(loaded_store.todos) == len(store.todos)\n\ndef test_load_todos_raises_error_for_missing_file():\n    from storage import load_todos\n    try:\n        load_todos(\"nonexistent_file.json\")\n        assert False, \"expected exception\"\n    except FileNotFoundError:\n        pass\n\ndef test_save_todos_overwrites_existing_file():\n    from storage import save_todos, TodoStore\n    store = TodoStore()\n    save_todos(store, \"test_storage.json\")\n    new_store = TodoStore()\n    save_todos(new_store, \"test_storage.json\")\n    assert os.path.exists(\"test_storage.json\")",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

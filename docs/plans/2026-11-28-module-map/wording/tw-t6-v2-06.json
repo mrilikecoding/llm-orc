@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertion needed as the function is expected to persist data\n\ndef test_load_todos():\n    from storage import load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    # Simulate saving first\n    from storage import save_todos\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_load_todos_empty():\n    from storage import load_todos\n    loaded_todos = load_todos()\n    assert loaded_todos == []\n\ndef test_save_and_load_todos():\n    from storage import save_todos, load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_todos_with_empty_list():\n    from storage import save_todos\n    save_todos([])\n    # No assertion needed as the function is expected to persist data\n\ndef test_load_todos_after_multiple_saves():\n    from storage import save_todos, load_todos\n    todos1 = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    todos2 = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos1)\n    save_todos(todos2)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos2",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795892218.6675498,
+    "duration": "21.50s",
+    "completed_at": 1795892240.1680589,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 746,
+          "output_tokens": 381,
+          "total_tokens": 1127,
+          "cost_usd": 0.0,
+          "duration_ms": 21497,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 746,
+          "eval_count": 381,
+          "prompt_eval_duration_ns": 65030000,
+          "eval_duration_ns": 21396046000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795892218.667824,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 87.1,
+          "sample_count": 3,
+          "peak_cpu": 19.2,
+          "avg_cpu": 6.3999999999999995,
+          "peak_memory": 87.2,
+          "avg_memory": 87.13333333333333,
+          "cpu_samples": [
+            0.0,
+            19.2,
+            0.0
+          ],
+          "memory_samples": [
+            87.1,
+            87.1,
+            87.2
+          ],
+          "resource_duration_seconds": 21.498777866363525,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1127,
+        "total_input_tokens": 746,
+        "total_output_tokens": 381,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 21497,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 100.0,
+          "memory_percent": 87.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 100.0,
+        "avg_cpu": 100.0,
+        "peak_memory": 87.1,
+        "avg_memory": 87.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          100.0
+        ],
+        "raw_memory_samples": [
+          87.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795892218.667573,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795892218.667573,
+          "duration_seconds": 21.499900341033936,
+          "end_time": 1795892240.1678138,
+          "agents_completed": 1,
+          "peak_cpu": 96.7,
+          "avg_cpu": 8.838388625592417,
+          "peak_memory": 89.3,
+          "avg_memory": 87.82511848341231,
+          "sample_count": 211
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos():\n    from storage import save_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    # No assertion needed as the function is expected to persist data\n\ndef test_load_todos():\n    from storage import load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    # Simulate saving first\n    from storage import save_todos\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_load_todos_empty():\n    from storage import load_todos\n    loaded_todos = load_todos()\n    assert loaded_todos == []\n\ndef test_save_and_load_todos():\n    from storage import save_todos, load_todos\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_todos_with_empty_list():\n    from storage import save_todos\n    save_todos([])\n    # No assertion needed as the function is expected to persist data\n\ndef test_load_todos_after_multiple_saves():\n    from storage import save_todos, load_todos\n    todos1 = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    todos2 = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos1)\n    save_todos(todos2)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos2",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

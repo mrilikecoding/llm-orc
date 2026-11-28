@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos_saves_to_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    with open(\"todos.json\", \"r\") as f:\n        saved = json.load(f)\n    assert saved == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_load_todos_returns_parsed_data_from_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded = load_todos()\n    assert loaded == todos\n\ndef test_save_todos_overwrites_existing_file():\n    import json\n    from storage import save_todos, load_todos\n\n    initial_todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(initial_todos)\n    new_todos = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(new_todos)\n    loaded = load_todos()\n    assert loaded == new_todos\n\ndef test_save_todos_creates_file_if_it_does_not_exist():\n    import os\n    from storage import save_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(todos)\n    assert os.path.exists(\"todos.json\")",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891868.630029,
+    "duration": "19.80s",
+    "completed_at": 1795891888.432299,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 693,
+          "output_tokens": 351,
+          "total_tokens": 1044,
+          "cost_usd": 0.0,
+          "duration_ms": 19799,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 693,
+          "eval_count": 351,
+          "prompt_eval_duration_ns": 66697000,
+          "eval_duration_ns": 19673586000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891868.6304598,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 87.6,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 87.8,
+          "avg_memory": 87.73333333333333,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            87.6,
+            87.8,
+            87.8
+          ],
+          "resource_duration_seconds": 19.800289154052734,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1044,
+        "total_input_tokens": 693,
+        "total_output_tokens": 351,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 19799,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.8,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.8,
+        "avg_memory": 87.8,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.8
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891868.63007,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891868.630071,
+          "duration_seconds": 19.801390171051025,
+          "end_time": 1795891888.431967,
+          "agents_completed": 1,
+          "peak_cpu": 99.2,
+          "avg_cpu": 10.904123711340207,
+          "peak_memory": 89.2,
+          "avg_memory": 87.70309278350516,
+          "sample_count": 194
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos_saves_to_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    with open(\"todos.json\", \"r\") as f:\n        saved = json.load(f)\n    assert saved == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_load_todos_returns_parsed_data_from_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded = load_todos()\n    assert loaded == todos\n\ndef test_save_todos_overwrites_existing_file():\n    import json\n    from storage import save_todos, load_todos\n\n    initial_todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(initial_todos)\n    new_todos = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(new_todos)\n    loaded = load_todos()\n    assert loaded == new_todos\n\ndef test_save_todos_creates_file_if_it_does_not_exist():\n    import os\n    from storage import save_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(todos)\n    assert os.path.exists(\"todos.json\")",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

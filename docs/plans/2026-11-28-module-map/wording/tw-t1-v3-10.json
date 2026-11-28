@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    assert todos == [\"Buy milk\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    add_todo(todos, \"Walk dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy milk\", \"Walk dog\", \"Do laundry\"]\n\ndef test_add_empty_string():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]\n\ndef test_add_none():\n    todos = []\n    add_todo(todos, None)\n    assert todos == [None]",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795892447.214946,
+    "duration": "7.59s",
+    "completed_at": 1795892454.801624,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 585,
+          "output_tokens": 133,
+          "total_tokens": 718,
+          "cost_usd": 0.0,
+          "duration_ms": 7585,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 585,
+          "eval_count": 133,
+          "prompt_eval_duration_ns": 62196000,
+          "eval_duration_ns": 7481140000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795892447.2152472,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 88.2,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 88.6,
+          "avg_memory": 88.46666666666665,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            88.2,
+            88.6,
+            88.6
+          ],
+          "resource_duration_seconds": 7.586165904998779,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 718,
+        "total_input_tokens": 585,
+        "total_output_tokens": 133,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 7585,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 88.6,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 88.6,
+        "avg_memory": 88.6,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          88.6
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795892447.214972,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795892447.214973,
+          "duration_seconds": 7.586539030075073,
+          "end_time": 1795892454.801572,
+          "agents_completed": 1,
+          "peak_cpu": 87.4,
+          "avg_cpu": 7.183783783783784,
+          "peak_memory": 88.7,
+          "avg_memory": 88.65405405405404,
+          "sample_count": 74
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    assert todos == [\"Buy milk\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    add_todo(todos, \"Walk dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy milk\", \"Walk dog\", \"Do laundry\"]\n\ndef test_add_empty_string():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]\n\ndef test_add_none():\n    todos = []\n    add_todo(todos, None)\n    assert todos == [None]",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

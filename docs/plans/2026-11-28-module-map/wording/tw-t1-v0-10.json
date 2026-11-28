@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    assert todos == [\"Buy milk\"]\n\ndef test_add_multiple_todo_items():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    add_todo(todos, \"Walk dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy milk\", \"Walk dog\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891587.8439639,
+    "duration": "7.54s",
+    "completed_at": 1795891595.3867898,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 528,
+          "output_tokens": 132,
+          "total_tokens": 660,
+          "cost_usd": 0.0,
+          "duration_ms": 7537,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 528,
+          "eval_count": 132,
+          "prompt_eval_duration_ns": 66206000,
+          "eval_duration_ns": 7427092000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891587.8442502,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 86.8,
+          "sample_count": 3,
+          "peak_cpu": 22.8,
+          "avg_cpu": 7.6000000000000005,
+          "peak_memory": 87.6,
+          "avg_memory": 87.33333333333333,
+          "cpu_samples": [
+            0.0,
+            22.8,
+            0.0
+          ],
+          "memory_samples": [
+            86.8,
+            87.6,
+            87.6
+          ],
+          "resource_duration_seconds": 7.54201078414917,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 660,
+        "total_input_tokens": 528,
+        "total_output_tokens": 132,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 7537,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.6,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.6,
+        "avg_memory": 87.6,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.6
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891587.84399,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891587.84399,
+          "duration_seconds": 7.542581081390381,
+          "end_time": 1795891595.386685,
+          "agents_completed": 1,
+          "peak_cpu": 100.0,
+          "avg_cpu": 22.127397260273973,
+          "peak_memory": 88.7,
+          "avg_memory": 87.4054794520548,
+          "sample_count": 73
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    assert todos == [\"Buy milk\"]\n\ndef test_add_multiple_todo_items():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"Buy milk\")\n    add_todo(todos, \"Walk dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy milk\", \"Walk dog\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    from todo import add_todo\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

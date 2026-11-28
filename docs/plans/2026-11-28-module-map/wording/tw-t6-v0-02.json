@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_save_todos_saves_to_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    with open(\"todos.json\", \"r\") as f:\n        saved_todos = json.load(f)\n    assert saved_todos == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_load_todos_returns_data_from_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_and_load_todos_round_trip():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_todos_overwrites_existing_file():\n    import json\n    from storage import save_todos, load_todos\n\n    initial_todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(initial_todos)\n    new_todos = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(new_todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == new_todos\n\ndef test_load_todos_does_not_raise_error_on_empty_file():\n    from storage import load_todos\n    with open(\"todos.json\", \"w\") as f:\n        f.write(\"\")\n    assert load_todos() == []",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891791.982978,
+    "duration": "24.14s",
+    "completed_at": 1795891816.124248,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 693,
+          "output_tokens": 429,
+          "total_tokens": 1122,
+          "cost_usd": 0.0,
+          "duration_ms": 24139,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 693,
+          "eval_count": 429,
+          "prompt_eval_duration_ns": 64783000,
+          "eval_duration_ns": 24035949000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891791.9833028,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 86.9,
+          "sample_count": 3,
+          "peak_cpu": 100.0,
+          "avg_cpu": 33.333333333333336,
+          "peak_memory": 88.0,
+          "avg_memory": 87.63333333333333,
+          "cpu_samples": [
+            0.0,
+            100.0,
+            0.0
+          ],
+          "memory_samples": [
+            86.9,
+            88.0,
+            88.0
+          ],
+          "resource_duration_seconds": 24.14047908782959,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1122,
+        "total_input_tokens": 693,
+        "total_output_tokens": 429,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 24139,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 88.0,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 88.0,
+        "avg_memory": 88.0,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          88.0
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891791.983006,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891791.983006,
+          "duration_seconds": 24.141046047210693,
+          "end_time": 1795891816.124148,
+          "agents_completed": 1,
+          "peak_cpu": 93.3,
+          "avg_cpu": 6.170464135021097,
+          "peak_memory": 89.2,
+          "avg_memory": 87.85105485232067,
+          "sample_count": 237
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_save_todos_saves_to_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    with open(\"todos.json\", \"r\") as f:\n        saved_todos = json.load(f)\n    assert saved_todos == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    from storage import load_todos\n    assert load_todos() == []\n\ndef test_load_todos_returns_data_from_file():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_and_load_todos_round_trip():\n    import json\n    from storage import save_todos, load_todos\n\n    todos = [{\"id\": 1, \"text\": \"Buy milk\"}, {\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == todos\n\ndef test_save_todos_overwrites_existing_file():\n    import json\n    from storage import save_todos, load_todos\n\n    initial_todos = [{\"id\": 1, \"text\": \"Buy milk\"}]\n    save_todos(initial_todos)\n    new_todos = [{\"id\": 2, \"text\": \"Walk dog\"}]\n    save_todos(new_todos)\n    loaded_todos = load_todos()\n    assert loaded_todos == new_todos\n\ndef test_load_todos_does_not_raise_error_on_empty_file():\n    from storage import load_todos\n    with open(\"todos.json\", \"w\") as f:\n        f.write(\"\")\n    assert load_todos() == []",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

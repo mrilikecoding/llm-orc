@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    assert todos == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    add_todo(todos, \"Walk the dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy groceries\", \"Walk the dog\", \"Do laundry\"]\n\ndef test_add_todo_item_with_empty_string():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]\n\ndef test_add_todo_item_with_whitespace():\n    todos = []\n    add_todo(todos, \"   \")\n    assert todos == [\"   \"]",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795891578.331976,
+    "duration": "8.07s",
+    "completed_at": 1795891586.3991418,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 528,
+          "output_tokens": 142,
+          "total_tokens": 670,
+          "cost_usd": 0.0,
+          "duration_ms": 8065,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 528,
+          "eval_count": 142,
+          "prompt_eval_duration_ns": 63774000,
+          "eval_duration_ns": 7966159000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795891578.332243,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 86.8,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 87.3,
+          "avg_memory": 87.13333333333333,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            86.8,
+            87.3,
+            87.3
+          ],
+          "resource_duration_seconds": 8.06652307510376,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 670,
+        "total_input_tokens": 528,
+        "total_output_tokens": 142,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 8065,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.3,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.3,
+        "avg_memory": 87.3,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.3
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795891578.332,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795891578.332,
+          "duration_seconds": 8.066980123519897,
+          "end_time": 1795891586.399064,
+          "agents_completed": 1,
+          "peak_cpu": 97.5,
+          "avg_cpu": 15.045569620253163,
+          "peak_memory": 89.2,
+          "avg_memory": 87.56455696202532,
+          "sample_count": 79
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    assert todos == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    add_todo(todos, \"Walk the dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy groceries\", \"Walk the dog\", \"Do laundry\"]\n\ndef test_add_todo_item_with_empty_string():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]\n\ndef test_add_todo_item_with_whitespace():\n    todos = []\n    add_todo(todos, \"   \")\n    assert todos == [\"   \"]",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

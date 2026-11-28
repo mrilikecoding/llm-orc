@@ -1,0 +1,14 @@
+Conversation so far:
+assistant: [globbed py]
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/calc.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/test_buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-28-module-map-live/ladder-1/repo/metrics.py
+
+Workspace modules and how to import each:
+  todo.py (this task's file) -> import todo
+  calc.py -> import calc
+  buggy.py -> import buggy
+  metrics.py -> import metrics
+
+Current request: write a function that adds a todo item to a list in todo.py
