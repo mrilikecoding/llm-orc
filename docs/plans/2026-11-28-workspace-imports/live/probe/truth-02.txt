@@ -1,0 +1,11 @@
+exit=0
+--- git status ---
+ M tests/test_storage.py
+ M todo/storage.py
+--- diff stat ---
+ tests/test_storage.py | 23 +++++++++++++++++++++++
+ todo/storage.py       | 15 +++++++++------
+ 2 files changed, 32 insertions(+), 6 deletions(-)
+--- pytest (throwaway copy) ---
+......                                                                   [100%]
+6 passed in 6.73s

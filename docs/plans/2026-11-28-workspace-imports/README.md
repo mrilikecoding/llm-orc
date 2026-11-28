@@ -85,3 +85,47 @@ chain fixture does:
 Exit: probe turn 3 converts to correct workspace truth through real
 OpenCode (both files, existing behavior kept); turns 1, 2, 7, T1 and the
 ladder hold.
+
+## Result (2026-11-28, `live/`)
+
+On main as the commit after `838a0dde`. Extended during review from
+builds to every route that gates code against an existing file (fix-led
+and tests-only turns failed the same way; they ask for a listing only
+when the target has a relative or non-standard-library import). Rows
+taken on the branch head (`live/commit.txt`), local seats, OpenCode
+1.18.31, rig idle.
+
+**The probe: 4 of 7** (turns 1, 2, 4, 7), unchanged in count.
+
+- Turn 3 now reads `todo/__init__.py` and `todo/storage.py` after
+  `todo/cli.py`; the candidate loads and the tests run. It is then
+  rejected because the tests expect `main()` to raise `SystemExit` with
+  code 0 on success, which the CLI does not do; round 2 held those tests
+  and regenerated only the code.
+- Turn 6 reads the imports too; its code did not parse in either round.
+- Turn 5 took the prose route again, so the build route seen on the
+  #123 branch was the decide model's variance.
+
+**The ladder: 10 of 13**, every miss an honest refusal.
+
+- Turn 6 (`storage.py`) converted for the first time: written, oracle
+  passed, 144 s.
+- Turn 12 (tests for the metrics module) refused: the tests assert
+  `mean([1, 2.5, 3]) == 2.5` and a `ValueError` the module does not
+  raise, in both rounds.
+- Turns 7 and 13 refused with "the tests never exercise the
+  deliverable".
+
+With the load failure gone, what rejects these turns is the test-writer
+writing expectations the ask and the code do not support.
+
+Two review rounds, no blocker in either. Left as they are:
+
+- A fix-led or tests-only turn on a file with a third-party import
+  (`requests`, `pytest`) gains one listing pass that leads to no read.
+- An earlier listing of any pattern in the conversation counts as the
+  listing; a stale one is used as it is.
+- A tests-only ask that names the test file first reads nothing for the
+  source's imports.
+- A listing whose files all sit in one directory, and `src/` layouts,
+  give no import reads.
