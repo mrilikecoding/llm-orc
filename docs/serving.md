@@ -72,6 +72,15 @@ catches wrong code, the judge catches trivial or under-covering tests; neither
 alone suffices. On reject, the client owns the retry loop (the response says
 another round is needed and writes nothing).
 
+A streaming turn sends nothing while its pipeline runs, and the coding
+client aborts a stream that is silent for 300 s. So while a turn has no
+chunk to send, the endpoint writes an SSE comment line, `: keepalive`
+followed by a blank line, every 15 s (`_KEEPALIVE_INTERVAL_SECONDS` in
+`v1_chat_completions.py`). A client that reads `data:` lines sees nothing,
+a turn that ends inside the first interval sends none, and the same send
+lets the serve notice a client that has gone. A non-streaming request has
+no such channel (#183).
+
 ## Key constraints and invariants
 
 - **AS-11 — declarative-ensemble-native; extend the engine, never a parallel

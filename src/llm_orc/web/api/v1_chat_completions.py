@@ -23,12 +23,14 @@ WP-F8; the declarative Serving Ensemble is the only path.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -55,6 +57,11 @@ from llm_orc.web.serving.session_start import (
 )
 
 router = APIRouter(prefix="/v1", tags=["openai-compat"])
+
+# The coding client aborts a stream with no chunk for 300 s. While a turn
+# has nothing to send, the stream gets a comment line this often.
+_KEEPALIVE_INTERVAL_SECONDS = 15.0
+_KEEPALIVE_FRAME = b": keepalive\n\n"
 
 _SHARED_REGISTRY = SessionRegistry()
 _SHARED_SESSION_START_CACHE = SessionStartCache()
@@ -337,9 +344,59 @@ async def _collect_non_streaming(
     )
 
 
+async def _next_chunk(
+    chunks: AsyncIterator[OrchestratorChunk],
+) -> OrchestratorChunk | None:
+    """The next chunk, or ``None`` when the source is exhausted."""
+    try:
+        return await anext(chunks)
+    except StopAsyncIteration:
+        return None
+
+
+async def _with_keepalive(
+    chunks: AsyncIterator[OrchestratorChunk],
+) -> AsyncGenerator[OrchestratorChunk | None]:
+    """Pass the chunks through, yielding ``None`` for each quiet interval.
+
+    The pending chunk runs as its own task and is awaited with
+    ``asyncio.wait``, which leaves it running when the interval passes
+    (``wait_for`` would cancel it). The pipeline therefore starts once
+    and is never cancelled by a keep-alive. If this generator is closed
+    or cancelled, the pending chunk is cancelled with it.
+    """
+    pending: asyncio.Future[OrchestratorChunk | None] | None = None
+    try:
+        while True:
+            pending = asyncio.ensure_future(_next_chunk(chunks))
+            while not pending.done():
+                await asyncio.wait({pending}, timeout=_KEEPALIVE_INTERVAL_SECONDS)
+                if not pending.done():
+                    yield None
+            chunk = pending.result()
+            pending = None
+            if chunk is None:
+                return
+            yield chunk
+    finally:
+        await _stop(pending, chunks)
+
+
+async def _stop(
+    pending: asyncio.Future[OrchestratorChunk | None] | None,
+    chunks: AsyncIterator[OrchestratorChunk],
+) -> None:
+    """Cancel the pending chunk, if any, and close the source."""
+    if pending is not None:
+        pending.cancel()
+        await asyncio.gather(pending, return_exceptions=True)
+    if isinstance(chunks, AsyncGenerator):
+        await chunks.aclose()
+
+
 async def _stream_completion(
     context: SessionContext, caller: _ChatCompletionsCaller, *, model: str
-) -> AsyncIterator[bytes]:
+) -> AsyncGenerator[bytes]:
     """Drive the caller's chunk stream through the OpenAI SSE formatter."""
     formatter = OpenAiSseFormatter(
         stream_id=f"chatcmpl-{uuid.uuid4().hex}",
@@ -347,10 +404,14 @@ async def _stream_completion(
         created=int(time.time()),
     )
     yield formatter.start_assistant_turn()
-    async for chunk in caller.run(context):
-        framed = formatter.format(chunk)
-        if framed:
-            yield framed
+    async with aclosing(_with_keepalive(caller.run(context))) as chunks:
+        async for chunk in chunks:
+            if chunk is None:
+                yield _KEEPALIVE_FRAME
+                continue
+            framed = formatter.format(chunk)
+            if framed:
+                yield framed
     yield formatter.done()
 
 
