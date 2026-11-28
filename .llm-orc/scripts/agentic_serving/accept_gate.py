@@ -44,6 +44,8 @@ import sys
 from _helpers import terminal as _terminal
 from _helpers import workspace_unplaced_reason as _workspace_unplaced_reason
 
+_REPORT_LIMIT = 300
+
 
 def _dep_response(deps: dict[str, object], name: str) -> str:
     """A dependency node's response string ('' when absent, failed, or
@@ -170,6 +172,7 @@ def _refusal_reasons(
     participates: bool,
     surface_missing: list[str],
     workspace_unplaced: list[str],
+    existing_tests: bool = False,
 ) -> list[str]:
     """The refusal reason(s) for a rejected turn.
 
@@ -202,7 +205,14 @@ def _refusal_reasons(
             or "the tests never exercise the deliverable"
         )
     if not tests_pass:
-        composed.append("tests did not pass")
+        # #182: the workspace's own tests are the spec, so the client needs
+        # to see which of them failed (the runner's report is path-free)
+        report = _extract_str(executor_resp, "report")[:_REPORT_LIMIT]
+        composed.append(
+            f"tests did not pass: {report}"
+            if existing_tests and report
+            else "tests did not pass"
+        )
     if not tests_adequate:
         composed.append("tests inadequate to verify the requirement")
     return composed
@@ -225,6 +235,9 @@ def main() -> None:
     if participates is None:
         participates = True
     tests_adequate, carried = _resolve_adequacy(deps, reasons)
+    existing_tests = bool(
+        _extract_bool(_dep_response(deps, "gather"), "existing_tests")
+    )
 
     # #182 slice B-1 (review F1 rework): a fourth, independent AND input —
     # a deterministic fact about the deliverable's own source, computed by
@@ -254,10 +267,13 @@ def main() -> None:
             participates=participates,
             surface_missing=surface_missing,
             workspace_unplaced=workspace_unplaced,
+            existing_tests=existing_tests,
         )
 
     if reasons:
         reason = "; ".join(reasons)
+    elif carried and existing_tests:
+        reason = "tests pass; the workspace's own tests are the spec"
     elif carried:
         reason = "tests pass; adequacy carried from round 1"
     else:

@@ -22,6 +22,7 @@ import re
 import sys
 
 import _helpers
+from _helpers import EXISTING_TESTS_NOTE as _EXISTING_NOTE
 from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
 from _helpers import REQUEST_MARKER as _REQUEST_MARKER
 from _helpers import dotted_module_name as _dotted_module_name
@@ -211,7 +212,10 @@ def main() -> None:
     tests_terminal = _terminal(_response(deps.get("test_writer", {})))
     held = not tests_terminal.strip() and _HELD_MARKER in requirement
     held_block = ""
+    existing_tests = False
     if held:
+        # #182: the held tests are the workspace's own, not a prior round's
+        existing_tests = _EXISTING_NOTE in requirement
         requirement, _, held_block = requirement.partition(_HELD_MARKER)
         requirement = requirement.strip()
 
@@ -229,7 +233,9 @@ def main() -> None:
     tests = _extract_tests(held_block) if held else _extract_tests(tests_terminal)
     code = _extract_code(_terminal(_response(deps.get("code_writer", {}))))
     candidate_defined = _top_level_defs(code)
-    tests = _inject_workspace_imports(tests, workspace, candidate_defined)
+    if not existing_tests:
+        # the user's own file runs as written (#182)
+        tests = _inject_workspace_imports(tests, workspace, candidate_defined)
     code = _inject_workspace_imports(code, workspace, candidate_defined)
 
     prior_surface = _prior_surface(entries, target_file, target_path)
@@ -241,6 +247,8 @@ def main() -> None:
                 "code": code,
                 "tests": tests,
                 "held": held,
+                # only when true, so every other round's output is unchanged
+                **({"existing_tests": True} if existing_tests else {}),
                 "workspace": workspace,
                 "workspace_root_rule": workspace_root_rule,
                 "target_file": target_file,

@@ -15,8 +15,18 @@ description: |
 # build-gated's loop node.
 
 agents:
+  # #182: on a fix-led turn whose test file in view has a failing test, the
+  # file is the spec and round 1 goes to the held round. A sandbox run, so
+  # it carries the executor's headroom; it answers "" on any other turn.
+  - name: spec
+    script: scripts/agentic_serving/existing_spec.py
+    timeout_seconds: 180
+
   - name: route
     script: scripts/agentic_serving/route_round.py
+    depends_on: [spec]
+    # a failed spec node is the empty answer, never a reason to stop
+    on_dependency_failure: run
 
   - name: dispatch
     dispatch: "${route.target}"

@@ -26,6 +26,11 @@ SHELL_LANGS = {"bash", "sh", "shell", "console", "zsh", "text"}
 # the envelope writes it, route and gather read it.
 HELD_TESTS_MARKER = "[HELD TESTS: round 1 spec; regenerate ONLY the code]"
 
+# The note existing_spec writes ahead of the marker when the held tests are
+# the workspace's own (#182): gather reads it back so the gate does not
+# present user-written tests as "adequacy carried from round 1".
+EXISTING_TESTS_NOTE = "[The workspace's own tests fail on the current code: "
+
 # The convergent-fix sentinel (rung 2, docs/plans/2026-07-12-convergent-fix-
 # design.md): classify composes the fix-led write's content under this
 # marker in the re-fix dispatch_input; refix_gather reads it back out. One

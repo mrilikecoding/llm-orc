@@ -26,23 +26,32 @@ verified "against the workspace's own tests plus the turn's tests".
 On a fix-led turn whose target's test file is in view in full and has at
 least one test that FAILS against the workspace's current code, that
 test file is the spec for the build: no tests are generated, the
-code-writer builds against the existing tests, and the gate accepts only
-when they all pass.
+code-writer builds against the existing tests, and the gate's own
+runner accepts only when they all pass. That sandbox run is the spec the
+code-writer builds against and a pre-check; the client's `pytest` run
+after the write is the judge.
 
 1. **Is there a red test.** Deterministic: before the build, the
    existing test file is run in the gate's sandbox against the target as
    the workspace has it (both are in view from the fix chain's reads).
    Any failing test means the workspace has a spec for this fix. All
-   passing, the file absent, not read in full, or not runnable (it needs
-   a fixture the gate does not provide, or does not load): the turn
-   proceeds as today, with generated tests.
+   passing, the file absent, not read in full, or not in a shape the gate
+   judges as pytest would: the turn proceeds as today, with generated
+   tests. The gate's runner is not pytest, so a file is held only when it
+   is plain: top level of imports (none from pytest but `import pytest`,
+   no star imports), plain `test_*` functions that take nothing or
+   `tmp_path`, undecorated helpers, and immutable constants; no classes,
+   fixtures, marks, hooks, module-level logic or state, `request`,
+   `__file__` or `globals()`; and no `conftest.py` in view or in the
+   glob listing on the way to the file. It must also load and run
+   there. Anything else is unknown, and unknown takes today's path.
 2. **The existing tests are held.** The build then runs the code-only
    round the retry already has (`build-code-round`: tests held,
    regenerate only the code), with the existing test file's content as
    the held tests and the executor's report of what failed as the note.
    The test-writer is not called.
 3. **Accept.** The round is accepted when every test in the existing
-   file passes against the candidate. The adequacy check is not asked
+   file passes against the candidate in the gate's sandbox. The adequacy check is not asked
    to judge tests the user wrote; participation still applies (the
    tests must fail without the fix, which the red run in step 1 already
    showed).
@@ -55,8 +64,25 @@ when they all pass.
   words): generated tests, as today.
 - Build and tests-only turns. Tests generated for new behavior have no
   workspace truth to check against; that is a different problem.
-- Existing tests the sandbox cannot run (fixtures beyond `tmp_path`,
-  conftest, plugins): as today.
+- Existing tests that are not in the plain shape above (classes,
+  fixtures, marks, conftest, plugins, setup hooks): as today.
+- A `conftest.py` the client never showed (no listing, never read)
+  cannot be ruled out; most fix turns carry no listing, so the check
+  only fires when one is seen.
+- Known wrong refusal: `with pytest.raises(Exception): buggy.scale([], 2)`
+  also passes with the candidate removed (an AttributeError satisfies
+  it), so participation says the tests never exercise the deliverable
+  and a correct fix is refused. Pinned as today's behavior.
+- The gate's runner is not pytest. The delegated `pytest` run after the
+  write is what settles a fix in the client's workspace.
+- State shared between tests. Each test runs in its own process in the
+  gate; a file whose tests share state through the target module, a
+  helper's default, the environment or the working directory can pass
+  the gate and fail under pytest, and no static rule on the file's shape
+  decides that. The delegated run reports it (pinned as a known
+  divergence).
+- Not built: run the held file with real pytest inside the sandbox when
+  pytest is importable there.
 
 ## Pins
 

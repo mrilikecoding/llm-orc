@@ -487,9 +487,20 @@ def test_visible_test_file_suppresses_the_target_read() -> None:
         "assistant: [wrote calc.py]\ndef divide(a, b): return a / b\n"
         "assistant: [read test_calc.py]\ndef test_divide(): assert divide(4, 2) == 2"
     )
-    decision = _classify({"task": "fix the divide bug in calc.py", "context": context})
+    turn = {"task": "fix the divide bug in calc.py", "context": context}
+    decision = _classify({**turn, "read_paths": ["test_calc.py"]})
     assert decision["target"] == "code-seat"
     assert decision["needs_files"] == []
+
+
+def test_a_test_file_seen_only_in_an_earlier_turn_is_read_again() -> None:
+    # #182: the file is the spec when it is red, and it may have changed
+    context = (
+        "assistant: [wrote calc.py]\ndef divide(a, b): return a / b\n"
+        "assistant: [read test_calc.py]\ndef test_divide(): assert divide(4, 2) == 2"
+    )
+    decision = _classify({"task": "fix the divide bug in calc.py", "context": context})
+    assert decision["needs_files"] == ["test_calc.py"]
 
 
 def test_absent_target_test_skips_instead_of_refusing() -> None:

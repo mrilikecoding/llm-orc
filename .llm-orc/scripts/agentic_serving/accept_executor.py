@@ -1082,11 +1082,17 @@ def main() -> None:
     # never-fake-the-verdict precedent as surface_missing above.
     workspace_unplaced = _unplaceable_workspace_files(workspace)
 
-    tests, tests_sanitized = _sanitize_tests(tests)
-    tests, tests_excised = _excise_unbound_callable_tests(tests, code)
-    tests, tests_removals_guarded = _guard_unconditional_removals(tests, code)
-    tests, tests_raises_rewritten = _rewrite_inverted_expectations(tests)
-    tests, tests_imports_injected = _inject_test_imports(tests, code)
+    tests_sanitized = tests_excised = tests_removals_guarded = 0
+    tests_raises_rewritten = tests_imports_injected = 0
+    if not data.get("existing_tests"):
+        # the repairs below are for MODEL-written tests; an existing-tests
+        # round (#182) runs the user's file exactly as written, the bytes
+        # existing_spec already ran
+        tests, tests_sanitized = _sanitize_tests(tests)
+        tests, tests_excised = _excise_unbound_callable_tests(tests, code)
+        tests, tests_removals_guarded = _guard_unconditional_removals(tests, code)
+        tests, tests_raises_rewritten = _rewrite_inverted_expectations(tests)
+        tests, tests_imports_injected = _inject_test_imports(tests, code)
 
     unprovided: list[str] = []
     tests_pass, report, n_tests, participation_reason = _run_sandboxed(

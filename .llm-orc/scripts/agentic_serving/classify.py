@@ -616,12 +616,21 @@ _TARGET_STEM_RE = re.compile(r"^[A-Za-z_]\w*$")
 
 
 def _target_test_file(
-    task: str, named_basename: str, context: str, tests_primary: bool
+    task: str,
+    named_basename: str,
+    context: str,
+    tests_primary: bool,
+    read_paths: list[str] | None = None,
 ) -> str:
     """The ``test_<stem>.py`` to read once before a fix-led turn's gated
     build (rung 1.5): reuses the need-files read seam, skips (never
     refuses) when absent or already attempted — unlike a named source file,
     a missing test costs nothing but today's behavior.
+
+    The file is the spec when it has a failing test (#182), so a view from an
+    EARLIER turn is not enough: the user may have edited the file since. It is
+    read again unless this turn already read it (``read_paths``; ``None``
+    means the caller cannot tell, which keeps the old rule).
     """
     if tests_primary or not _FIX_VERB_RE.match(task):
         return ""
@@ -632,7 +641,12 @@ def _target_test_file(
         return ""
     test_name = f"test_{stem}.py"
     visible, attempted = _visibility(context)
-    if test_name in visible or test_name in attempted:
+    if test_name in attempted:
+        return ""
+    if test_name in visible and (
+        read_paths is None
+        or any(path.rsplit("/", 1)[-1] == test_name for path in read_paths)
+    ):
         return ""
     return test_name
 
@@ -2671,7 +2685,9 @@ def _discover_and_read(
     if not read_failed:
         # rung 1.5 (convergent-fix design): batched into the same read round
         # as the target-file request above, never refusing on its own.
-        target_test = _target_test_file(task, named_basename, context, tests_primary)
+        target_test = _target_test_file(
+            task, named_basename, context, tests_primary, read_paths
+        )
         if target_test and target_test not in needs_files:
             needs_files = [*needs_files, target_test]
     return (
