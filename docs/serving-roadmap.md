@@ -238,6 +238,7 @@ self-contradicting expectations). Neither has been run since.
         pass in four runs. In the failing runs the test-writer
         imports `todo.storage`, taking the flat file for a package
         member, or writes tests judged inadequate. Turn 7 follows it.
+        The module map (below) removes the import guess.
      2. **The test-writer's expectations on new behavior.** Probe turn
         3 (`main()` expected to raise `SystemExit` on success), the
         probe's control once, ladder turn 12 in two runs of four. On
@@ -263,59 +264,66 @@ self-contradicting expectations). Neither has been run since.
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
 
-   **In flight, and the next task (2026-11-28).** Nothing is running;
-   main is `60865449` plus this note, 35 commits ahead of origin,
-   nothing pushed.
+   **In flight, and the next task (2026-11-28, evening).** Nothing is
+   running; main is `35d58d21` plus this note, 39 commits ahead of
+   origin, nothing pushed.
 
-   - **The module map (item 1 above), unmerged**, branch
-     `worktree-agent-a5bdf7d8fc7eb7831` at `8064f020`, on top of
-     `60865449`. Both build seats get a block that lists the workspace
-     modules and the import line for each, so the test-writer stops
-     guessing import paths. Design and seat-level numbers:
-     `docs/plans/2026-11-28-module-map/` (the branch's copy is the
-     current one).
-     - The first build broke ladder turn 1 in three live runs of
-       three: its `-> import todo` line contradicted the prompt's "do
-       not import", and the model wrote `todo.add_todo` with no
-       import. Records: `/Users/Shared/llm-orc-runs/2026-11-28-module-map-live/`.
-     - Four wordings were then measured at the seat, ten calls each on
-       the turn 1 and turn 6 inputs. `X.py (this task's file) -> from
-       X import <the names you test>` was clean on both (0 bad of 10
-       each); the branch uses it. It also lists only lines the serve
-       knows are true (a directory file only with its `__init__.py`
-       chain seen; no block when the listing root is itself a
-       package). Suite 6904 on the branch, lint and wheel-check clean.
-     - **Owed before merge, in order:** (1) the live exit check from
-       the branch's worktree: three full ladder runs and the probe
-       through real OpenCode. Turn 1 must pass again, turns 6 and 7
-       are the target, the probe must hold 4 of 7. The seat-level
-       check missed the turn 1 regression once, so the live run
-       decides. (2) An author-independent review of the rework
-       (`ebadfc24`, `8064f020`); the first build was reviewed, the
-       rework was not. (3) Copy the wording outputs
-       (`/Users/Shared/llm-orc-runs/2026-11-28-module-map/out2/` and
-       `in2-*.txt`) to `docs/plans/2026-11-28-module-map/wording/`,
-       which the branch's README already cites. (4) Squash-merge, with
-       `make test`, `make lint` and `make wheel-check` run on main.
-       (5) Rows into this section; comments on #119 and #182.
-   - **The import repair, parked**, branch
-     `worktree-agent-ab5c6cabac24bff04` at `13fccbb0`: the gate
-     rewrites a generated test's wrong import of the target. Reviewed,
-     no blocker. It treats the same symptom as the module map after
-     the fact; decide it once the map's live rows are in, and do not
-     merge both unmeasured.
-   - **After the map:** items 2, 3 and 5 above, then #183 slice B and
-     #124 (probe turn 5).
-   - **Release checkpoint.** Once the map is merged or parked, put
-     the release question to the practitioner: the unpushed delta is
+   - **The module map, on main (`35d58d21`).** Both build seats get a
+     block that lists the workspace's Python files and the import line
+     for each. Design, wording measurement, live records and the review
+     record: `docs/plans/2026-11-28-module-map/`.
+     - **Live, two exit checks** (three ladder runs and the probe each,
+       real OpenCode, local seats, scored from the truth files by an
+       agent that neither wrote the change nor ran it): the ladder 13,
+       11, 11 and then 12, 10, 11 on the merged code; turn 1 holds 6 of
+       6; turn 6 passes 5 of 6 (it was 1 of 4); turn 7 passes 2 of 6
+       (it was 0); the probe 4 of 7 in both (turns 1, 2, 4, 7). No test
+       or candidate imports `todo.storage` anywhere. No reply
+       contradicts the workspace. The ladder counts read turn 10
+       leniently: four of the six replies describe `todo.py` as it
+       stands and do not name the first ask.
+     - **The rework was blocked in review and fixed before merge.** A
+       listing from a narrow stem glob cannot show an `__init__.py`, so
+       files in a package directory got flat import lines. A path with
+       a root stripped off it now counts only under a complete listing
+       that could have shown one. The fix had its own independent
+       round; the two mutants that survived it each have a pin.
+     - **Left open on the map:** when every listed file sits under one
+       plain directory, the lines are relative to that directory. It is
+       the workspace-root item below, and the same before and after.
+   - **The import repair stays parked**, branch
+     `worktree-agent-ab5c6cabac24bff04` at `13fccbb0`, reviewed. With
+     the map there was no mis-spelled import of the target in six
+     ladder runs and two probes, so it has nothing measured to do.
+   - **What the map's rows point at** (none is import guessing):
+     1. **One shipped-broken turn 7.** The build was accepted and
+        written; the client's `pytest` was red only from the seeded
+        `test_buggy.py`; the fix chain ran on that unrelated failure
+        and its re-fix removed the persistence. Before the map turn 7
+        never reached this path. Whether the re-fix write is gated is
+        not readable from the records. This is the next thing to look
+        at, since it ships a broken file.
+     2. **The gate refuses passing tests as inadequate** with a correct
+        candidate in hand (turn 6 once, turn 7 twice).
+     3. **The test-writer's expectations** (item 2 of the list above):
+        turn 8 three times in six, turn 2 twice with held tests that
+        contradict each other.
+     4. The serve's records do not keep a refused round's generated
+        tests, so what they imported cannot be read back.
+   - **After that:** items 2, 3 and 5 of the list above, then #183
+     slice B and #124 (probe turn 5).
+   - **Release checkpoint, reached.** The map is merged; the release
+     question is with the practitioner: the unpushed delta is
      large, the remote host runs 0.25.5, and no changelog entry exists
      for it yet (it is written with the version bump).
    - **Still owed from the baseline decision:** the second row with
      the hosted orchestrator override, to show what that seat buys.
-   - **Review status of what is on main:** #155, #183 A, #123 and
-     existing-tests-as-the-spec had author-independent review rounds
-     (records in their plan directories). The ladder and probe scores
-     were read by the session that ran them, not scored independently.
+   - **Review status of what is on main:** #155, #183 A, #123,
+     existing-tests-as-the-spec and the module map had
+     author-independent review rounds (records in their plan
+     directories). The ladder and probe scores before the module map
+     were read by the session that ran them; the map's were scored
+     independently.
    - **Waiting on the practitioner:** whether a tests-only ask drops
      generated tests that fail against the existing code (with the
      count stated in the reply); whether held test files run under
