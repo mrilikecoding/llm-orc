@@ -50,6 +50,7 @@ from _helpers import child_input_value as _child_input_value
 from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
 from _helpers import named_test_files as _named_test_files
+from _helpers import raw_workspace_entries as _raw_workspace_entries
 from _helpers import tests_companion_file as _tests_companion_file
 from chain_plan import _EXPLAIN_SEAT, _TESTS_SEAT
 from chain_plan import SignalBundle as _SignalBundle
@@ -2433,6 +2434,193 @@ def _turn(raw: str) -> dict:
     return {"task": ""}
 
 
+# #182: the gate loads the candidate in a sandbox that holds only the files
+# the conversation has seen, so a target that imports a workspace module
+# nobody read cannot load. The listing decides what is a workspace module.
+_IMPORT_READ_LIMIT = 8
+
+
+def _listing_relative(path: str, root: str) -> str:
+    """``path`` as the listing's root spells it relative (a leading ``./``
+    dropped); unchanged when it does not sit under the root."""
+    while path.startswith("./"):
+        path = path[2:]
+    if root and path.startswith(f"{root}/"):
+        return path[len(root) + 1 :]
+    return path
+
+
+def _module_file(parts: list[str], shown: set[str]) -> str:
+    """The listed file the dotted module ``parts`` names, ``a/b.py`` or
+    ``a/b/__init__.py``; ``""`` when the listing shows neither. A package
+    wins over a module of the same name, as Python resolves it."""
+    base = "/".join(parts)
+    candidates = [f"{base}/__init__.py", f"{base}.py"] if base else ["__init__.py"]
+    return next((path for path in candidates if path in shown), "")
+
+
+def _statement_files(module: list[str], names: list[str], shown: set[str]) -> list[str]:
+    """The listed files one import needs, package ``__init__`` files first.
+
+    ``from a.b import c``: ``a/__init__.py``, ``a/b.py`` (or its
+    ``__init__.py``), and ``a/b/c.py`` when ``c`` is a listed submodule.
+    The packages are listed only when the statement reaches a listed
+    module: ``import a.missing`` names nothing the workspace has."""
+    packages = [
+        init
+        for depth in range(1, len(module))
+        if (init := f"{'/'.join(module[:depth])}/__init__.py") in shown
+    ]
+    submodules = [_module_file([*module, name], shown) for name in names]
+    found = [path for path in [_module_file(module, shown), *submodules] if path]
+    return [*packages, *found] if found else []
+
+
+def _top_level_imports(body: str) -> list[ast.Import | ast.ImportFrom]:
+    """The top-level import statements of ``body``; none when it does not
+    parse (a leading byte order mark is dropped first)."""
+    try:
+        tree = ast.parse(body.removeprefix("\ufeff"))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return []
+    return [
+        node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+
+
+def _target_imports(
+    body: str, target_dir: list[str]
+) -> list[tuple[list[str], list[str]]]:
+    """(module parts, imported names) for each top-level import of ``body``,
+    relative ones resolved against ``target_dir``."""
+    found: list[tuple[list[str], list[str]]] = []
+    for node in _top_level_imports(body):
+        if isinstance(node, ast.Import):
+            found.extend((alias.name.split("."), []) for alias in node.names)
+            continue
+        module = node.module.split(".") if node.module else []
+        up = max(node.level - 1, 0)
+        if up > len(target_dir):
+            continue
+        if node.level:
+            module = [*target_dir[: len(target_dir) - up], *module]
+        names = [alias.name for alias in node.names if alias.name != "*"]
+        found.append((module, names))
+    return found
+
+
+def _imports_beyond_stdlib(body: str) -> bool:
+    """Whether ``body`` has a top-level import that is not standard library:
+    a relative import, or a top-level name outside ``sys.stdlib_module_names``
+    (``__future__`` is in it)."""
+    for node in _top_level_imports(body):
+        if isinstance(node, ast.ImportFrom):
+            names = [node.module or ""] if not node.level else []
+            if node.level:
+                return True
+        else:
+            names = [alias.name for alias in node.names]
+        if any(name.split(".")[0] not in sys.stdlib_module_names for name in names):
+            return True
+    return False
+
+
+# The latest block (read, wrote, or a variant of either) for a path is what
+# the conversation currently shows of it; a variant is not a body.
+_ANY_FILE_HEADER_RE = re.compile(
+    r"^assistant: \[(?:wrote|read) ([^\]]+?)"
+    r"( \((?:truncated|failed|oversize|over-budget)\))?\]",
+    re.MULTILINE,
+)
+
+
+def _target_body(context: str, wanted: str, root: str) -> str:
+    """The body of ``wanted`` as the latest block of it shows, or ``""``
+    when the latest block is a failed, cut or oversize read (an older
+    complete body is stale then)."""
+    variants = [
+        variant
+        for path, variant in _ANY_FILE_HEADER_RE.findall(context)
+        if _is_that_path(path, wanted, root)
+    ]
+    if not variants or variants[-1]:
+        return ""
+    bodies = [
+        body
+        for path, body in _raw_workspace_entries(context)
+        if _is_that_path(path, wanted, root)
+    ]
+    return bodies[-1] if bodies else ""
+
+
+def _import_listing_stem(context: str, target: str) -> str:
+    """The glob to request so the target's imports can be placed: asked only
+    when the target's read is in view, the conversation holds no listing at
+    all (one attempt, whatever it returned), and the target imports
+    something that is not standard library."""
+    if not target.endswith(".py") or _latest_glob_listing(context) is not None:
+        return ""
+    body = _target_body(context, _listing_relative(target, ""), "")
+    return _UNNAMED_BUILD_GLOB_STEM if _imports_beyond_stdlib(body) else ""
+
+
+def _workspace_import_reads(context: str, target: str) -> list[str]:
+    """The workspace files ``target`` imports at top level that nobody has
+    read yet, in order of appearance, at most ``_IMPORT_READ_LIMIT`` (#182).
+
+    Only a complete listing decides what is a workspace module; with no
+    listing, an unusable or a cut one, or a target the listing does not
+    show or whose read is not in view in full, nothing is requested. One
+    level: the imported modules' own imports are not followed. The bound
+    is taken over the ordered candidates before the seen ones are dropped,
+    so a later pass never reaches past it."""
+    listing = _latest_glob_listing(context)
+    if listing is None or listing.truncated or _listing_is_unusable(context):
+        return []
+    root = _companion_root(context)
+    shown = {_listing_relative(path, root) for path in listing.paths}
+    wanted = _listing_relative(target, root)
+    body = _target_body(context, wanted, root)
+    if not wanted.endswith(".py") or wanted not in shown or not body:
+        return []
+    candidates: list[str] = []
+    for module, names in _target_imports(body, wanted.split("/")[:-1]):
+        for path in _statement_files(module, names, shown):
+            if path != wanted and path not in candidates:
+                candidates.append(path)
+    seen = [path for path, _ in _VISIBLE_HEADER_RE.findall(context)] + [
+        path for path, _, _ in _READ_ATTEMPT_RE.findall(context)
+    ]
+    return [
+        path
+        for path in candidates[:_IMPORT_READ_LIMIT]
+        if not any(_is_that_path(done, path, root) for done in seen)
+    ]
+
+
+def _with_import_reads(context: str, target: str, needs_files: list[str]) -> list[str]:
+    """``needs_files`` with the target's workspace imports added (#182)."""
+    return [
+        *needs_files,
+        *(
+            path
+            for path in _workspace_import_reads(context, target)
+            if path not in needs_files
+        ),
+    ]
+
+
+def _with_companion_read(
+    context: str, tests_file: str, read_paths: list[str], needs_files: list[str]
+) -> tuple[list[str], str]:
+    """(needs_files with the companion test read added, refusal reason).
+
+    #123: the test file the ask names is read beside the source, or the
+    whole turn refuses (see _companion_test_read)."""
+    test_read, read_failed = _companion_test_read(context, tests_file, read_paths)
+    return ([] if read_failed else [*needs_files, *test_read]), read_failed
+
+
 def _discover_and_read(
     task: str,
     context: str,
@@ -2471,12 +2659,15 @@ def _discover_and_read(
         task, context, tests_primary, has_build_signal, glob_file
     )
     if tests_file and not (needs_glob or glob_failed or read_failed):
-        # #123: the test file the ask names is read beside the source, or
-        # the whole turn refuses (see _companion_test_read).
-        test_read, read_failed = _companion_test_read(
-            context, tests_file, read_paths or []
+        needs_files, read_failed = _with_companion_read(
+            context, tests_file, read_paths or [], needs_files
         )
-        needs_files = [] if read_failed else [*needs_files, *test_read]
+    if not (needs_glob or glob_failed or read_failed):
+        # #182: any turn that gates code against an existing target needs
+        # the target's workspace imports in the sandbox.
+        needs_glob = _import_listing_stem(context, named_file)
+        if not needs_glob:
+            needs_files = _with_import_reads(context, named_file, needs_files)
     if not read_failed:
         # rung 1.5 (convergent-fix design): batched into the same read round
         # as the target-file request above, never refusing on its own.
