@@ -17,6 +17,8 @@ rule already accepts (beside the target, `tests/` beside it, root
 or none fall back to today's bare read. No listing: today's bare read.
 The fix chain does not ask for a listing for this alone.
 
+The rule needs a listing and does not ask for one, so a package module with only standard-library imports and its tests under `tests/` still gets the bare read. A test file is held as the spec only when it imports the target module (`import a.x`, `from a.x import ...`, `from a import x`); a file that imports nothing of the target, or only a same-named module elsewhere, takes today's path.
+
 Exit: a fix-led ask on `todo/storage.py` with a red
 `tests/test_storage.py` in a workspace that has been listed holds that
 file as the spec and ships the fix.

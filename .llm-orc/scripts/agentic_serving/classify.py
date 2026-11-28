@@ -46,6 +46,7 @@ from _helpers import FILE_RE as _FILE_RE
 from _helpers import FIX_VERB_RE as _FIX_VERB_RE
 from _helpers import PRIOR_CODE_MARKER as _PRIOR_CODE_MARKER
 from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
+from _helpers import accepted_test_places as _accepted_test_places
 from _helpers import child_input_value as _child_input_value
 from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
@@ -621,11 +622,16 @@ def _target_test_file(
     context: str,
     tests_primary: bool,
     read_paths: list[str] | None = None,
+    target: str = "",
 ) -> str:
     """The ``test_<stem>.py`` to read once before a fix-led turn's gated
     build (rung 1.5): reuses the need-files read seam, skips (never
     refuses) when absent or already attempted — unlike a named source file,
     a missing test costs nothing but today's behavior.
+
+    When a complete listing shows exactly one ``test_<stem>.py`` in a place
+    the existing-tests rule accepts (``_listed_test_file``), that listed path
+    is the one read (#182); the bare name is the fallback.
 
     The file is the spec when it has a failing test (#182), so a view from an
     EARLIER turn is not enough: the user may have edited the file since. It is
@@ -640,6 +646,9 @@ def _target_test_file(
     if not _TARGET_STEM_RE.match(stem):
         return ""
     test_name = f"test_{stem}.py"
+    listed = _listed_test_file(context, target)
+    if listed and listed != test_name:
+        return _listed_test_read(context, listed, read_paths)
     visible, attempted = _visibility(context)
     if test_name in attempted:
         return ""
@@ -649,6 +658,49 @@ def _target_test_file(
     ):
         return ""
     return test_name
+
+
+def _listed_test_file(context: str, target: str) -> str:
+    """The one ``test_<stem>.py`` a complete listing shows in an accepted
+    place for ``target`` (the same places the existing-tests rule takes),
+    spelled relative to the listing's root; ``""`` when there is no usable
+    complete listing, the listing does not show the target, or the places
+    hold none or several (the caller then reads the bare name)."""
+    listing = _latest_glob_listing(context)
+    if not target or listing is None or listing.truncated:
+        return ""
+    if _listing_is_unusable(context):
+        return ""
+    root = _companion_root(context)
+    shown = {_listing_relative(path, root) for path in listing.paths}
+    wanted = _listing_relative(target, root)
+    if wanted not in shown:
+        return ""
+    matches = sorted(shown & _accepted_test_places(wanted))
+    return matches[0] if len(matches) == 1 else ""
+
+
+def _listed_test_read(context: str, listed: str, read_paths: list[str] | None) -> str:
+    """``listed`` when it is still to be read: not attempted and failed, cut
+    or over budget earlier, and not read this turn (``read_paths``; ``None``
+    keeps the old rule, a view alone). Keyed on the path itself, so a failed
+    read of the bare name does not stand in for it."""
+    root = _companion_root(context)
+    if any(
+        variant and _is_that_path(path, listed, root)
+        for path, _, variant in _READ_ATTEMPT_RE.findall(context)
+    ):
+        return ""
+    viewed = any(
+        not variant and _is_that_path(path, listed, root)
+        for path, variant in _VISIBLE_HEADER_RE.findall(context)
+    )
+    if viewed and (
+        read_paths is None
+        or any(_is_that_path(path, listed, root) for path in read_paths)
+    ):
+        return ""
+    return listed
 
 
 # glob->read grounded-explain (WS-3 slice 1, docs/plans/2026-07-14-glob-
@@ -2686,7 +2738,7 @@ def _discover_and_read(
         # rung 1.5 (convergent-fix design): batched into the same read round
         # as the target-file request above, never refusing on its own.
         target_test = _target_test_file(
-            task, named_basename, context, tests_primary, read_paths
+            task, named_basename, context, tests_primary, read_paths, named_file
         )
         if target_test and target_test not in needs_files:
             needs_files = [*needs_files, target_test]

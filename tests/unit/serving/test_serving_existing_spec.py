@@ -594,3 +594,44 @@ def test_known_divergence_a_file_sharing_state_between_tests_is_held() -> None:
     blocks = [_block("buggy.py", target), _block("test_buggy.py", tests)]
 
     assert MARKER in _spec(_input(blocks))
+
+
+# --- the test file must be about the target (#182) ---
+
+ABOUT_BODY = "\n\ndef test_f():\n    assert 1 == 2\n"
+MONOREPO = [_block("a/x.py", BUGGY), _block("b/x.py", BUGGY)]
+
+
+def _monorepo_spec(imports: str) -> str:
+    blocks = [*MONOREPO, _block("tests/test_x.py", imports + ABOUT_BODY)]
+    return _spec(_input(blocks, "fix the bug in a/x.py"))
+
+
+@pytest.mark.parametrize(
+    "imports",
+    [
+        "import a.x",
+        "import a.x as m",
+        "from a.x import scale",
+        "from a import x",
+        "import pytest\nfrom a.x import scale",
+    ],
+)
+def test_a_test_file_that_imports_the_target_is_held(imports: str) -> None:
+    assert MARKER in _monorepo_spec(imports)
+
+
+@pytest.mark.parametrize(
+    "imports",
+    [
+        "from b.x import scale",
+        "import x",
+        "from b import x",
+        "import json",
+        "",
+    ],
+)
+def test_a_test_file_that_does_not_import_the_target_is_not_held(
+    imports: str,
+) -> None:
+    assert _monorepo_spec(imports) == ""

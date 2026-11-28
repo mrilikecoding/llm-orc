@@ -143,6 +143,20 @@ def _glob_listing_paths(context: str) -> list[str]:
     return paths
 
 
+def accepted_test_places(target: str) -> set[str]:
+    """The places a target's own test file may sit: beside it, under a
+    ``tests/`` directory inside its directory, under ``tests/`` at the
+    workspace root, or under the root ``tests/`` mirror of its package
+    path. Anything else is some other project's file."""
+    directory, _, base = target.rpartition("/")
+    name = f"test_{base}"
+    prefix = f"{directory}/" if directory else ""
+    places = {f"{prefix}{name}", f"{prefix}tests/{name}", f"tests/{name}"}
+    if directory:
+        places.add(f"tests/{directory}/{name}")
+    return places
+
+
 def glob_listing_root(context: str) -> str:
     """Rule (a): the longest common directory of the client's own glob
     listing, when at least two of its paths are absolute — "" when no

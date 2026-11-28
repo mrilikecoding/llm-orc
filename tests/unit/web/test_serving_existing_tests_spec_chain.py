@@ -191,21 +191,19 @@ def test_a_fix_that_breaks_a_passing_test_is_rejected_with_that_test(
 UNRELATED = "def test_unrelated():\n    assert 1 == 2\n"
 
 
-def test_a_red_test_that_never_touches_the_target_can_not_be_accepted(
+def test_a_red_test_that_never_imports_the_target_is_not_the_spec(
     chain: Any,  # noqa: F811
     seats: Seats,
 ) -> None:
     http = _make(chain, seats, [BUGGY_FIXED])
     client = Client(http, {"buggy.py": BUGGY, "test_buggy.py": UNRELATED})
 
-    final = client.ask(ASK)
+    client.ask(ASK)
 
-    reply = str(final.get("content"))
-    assert reply.startswith("Another round needed"), reply
-    assert "test_unrelated" in reply
-    assert _no_write(client)
-    assert seats.test_writer_calls() == 0
-    assert len(seats.code_writer_inputs()) == 2
+    # a file that is not about the target is not held: today's path, with
+    # generated tests (the refusal this case used to end in is gone)
+    assert seats.test_writer_calls() == 1
+    assert "HELD TESTS" not in seats.code_writer_inputs()[0]
 
 
 GREEN_TESTS = TEST_BUGGY.replace(

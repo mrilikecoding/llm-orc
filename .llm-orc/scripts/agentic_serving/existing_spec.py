@@ -41,13 +41,14 @@ import json
 import posixpath
 import sys
 
-from _helpers import _FILE_HEADER_RE
+from _helpers import _FILE_HEADER_RE, accepted_test_places
 from _helpers import EXISTING_TESTS_NOTE as _EXISTING_NOTE
 from _helpers import FILE_RE as _FILE_RE
 from _helpers import FIX_VERB_RE as _FIX_VERB_RE
 from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
 from _helpers import REQUEST_MARKER as _REQUEST_MARKER
 from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
+from _helpers import dotted_module_name as _dotted_module_name
 from _helpers import fold_workspace as _fold_workspace
 from _helpers import glob_listing as _glob_listing
 from _helpers import glob_listing_root as _glob_listing_root
@@ -130,20 +131,6 @@ def _stale_paths(context: str) -> set[str]:
     return stale
 
 
-def _test_places(target: str) -> set[str]:
-    """The places a target's own test file may sit: beside it, under a
-    ``tests/`` directory inside its directory, under ``tests/`` at the
-    workspace root, or under the root ``tests/`` mirror of its package
-    path. Anything else is some other project's file."""
-    directory, _, base = target.rpartition("/")
-    name = f"test_{base}"
-    prefix = f"{directory}/" if directory else ""
-    places = {f"{prefix}{name}", f"{prefix}tests/{name}", f"tests/{name}"}
-    if directory:
-        places.add(f"tests/{directory}/{name}")
-    return places
-
-
 def _target_and_tests(
     context: str, target_path: str
 ) -> tuple[dict[str, str], str, str] | None:
@@ -169,7 +156,7 @@ def _target_and_tests(
             targets.append(path)
     if len(set(targets)) != 1:
         return None
-    places = _test_places(targets[0])
+    places = accepted_test_places(targets[0])
     tests = [path for path in tests if path in places]
     if len(set(tests)) != 1:
         return None
@@ -305,6 +292,33 @@ def _is_judged_like_pytest(tests: str) -> bool:
     )
 
 
+def _imports_target(tests: str, target: str) -> bool:
+    """Whether the test file is about ``target``: a top-level
+    ``import <dotted target>`` (``as`` or not), ``from <dotted target>
+    import ...`` or ``from <parent package> import <target module name>``,
+    with ``a/x.py`` as ``a.x`` and a root ``x.py`` as ``x``. A different
+    module with the same last segment (``from b.x import f``, ``import x``
+    for ``a/x.py``) is another project's file and does not count."""
+    dotted = _dotted_module_name(target)
+    if not dotted:
+        return False
+    parent, _, last = dotted.rpartition(".")
+    try:
+        tree = ast.parse(tests)
+    except SyntaxError:
+        return False
+    for node in tree.body:
+        if isinstance(node, ast.Import) and any(a.name == dotted for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and not node.level:
+            if node.module == dotted:
+                return True
+            if parent and node.module == parent:
+                if any(a.name == last for a in node.names):
+                    return True
+    return False
+
+
 def _defaults_are_literals(func: ast.FunctionDef) -> bool:
     """A helper's defaults are immutable literals (a mutable default is state
     shared between calls, and so between tests under pytest)."""
@@ -425,8 +439,10 @@ def held_input(round_input: str) -> str:
     found = _target_and_tests(context, named.group(1))
     if found is None:
         return ""
-    workspace, _target, test_path = found
+    workspace, target, test_path = found
     if not _is_judged_like_pytest(workspace[test_path]):
+        return ""
+    if not _imports_target(workspace[test_path], target):
         return ""
     if _conftest_seen(context, workspace, test_path):
         return ""
