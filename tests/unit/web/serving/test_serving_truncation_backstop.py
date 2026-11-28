@@ -55,7 +55,9 @@ def _canned_result(*, dispatch_input: str, prompt_eval_count: int) -> dict[str, 
 def _wire_fake_executor(
     monkeypatch: pytest.MonkeyPatch, result: dict[str, Any]
 ) -> None:
-    fake_executor = types.SimpleNamespace(execute=AsyncMock(return_value=result))
+    fake_executor = types.SimpleNamespace(
+        execute=AsyncMock(return_value=result), attach_node_sink=lambda _sink: None
+    )
     monkeypatch.setattr(
         ExecutorFactory,
         "create_root_executor",

@@ -77,7 +77,9 @@ class LoopAgentRunner:
         async def body_executor(inp: str) -> dict[str, Any]:
             nonlocal last_child_result, iteration_count
             iteration_count += 1
-            child = parent.create_child_executor(depth=child_depth)
+            child = parent.create_child_executor(
+                depth=child_depth, path=(agent_config.name, iteration_count)
+            )
             child_result = await child.execute(body_config, inp)
             iteration_failure = terminal_failure_summary(
                 body_config.agents, child_result.get("results", {})

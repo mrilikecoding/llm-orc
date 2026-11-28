@@ -508,10 +508,14 @@ def emit_turn_trace(
     result_dict: dict[str, Any],
     root: Path,
     self_read_round: int = 0,
+    turn_id: str | None = None,
 ) -> dict[str, Any]:
     """Build the turn trace, append it to ``<root>/turns.jsonl``, and write a
     one-line summary to stderr. Returns the trace so callers/tests can inspect
     it. Tracing must never break the serve, so IO failures are swallowed.
+
+    ``turn_id`` (#183) is the id the turn's rows in ``node-times.jsonl`` carry,
+    so the two files join; absent when the turn wrote no node times.
 
     ``self_read_round`` (#144, pre-flight finding 10c): a non-zero value
     marks an in-process self-read re-entry pass, so instruments counting
@@ -523,6 +527,8 @@ def emit_turn_trace(
         trace = {"ensemble": ensemble_name, "execution_order": [], "nodes": []}
     if self_read_round:
         trace["self_read_round"] = self_read_round
+    if turn_id is not None:
+        trace["turn"] = turn_id
     try:
         root.mkdir(parents=True, exist_ok=True)
         with (root / "turns.jsonl").open("a", encoding="utf-8") as handle:

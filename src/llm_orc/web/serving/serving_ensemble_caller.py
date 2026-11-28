@@ -45,6 +45,7 @@ from llm_orc.web.serving.grep_render import (
     _grep_pattern,
     _render_grep_block,
 )
+from llm_orc.web.serving.node_times import TurnNodeTimes
 from llm_orc.web.serving.read_stitch import (
     _read_continuation,
     _read_part_groups,
@@ -1778,7 +1779,9 @@ class ServingEnsembleCaller:
         executor = ExecutorFactory.create_root_executor(
             project_dir=self._project_dir, execution_id=execution_id
         )
-        result = await executor.execute(
+        times = TurnNodeTimes(self._trace_root)  # node-times.jsonl, written live
+        result = await times.run(
+            executor,
             config,
             json.dumps(
                 {
@@ -1809,6 +1812,7 @@ class ServingEnsembleCaller:
             result,
             self._trace_root,
             self_read_round,
+            times.turn_id,
         )
         if trace.get("truncation_detected"):
             # #151's core (review round 2 Part 2): the trace's own dual-

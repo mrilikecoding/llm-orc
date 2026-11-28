@@ -30,6 +30,7 @@ from llm_orc.core.execution.monitoring.phase_monitor import PhaseMonitor
 from llm_orc.core.execution.monitoring.streaming_progress_tracker import (
     StreamingProgressTracker,
 )
+from llm_orc.core.execution.node_events import NodeEventSink, NodePath
 from llm_orc.core.execution.outcome import (
     Outcome,
     child_has_errors,
@@ -341,6 +342,8 @@ class EnsembleExecutor:
             self._performance_config, agent_executor_wrapper
         )
 
+        self._node_sink: NodeEventSink | None = None
+        self._node_path: NodePath = ()
         self._agent_dispatcher = AgentDispatcher(
             self._execution_coordinator,
             self._dependency_resolver,
@@ -360,6 +363,13 @@ class EnsembleExecutor:
         )
         self._ensemble_metadata: dict[str, Any] = {}
         self._agent_configs: list[AgentConfig] | None = None
+
+    def attach_node_sink(self, sink: NodeEventSink | None, path: NodePath = ()) -> None:
+        """Report each node's start and end to ``sink`` (#183); child runs
+        inherit it, with ``path`` extended by the node that started them."""
+        self._node_sink = sink
+        self._node_path = path
+        self._agent_dispatcher.attach_node_sink(sink, path)
 
     def set_max_concurrent_agents(self, n: int) -> None:
         """Override the max concurrent agents for this executor.
@@ -1087,7 +1097,9 @@ class EnsembleExecutor:
 
         return final_result
 
-    def create_child_executor(self, depth: int) -> "EnsembleExecutor":
+    def create_child_executor(
+        self, depth: int, path: NodePath = ()
+    ) -> "EnsembleExecutor":
         """Create a child executor for recursive ensemble execution.
 
         Shares immutable infrastructure (config manager, credential
@@ -1097,7 +1109,12 @@ class EnsembleExecutor:
         """
         from llm_orc.core.execution.executor_factory import ExecutorFactory
 
-        return ExecutorFactory.create_child_executor(self, depth)
+        child = ExecutorFactory.create_child_executor(self, depth)
+        if self._node_sink is not None:
+            # #183: the child reports to the same sink, under the node
+            # (and loop iteration) that started it.
+            child.attach_node_sink(self._node_sink, (*self._node_path, *path))
+        return child
 
     async def _execute_agent(
         self, agent_config: AgentConfig, input_data: str

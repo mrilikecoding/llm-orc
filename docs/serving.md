@@ -111,6 +111,34 @@ another round is needed and writes nothing).
 | I/O envelope (inter-seat seam) | `src/llm_orc/models/dispatch_envelope.py` |
 | Engine primitives (guard, loop, dynamic dispatch) | `src/llm_orc/core/execution/` |
 | Turn trace (per-turn introspection) | `src/llm_orc/web/serving/turn_trace.py` → `<state dir>/.serve-trace/turns.jsonl` |
+| Node times (live, per node) | `src/llm_orc/web/serving/node_times.py` → `<state dir>/.serve-trace/node-times.jsonl` |
+
+`node-times.jsonl` answers which node a slow or silent turn spent its time on.
+The engine reports each node's start and end to a sink as they happen, and the
+serve appends one JSON line per event (open, write, close), so a turn that is
+cancelled, hangs or is killed still leaves every finished node and the open
+one. A row is `{"turn", "t", "path", "event"}`, plus `elapsed_s` and `status`
+(`success`, `failed` or `cancelled`) on an `end`. `t` is seconds since the turn
+started. Only the `turn_start` row also carries `ts`, the turn's UTC wall-clock
+start (ISO 8601, seconds), so a row's wall-clock time is `ts + t`; that is how
+an unmatched `start` in a hung or killed turn is aged. `path` is the node's place from the root run, with a loop iteration as
+its own element, e.g. `["seat", "round", 1, "dispatch", "code_writer"]`. Two
+rows per turn have an empty path: `turn_start` and `turn_end` (the run's own
+`elapsed_s`, and `completed`, `failed` or `cancelled`). `completed` means the
+run returned, not that every node succeeded: a run whose nodes failed still
+ends `completed`, and the node rows carry `failed`. Nodes the engine skips
+(guard-skipped or dependency-skipped) and a fan-out's original node write no
+rows, so after a `completed` turn an absent node was skipped, while after a
+cancelled or killed turn it may simply not have been reached. `turn` is the
+same id the turn's row in `turns.jsonl` carries, so the files join.
+
+Each `elapsed_s` is the engine's own wall clock (monotonic) around that node's
+execution, so a parent's includes its children's and nothing is a sum; parallel
+nodes each carry their own. The wait for a concurrency slot is outside a node's
+span. Each executor run also spends about 0.1 s settling its resource monitor,
+which lands in that run's parent node and in no child. Timing is never written
+into node results, dependency records or run metadata, and nothing in serving
+reads this file. Like `turns.jsonl` it is append-only and not capped.
 
 ## Decisions
 

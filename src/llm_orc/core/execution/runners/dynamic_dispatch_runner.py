@@ -77,7 +77,9 @@ class DynamicDispatchRunner:
             raise RuntimeError(msg)
 
         child_config = self._resolve(target)
-        child_executor = self._parent.create_child_executor(depth=child_depth)
+        child_executor = self._parent.create_child_executor(
+            depth=child_depth, path=(agent_config.name,)
+        )
         child_result = await child_executor.execute(child_config, input_data)
 
         failure = terminal_failure_summary(

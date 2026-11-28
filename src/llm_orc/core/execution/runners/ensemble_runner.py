@@ -67,7 +67,9 @@ class EnsembleAgentRunner:
         child_config = self._resolve(agent_config.ensemble)
 
         # Create child executor (shares immutable, isolates mutable)
-        child_executor = self._parent.create_child_executor(depth=child_depth)
+        child_executor = self._parent.create_child_executor(
+            depth=child_depth, path=(agent_config.name,)
+        )
 
         # Execute child ensemble
         child_result = await child_executor.execute(child_config, input_data)

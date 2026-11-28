@@ -3182,3 +3182,36 @@ def test_a_dead_seat_on_a_json_destination_blames_the_seat_not_json_syntax(
     assert content.startswith("Build refused: "), content
     assert "exited non-zero" in content, content
     assert "not valid JSON" not in content, content
+
+
+def test_a_served_turn_writes_node_times_that_join_its_trace_row(
+    serving_client: TestClient, serving_project: Path
+) -> None:
+    """#183: the serve attaches a per-turn node-times sink, and the turn id on
+    its rows is the one on the turn's row in turns.jsonl."""
+    resp = serving_client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "ensemble-agent",
+            "messages": [
+                {"role": "user", "content": "write an add function in add.py"}
+            ],
+            "tools": [_WRITE_TOOL],
+        },
+    )
+    assert resp.status_code == 200
+
+    trace_dir = serving_project / ".serve-trace"
+    turns = [
+        json.loads(x) for x in (trace_dir / "turns.jsonl").read_text().splitlines()
+    ]
+    rows = [
+        json.loads(x) for x in (trace_dir / "node-times.jsonl").read_text().splitlines()
+    ]
+    turn_ids = {row["turn"] for row in rows}
+    assert len(turn_ids) == 1
+    assert turns[-1]["turn"] in turn_ids
+    ended = {tuple(r["path"]) for r in rows if r["event"] == "end"}
+    assert ("classify",) in ended
+    assert rows[-1]["event"] == "turn_end"
+    assert rows[-1]["status"] == "completed"

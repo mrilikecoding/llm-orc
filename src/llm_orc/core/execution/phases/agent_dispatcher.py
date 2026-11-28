@@ -7,6 +7,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from llm_orc.core.execution.node_events import NodeEventSink, NodePath
 from llm_orc.core.execution.phases.agent_execution_coordinator import (
     AgentExecutionCoordinator,
 )
@@ -25,6 +26,14 @@ from llm_orc.schemas.agent_config import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _report(call: Callable[..., None], *args: Any) -> None:
+    """Make a node-event call; a sink that raises never breaks the run."""
+    try:
+        call(*args)
+    except Exception:
+        logger.debug("node event sink raised", exc_info=True)
 
 
 def _error_text(error: BaseException) -> str:
@@ -108,6 +117,8 @@ class AgentDispatcher:
         self._emit_event = emit_event_fn
         self._resolve_profile = resolve_profile_fn
         self._performance_config = performance_config
+        self._node_sink: NodeEventSink | None = None
+        self._node_path: NodePath = ()
         max_concurrent = performance_config.get("concurrency", {}).get(
             "max_concurrent_agents", 0
         )
@@ -197,6 +208,54 @@ class AgentDispatcher:
                 agent_config, base_input
             )
 
+        sink = self._node_sink
+        if sink is None:
+            return await self._run_agent(agent_config, agent_name, phase_input)
+        return await self._run_agent_reporting(
+            sink, agent_config, agent_name, phase_input
+        )
+
+    def attach_node_sink(self, sink: NodeEventSink | None, path: NodePath) -> None:
+        """Report each node's start and end to ``sink`` under ``path``."""
+        self._node_sink = sink
+        self._node_path = path
+
+    async def _run_agent_reporting(
+        self,
+        sink: NodeEventSink,
+        agent_config: AgentConfig,
+        agent_name: str,
+        phase_input: str | dict[str, str],
+    ) -> tuple[str, AgentResult]:
+        """``_run_agent`` with a node event at each end of it.
+
+        The span is this node's own execution, success, failure, timeout or
+        cancellation alike, so ``end`` is reported in a ``finally`` with the
+        status the engine knows. A cancellation is re-raised untouched.
+        """
+        path = (*self._node_path, agent_name)
+        started = time.monotonic()
+        _report(sink.start, path)
+        status = "failed"
+        try:
+            name, agent_result = await self._run_agent(
+                agent_config, agent_name, phase_input
+            )
+            status = agent_result.status
+            return name, agent_result
+        except asyncio.CancelledError:
+            status = "cancelled"
+            raise
+        finally:
+            _report(sink.end, path, time.monotonic() - started, status)
+
+    async def _run_agent(
+        self,
+        agent_config: AgentConfig,
+        agent_name: str,
+        phase_input: str | dict[str, str],
+    ) -> tuple[str, AgentResult]:
+        """Run one agent; an exception becomes its failed result."""
         try:
             return await self._execute_agent_with_monitoring(
                 agent_config, agent_name, phase_input

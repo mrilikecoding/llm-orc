@@ -36,7 +36,9 @@ class _FakeParent:
         self._child = child
         self.child_depth: int | None = None
 
-    def create_child_executor(self, depth: int) -> _FakeChildExecutor:
+    def create_child_executor(
+        self, depth: int, path: tuple[str | int, ...] = ()
+    ) -> _FakeChildExecutor:
         self.child_depth = depth
         return self._child
 
