@@ -201,8 +201,9 @@ self-contradicting expectations). Neither has been run since.
      five minutes was restarted until the client gave up. A streaming
      turn now sends an SSE comment every 15 s. Record and the spike
      with the real client:
-     `docs/plans/2026-11-28-client-chunk-timeout/`. Not yet re-run
-     live with the fix.
+     `docs/plans/2026-11-28-client-chunk-timeout/`. Live since: probe
+     turn 6 runs seven to eight minutes on one request and ends with
+     the serve's own answer (`docs/plans/2026-11-28-main-probe/`).
    - **#123 code and tests in one turn, on main (`5df9e455`).**
      Design, live rows and the six-round review record:
      `docs/plans/2026-11-28-code-and-tests-one-turn/`. A build ask
