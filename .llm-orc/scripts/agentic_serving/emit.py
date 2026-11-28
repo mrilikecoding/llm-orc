@@ -255,6 +255,20 @@ def _seam_outcome(gated: dict) -> dict | None:
     return None
 
 
+def _write_outcome(gated: dict, content: str) -> dict:
+    """A valid build's client write. Several files (#123) go as ``writes``
+    with deliberately NO top-level ``file``/``content``: a caller that does
+    not know ``writes`` refuses as an unrecognized outcome instead of
+    shipping the first file alone."""
+    if gated.get("deliverables"):
+        return {"finish": False, "writes": gated["deliverables"]}
+    return {
+        "finish": False,
+        "file": gated.get("file", "solution.py"),
+        "content": content,
+    }
+
+
 def _readable_gate(dep: object) -> dict | None:
     """The form_gate node's output, or ``None`` when it cannot be read (#155).
 
@@ -411,11 +425,7 @@ def main() -> None:
             ),
         }
     elif build and gated.get("valid", False):
-        outcome = {
-            "finish": False,
-            "file": gated.get("file", "solution.py"),
-            "content": content,
-        }
+        outcome = _write_outcome(gated, content)
     elif build:
         # build=True already proves this turn carried a build ask (this
         # branch is a form-gate parse failure, only ever reachable on the

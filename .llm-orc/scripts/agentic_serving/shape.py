@@ -201,6 +201,78 @@ def _envelope_deliverable(seat_terminal: str) -> str | None:
     return primary if isinstance(primary, str) else None
 
 
+def _tests_artifacts(seat_terminal: str) -> tuple[list[str], int]:
+    """What an envelope carries beside the code (#123): the content of every
+    ``artifacts`` entry after the first marked ``"role": "tests"``, and how
+    many other extra entries there are. ``artifacts[0]`` is always the code.
+    A ``path`` on an entry is never read: the destination of the tests is
+    the one the user's ask named (``tests_file`` on the decision), so a seat
+    cannot choose where a write lands."""
+    try:
+        env = json.loads(seat_terminal)
+    except (json.JSONDecodeError, TypeError):
+        return [], 0
+    artifacts = env.get("artifacts") if isinstance(env, dict) else None
+    if not isinstance(artifacts, list):
+        return [], 0
+    tests: list[str] = []
+    others = 0
+    for artifact in artifacts[1:]:
+        if isinstance(artifact, dict) and artifact.get("role") == "tests":
+            content = artifact.get("content")
+            tests.append(content if isinstance(content, str) else "")
+        else:
+            others += 1
+    return tests, others
+
+
+def _companion_diagnostics(seat_terminal: str) -> tuple[str, str]:
+    """(refusal reason, tests file the tests were built for) from the
+    envelope's diagnostics, ``""`` for each that is absent (#123)."""
+    try:
+        env = json.loads(seat_terminal)
+    except (json.JSONDecodeError, TypeError):
+        return "", ""
+    diagnostics = env.get("diagnostics") if isinstance(env, dict) else None
+    if not isinstance(diagnostics, dict):
+        return "", ""
+    refused = diagnostics.get("companion_refused")
+    built_for = diagnostics.get("companion_tests_file")
+    return (
+        refused[:300] if isinstance(refused, str) else "",
+        built_for if isinstance(built_for, str) else "",
+    )
+
+
+def _paired_deliverables(
+    decision: dict, code: str, seat_terminal: str
+) -> tuple[list[dict[str, str]], str]:
+    """The code and tests files of a companion turn, or the reason the turn
+    is refused (#123). The pairing is positive on both sides and fails
+    closed: ``tests_file`` on the decision AND exactly one tests artifact
+    (nothing else extra) ship two files; any other mix refuses rather than
+    ship the code alone; neither is the ordinary single-file turn."""
+    tests_file = decision.get("tests_file")
+    tests, others = _tests_artifacts(seat_terminal)
+    companion_refused, built_for = _companion_diagnostics(seat_terminal)
+    if tests_file and companion_refused:
+        return [], companion_refused
+    if not tests_file:
+        if tests:
+            return [], "the seat produced a tests file the ask did not name"
+        return [], ""
+    if not isinstance(tests_file, str):
+        return [], "the destination for the tests is unreadable"
+    if len(tests) != 1 or others:
+        return [], f"the tests for {tests_file} were not produced"
+    if built_for and built_for != tests_file:
+        return [], f"the tests for {tests_file} were built for another file"
+    return [
+        {"file": decision.get("file", "solution.py"), "content": code},
+        {"file": tests_file, "content": tests[0]},
+    ], ""
+
+
 def _dead_seat_reason(seat_dep: object, seat_terminal: str) -> str:
     """Why the seat is dead, or ``""`` when it isn't (#174).
 
@@ -366,6 +438,16 @@ def main() -> None:
         seat_failed = _dead_seat_reason(seat_dep, seat_terminal)
         deliverable = "" if seat_failed else seat_terminal.strip()
 
+    # #123: a second file rides beside the code; a single-file turn emits
+    # neither key, so its output is unchanged.
+    extra: dict[str, object] = {}
+    if not seat_failed:
+        pair, refused = _paired_deliverables(decision, deliverable, seat_terminal)
+        if pair:
+            extra["deliverables"] = pair
+        if refused:
+            extra["deliverables_refused"] = refused
+
     accept, accept_reason = _envelope_verdict(seat_terminal)
     seat_admitted, seat_contract_reason = _seat_verdict(deps.get("seat_contract"))
     seat_gate_failed = _unreadable_seat_contract(deps)
@@ -417,6 +499,7 @@ def main() -> None:
                 # a dead placeholder seat cannot refuse a delegation/prose
                 # route whose answer never touches the seat terminal.
                 "seat_failed": seat_failed,
+                **extra,
             }
         )
     )

@@ -15,7 +15,7 @@ import ast
 import json
 import posixpath
 import re
-from typing import Any
+from typing import Any, NamedTuple
 
 # Fences tagged with a shell-ish language are usage examples, not code.
 SHELL_LANGS = {"bash", "sh", "shell", "console", "zsh", "text"}
@@ -31,6 +31,11 @@ HELD_TESTS_MARKER = "[HELD TESTS: round 1 spec; regenerate ONLY the code]"
 # marker in the re-fix dispatch_input; refix_gather reads it back out. One
 # constant — classify writes it, refix_gather reads it.
 PRIOR_CODE_MARKER = "[PRIOR CODE: this turn's write, before the re-fix]"
+
+# The rung-1 context marker (classify composes it): everything before the
+# marker is conversation context for generation seats; the requirement the
+# verifier chain echoes is the clean turn after it (ADR-048 isolation).
+REQUEST_MARKER = "\n\nCurrent request: "
 
 _FENCE_RE = re.compile(r"```([a-zA-Z0-9_+-]*)\n(.*?)```", re.DOTALL)
 
@@ -58,7 +63,7 @@ _FILE_HEADER_RE = re.compile(
 
 
 def raw_workspace_entries(context: str) -> list[tuple[str, str]]:
-    """Ordered (path exactly as rendered, body) for every valid
+    """Ordered (path as rendered, minus a leading ``./``, body) for every valid
     (non-variant) read/write block in ``context`` — the client's OWN path,
     absolute or relative, exactly as its tool call carried it; never
     truncated to a basename. ``workspace_entries`` (below) is what every
@@ -90,7 +95,12 @@ def raw_workspace_entries(context: str) -> list[tuple[str, str]]:
                 break
             index += 1
         if not header.group(2):
-            entries.append((header.group(1), "\n".join(body_lines).strip()))
+            # ``./todo/x.py`` and ``todo/x.py`` are one file: the sandbox
+            # refuses a ``.`` component, so the spelling is dropped here
+            path = header.group(1)
+            while path.startswith("./"):
+                path = path[2:]
+            entries.append((path, "\n".join(body_lines).strip()))
     return entries
 
 
@@ -128,7 +138,7 @@ def _glob_listing_paths(context: str) -> list[str]:
     return paths
 
 
-def _glob_listing_root(context: str) -> str:
+def glob_listing_root(context: str) -> str:
     """Rule (a): the longest common directory of the client's own glob
     listing, when at least two of its paths are absolute — "" when no
     usable listing is visible, or it does not resolve past the filesystem
@@ -174,7 +184,7 @@ def _resolve_root(
         common root stay absolute and UNRESOLVED — #184 A2's executor
         refusal is what makes that honest rather than a silent drop.
     """
-    glob_root = _glob_listing_root(context)
+    glob_root = glob_listing_root(context)
     if glob_root:
         return glob_root, "glob"
     if len(abs_paths) == 1:
@@ -586,4 +596,162 @@ def _is_pure_test_block(block: str) -> bool:
         return False
     return all(
         node.name.startswith("test_") or node.name.startswith("Test") for node in named
+    )
+
+
+# --- the task grammar classify and the companion node share (#123) ---
+
+# Tests as the OBJECT of the request (issue #98): a build verb directly
+# asking for tests, or "tests for/of/against <target>". A trailing "with
+# tests" mention stays a code turn — routing it here would ship only tests.
+TESTS_PRIMARY_RE = re.compile(
+    r"\b(?:write|add|create|generate|implement|build)\s+"
+    r"(?:some\s+|unit\s+|more\s+|the\s+)?tests?\b"
+    r"|\btests?\s+(?:for|of|against)\b",
+    re.IGNORECASE,
+)
+FILE_RE = re.compile(
+    r"\b([\w./-]+\.(?:py|js|ts|jsx|tsx|json|md|txt|ya?ml|sh|go|rs|java|c|cpp|h))\b"
+)
+# A structural build signal: an imperative verb that asks for code to be
+# produced or changed. Word-boundaried so "add" does not fire on "address".
+BUILD_RE = re.compile(
+    r"\b(write|implement|create|build|generate|refactor|fix|add|code)\b",
+    re.IGNORECASE,
+)
+# Chained fix-execution trigger: the task must be LED by a fix imperative —
+# mid-sentence "existing"/"change" are ordinary build prose (PR #115
+# review). Mirrors the caller's _FIX_CHAIN_RE; a regression test pins
+# pattern and flags equal.
+FIX_VERB_RE = re.compile(
+    r"^\s*(?:fix|update|modify|refactor|edit|change)\b", re.IGNORECASE
+)
+
+
+def named_test_files(task: str) -> list[str]:
+    """Every named test_*.py file, first-mention order, deduped."""
+    files: list[str] = []
+    for match in FILE_RE.finditer(task):
+        path = match.group(1)
+        if not path.rsplit("/", 1)[-1].startswith("test_"):
+            continue
+        if path.endswith(".py") and path not in files:
+            files.append(path)
+    return files
+
+
+_NEGATION_RE = re.compile(r"\b(?:not|no|never|without)\b|n't", re.IGNORECASE)
+_SENTENCE_END_RE = re.compile(r"[.!?]\s|\n")
+_PATH_TOKEN_STOP = " \t\r\n\"'`(),;"
+
+
+def _written_as_given(task: str, match: re.Match[str]) -> bool:
+    """Whether a named path is written as the client would resolve it: the
+    whitespace-bounded token it sits in is the path itself, or the path
+    behind one ``./``. ``FILE_RE`` keeps only the tail of ``/etc/x.py``,
+    ``~/x.py``, ``C:/w/x.py``, ``../x.py`` and ``a\\x.py``; rewriting those
+    to a workspace path would write somewhere the user never named."""
+    start = match.start(1)
+    while start > 0 and task[start - 1] not in _PATH_TOKEN_STOP:
+        start -= 1
+    token = task[start : match.end(1)]
+    if token.startswith("./"):
+        token = token[2:]
+    return token == match.group(1)
+
+
+def _negated(task: str, before: int) -> bool:
+    """A negation word in the same sentence, ahead of the tests phrase."""
+    sentence_start = 0
+    for end in _SENTENCE_END_RE.finditer(task, 0, before):
+        sentence_start = end.end()
+    return bool(_NEGATION_RE.search(task[sentence_start:before]))
+
+
+def tests_companion_file(task: str) -> str:
+    """The test file a build-then-tests ask names, or ``""`` (#123).
+
+    A companion ask is a build clause followed by a tests clause: the text
+    before the first tests phrase holds a build verb (and no negation in its
+    sentence) and the first named file, one ``.py`` source file; the ask
+    names exactly one source file and exactly one ``test_*.py`` file, both
+    written as plain workspace paths. Fix-led asks stay with the fix chain,
+    and any other ask routes as it always did. The path keeps its
+    directory."""
+    tests_match = TESTS_PRIMARY_RE.search(task)
+    if tests_match is None or FIX_VERB_RE.match(task):
+        return ""
+    first = FILE_RE.search(task)
+    if (
+        first is None
+        or first.start() >= tests_match.start()
+        or not first.group(1).endswith(".py")
+        or first.group(1).rsplit("/", 1)[-1].startswith("test_")
+        or not BUILD_RE.search(task[: tests_match.start()])
+        or _negated(task, tests_match.start())
+    ):
+        return ""
+    sources: set[str] = set()
+    tests: list[re.Match[str]] = []
+    for match in FILE_RE.finditer(task):
+        path = match.group(1)
+        if path.rsplit("/", 1)[-1].startswith("test_"):
+            if path.endswith(".py") and all(m.group(1) != path for m in tests):
+                tests.append(match)
+        else:
+            sources.add(path)
+    if len(sources) != 1 or len(tests) != 1:
+        return ""
+    if not (_written_as_given(task, first) and _written_as_given(task, tests[0])):
+        return ""
+    return tests[0].group(1)
+
+
+def dotted_module_name(filename: str) -> str:
+    """The importable dotted module name for a workspace file's relative
+    path (#184 A6): ``todo/util.py`` -> ``todo.util``; ``todo/__init__.py``
+    -> ``todo`` (the package itself — a real ``import`` never resolves an
+    ``__init__`` module by that name). "" when nothing importable is left
+    (a root-level ``__init__.py``)."""
+    stem = filename.rsplit(".", 1)[0]
+    parts = stem.split("/")
+    if parts and parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+class GlobListing(NamedTuple):
+    """The turn's latest workspace listing: its paths, whether the caller's
+    cap cut it, and whether it is unusable (a failed block that did not
+    simply find nothing)."""
+
+    paths: list[str]
+    truncated: bool
+    unusable: bool
+
+
+_EMPTY_GLOB_LINE = "assistant: [globbed py (failed)] empty glob result"
+
+
+def glob_listing(context: str) -> GlobListing | None:
+    """The LATEST column-0 ``[globbed ...]`` block of ``context``, or
+    ``None`` when there is none (#123). Same fenced grammar as classify's
+    own reader: an indented lookalike inside a file body never counts."""
+    lines = context.splitlines()
+    start = -1
+    for index, line in enumerate(lines):
+        if line.startswith("assistant: [globbed "):
+            start = index
+    if start < 0:
+        return None
+    head = lines[start]
+    paths: list[str] = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("  "):
+            break
+        paths.append(line.strip())
+    return GlobListing(
+        paths=paths,
+        truncated=head.endswith(" (truncated)]"),
+        unusable=" (failed)]" in head and head != _EMPTY_GLOB_LINE,
     )

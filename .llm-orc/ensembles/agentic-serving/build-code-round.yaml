@@ -42,10 +42,23 @@ agents:
     script: scripts/agentic_serving/accept_gate.py
     depends_on: [executor, gather]
 
+  - name: companion
+    # #123: on a build-then-tests ask, the accepted tests become a tests
+    # file (standalone, or merged into the existing one). Deterministic; a
+    # non-companion ask gets {"companion": false}. Not run on a failed
+    # dependency: a round with no verified tests has nothing to carry, and
+    # the envelope then ships no tests artifact (so shape refuses a
+    # companion turn rather than ship the code alone).
+    script: scripts/agentic_serving/companion_tests.py
+    # runs the standalone tests file in the executor's sandbox, one child
+    # per test: the executor's own headroom (45s budget + one 15s child)
+    timeout_seconds: 180
+    depends_on: [gather, executor, accept_gate]
+
   - name: envelope
     script: scripts/agentic_serving/build_gated_envelope.py
     # gather is wired in so diagnostics.held_round marks this round's mode
-    depends_on: [code_writer, executor, accept_gate, gather]
+    depends_on: [code_writer, executor, accept_gate, gather, companion]
     # This round's own refusal composer (same script/reasoning as
     # build-gated-round's envelope) -- must run even when code_writer/
     # executor/accept_gate/gather all failed.

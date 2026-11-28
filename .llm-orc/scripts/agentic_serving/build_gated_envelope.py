@@ -108,6 +108,18 @@ def _fixture_note(names: list[str]) -> str:
     )
 
 
+def _companion(deps: dict[str, object]) -> dict[str, object]:
+    """The companion node's verdict (#123): ``{}`` when the node is absent,
+    failed, or says this is no companion turn."""
+    try:
+        parsed = json.loads(_response(deps.get("companion", {})))
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    if not isinstance(parsed, dict) or not parsed.get("companion"):
+        return {}
+    return parsed
+
+
 def main() -> None:
     payload = _payload(sys.stdin.read().strip())
     deps = _deps(payload)
@@ -129,6 +141,33 @@ def main() -> None:
         # hand there is nothing to claim it about, whatever the gate said
         diagnostics["accept"] = False
         diagnostics["accept_reason"] = _UNVERIFIED_REASON
+    artifacts = [
+        {
+            "content_type": "text/x-python",
+            "content": code,
+            "summary": summary,
+        }
+    ]
+    companion = _companion(deps)
+    if companion and diagnostics["accept"]:
+        # #123: an accepted round of a build-then-tests ask also carries its
+        # tests file, content only (the destination is the ask's, never the
+        # seat's), or the reason it cannot: that refuses the whole turn.
+        diagnostics["companion_tests_file"] = str(companion.get("tests_file", ""))
+        content = companion.get("content")
+        if isinstance(content, str) and content.strip():
+            artifacts.append(
+                {
+                    "content_type": "text/x-python",
+                    "role": "tests",
+                    "content": content,
+                    "summary": "tests",
+                }
+            )
+        else:
+            diagnostics["companion_refused"] = str(
+                companion.get("refused") or "the tests file could not be built"
+            )[:300]
     if not diagnostics["accept"]:
         # the bounded retry round's carry REPLACES the next iteration's
         # input (loop primitive semantics), so compose turn + evidence here
@@ -177,13 +216,7 @@ def main() -> None:
         "status": "success",
         "primary": code,
         "structured": {"content": code},
-        "artifacts": [
-            {
-                "content_type": "text/x-python",
-                "content": code,
-                "summary": summary,
-            }
-        ],
+        "artifacts": artifacts,
         "diagnostics": diagnostics,
     }
     print(json.dumps(envelope))

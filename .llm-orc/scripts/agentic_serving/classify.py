@@ -41,9 +41,16 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from _helpers import BUILD_RE as _BUILD_RE
+from _helpers import FILE_RE as _FILE_RE
+from _helpers import FIX_VERB_RE as _FIX_VERB_RE
 from _helpers import PRIOR_CODE_MARKER as _PRIOR_CODE_MARKER
+from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
 from _helpers import child_input_value as _child_input_value
+from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
+from _helpers import named_test_files as _named_test_files
+from _helpers import tests_companion_file as _tests_companion_file
 from chain_plan import _EXPLAIN_SEAT, _TESTS_SEAT
 from chain_plan import SignalBundle as _SignalBundle
 from chain_plan import advance as _advance
@@ -217,36 +224,11 @@ _MAYBE_RECALL_RE = re.compile(
     r"|\bthe start\b",
     re.IGNORECASE,
 )
-# Tests as the OBJECT of the request (issue #98): a build verb directly
-# asking for tests, or "tests for/of/against <target>". A trailing "with
-# tests" mention stays a code turn — routing it here would ship only tests.
-_TESTS_PRIMARY_RE = re.compile(
-    r"\b(?:write|add|create|generate|implement|build)\s+"
-    r"(?:some\s+|unit\s+|more\s+|the\s+)?tests?\b"
-    r"|\btests?\s+(?:for|of|against)\b",
-    re.IGNORECASE,
-)
-_FILE_RE = re.compile(
-    r"\b([\w./-]+\.(?:py|js|ts|jsx|tsx|json|md|txt|ya?ml|sh|go|rs|java|c|cpp|h))\b"
-)
-# A structural build signal: an imperative verb that asks for code to be
-# produced or changed. Word-boundaried so "add" does not fire on "address".
-_BUILD_RE = re.compile(
-    r"\b(write|implement|create|build|generate|refactor|fix|add|code)\b",
-    re.IGNORECASE,
-)
 # issue #83: a build verb that implies the named file already exists in the
 # client workspace. "write"/"create" stay fresh-create — requesting a read
 # for a file that does not exist yet would refuse a valid build.
 _EXISTING_RE = re.compile(
     r"\b(fix|update|modify|refactor|edit|change|existing)\b", re.IGNORECASE
-)
-# Chained fix-execution trigger: the task must be LED by a fix imperative —
-# mid-sentence "existing"/"change" are ordinary build prose (PR #115
-# review). Mirrors the caller's _FIX_CHAIN_RE; a regression test pins
-# pattern and flags equal.
-_FIX_VERB_RE = re.compile(
-    r"^\s*(?:fix|update|modify|refactor|edit|change)\b", re.IGNORECASE
 )
 # Context-block headers (the caller's render grammar). Visible = untruncated
 # wrote block or successful read block; attempted = any read header. The
@@ -390,18 +372,6 @@ def _named_source_files(task: str) -> list[str]:
     return files
 
 
-def _named_test_files(task: str) -> list[str]:
-    """Every named test_*.py file, first-mention order, deduped."""
-    files: list[str] = []
-    for match in _FILE_RE.finditer(task):
-        path = match.group(1)
-        if not path.rsplit("/", 1)[-1].startswith("test_"):
-            continue
-        if path.endswith(".py") and path not in files:
-            files.append(path)
-    return files
-
-
 def _run_test_command(task: str) -> str:
     """The closed run template: ``pytest -q`` + regex-safe named test files.
 
@@ -535,6 +505,15 @@ def _visible_target_body(context: str, basename: str) -> str:
     return "\n".join(body_lines).strip()
 
 
+def _entry_paths(entry: dict) -> list[str]:
+    """Every path a shipped ledger entry holds: ``paths`` when the ask wrote
+    several files (#123), else its one ``path``."""
+    paths = entry.get("paths")
+    if isinstance(paths, list) and paths:
+        return [str(path) for path in paths]
+    return [str(entry["path"])]
+
+
 def _ledger_recap(turn: dict) -> str:
     """The deterministic ledger recap: shipped paths plus a not-shipped
     count. Used both as the recap-floor's own answer (review round 1
@@ -549,9 +528,10 @@ def _ledger_recap(turn: dict) -> str:
     ledger = turn.get("recall_ledger") or []
     valid = [entry for entry in ledger if isinstance(entry, dict)]
     shipped = [
-        str(entry["path"])
+        path
         for entry in valid
         if entry.get("outcome", "shipped") == "shipped" and entry.get("path")
+        for path in _entry_paths(entry)
     ]
     not_shipped = sum(
         1 for entry in valid if entry.get("outcome", "shipped") != "shipped"
@@ -1841,12 +1821,160 @@ def _named_build_discovery(context: str, named_file: str) -> tuple[str, str, str
     return "", "", ""
 
 
+def _needs_companion_listing(context: str) -> bool:
+    """A companion turn with no workspace listing yet must glob first
+    (#123): whether the test file exists is the listing's call."""
+    return _latest_glob_listing(context) is None
+
+
+_GLOB_EMPTY_LINE = "assistant: [globbed py (failed)] empty glob result"
+
+
+def _listing_is_unusable(context: str) -> bool:
+    """The latest ``[globbed ...]`` block is a failed one that did not just
+    find nothing (a pattern echo the serve never issued): not a listing."""
+    heads = [
+        line for line in context.splitlines() if line.startswith("assistant: [globbed ")
+    ]
+    return bool(heads) and " (failed)]" in heads[-1] and heads[-1] != _GLOB_EMPTY_LINE
+
+
+def _companion_root(context: str) -> str:
+    """The workspace root this turn's complete listing shows, or ``""``: a
+    truncated listing is a sample whose common directory can be deeper than
+    the real root, so it names none."""
+    listing = _latest_glob_listing(context)
+    if listing is None or listing.truncated:
+        return ""
+    return _glob_listing_root(context)
+
+
+def _is_that_path(path: str, wanted: str, root: str) -> bool:
+    """``path`` names ``wanted``: equal (a leading ``./`` aside), or the
+    absolute path a client returns when it is exactly ``root`` + ``/`` +
+    ``wanted``. With no known root an absolute path is not known to be this
+    file, and a same-named file in another directory never is."""
+    while path.startswith("./"):
+        path = path[2:]
+    return path == wanted or bool(root and path == f"{root}/{wanted}")
+
+
+def _companion_test_read(
+    context: str, tests_file: str, read_paths: list[str]
+) -> tuple[list[str], str]:
+    """(test file to read, refusal reason) for a companion turn (#123).
+
+    The serve never lets the client overwrite a test file nobody read, or
+    one it read in an earlier turn (the user may have edited it since): an
+    existing file needs an untruncated read of THAT path, made this turn.
+    The listing decides existence. Shown by the listing -> read it; absent
+    from a complete listing -> a new file; a listing that is missing, cut
+    off or unusable, or a read that failed or was cut -> refuse the whole
+    turn, because a client overwrites a file it never read without
+    complaint. A same-named file in another directory is never a view of
+    this one."""
+    root = _companion_root(context)
+    visible = {
+        path
+        for path, variant in _VISIBLE_HEADER_RE.findall(context)
+        if not variant and _is_that_path(path, tests_file, root)
+    }
+    if any(_is_that_path(path, tests_file, root) for path in read_paths):
+        return _this_turn_view(context, tests_file, visible, root)
+    basename = tests_file.rsplit("/", 1)[-1]
+    if any(path.rsplit("/", 1)[-1] == basename for path in read_paths):
+        # a read of a file by that name came back, but nothing settles that
+        # it is THIS path (no root); asking again would loop
+        return [], (
+            f"a read came back for a file named {basename} that cannot be "
+            f"matched to {tests_file}; nothing was written"
+        )
+    return _listing_verdict(context, tests_file, bool(visible))
+
+
+def _this_turn_view(
+    context: str, tests_file: str, visible: set[str], root: str
+) -> tuple[list[str], str]:
+    """The test file was read THIS turn: that read must have come back whole,
+    as exactly one view of that path, and the view must be the read itself:
+    a failed read leaves an earlier write of the file in the context, which
+    is not what the client just returned."""
+    attempts = [
+        _attempt_reason(variant, set())
+        for path, _, variant in _READ_ATTEMPT_RE.findall(context)
+        if variant and _is_that_path(path, tests_file, root)
+    ]
+    reads = {
+        path
+        for path, _, variant in _READ_ATTEMPT_RE.findall(context)
+        if not variant and _is_that_path(path, tests_file, root)
+    }
+    visible = visible & reads
+    if attempts:
+        return [], (
+            f"could not read {tests_file}: {attempts[-1]}; nothing was written"
+        )
+    if len(visible) == 1:
+        return [], ""
+    return [], f"{tests_file} was not read in full; nothing was written"
+
+
+def _listing_verdict(
+    context: str, tests_file: str, stale_view: bool
+) -> tuple[list[str], str]:
+    """Not read this turn: the complete listing decides whether to read it
+    (shown), treat it as new (absent), or refuse (anything unclear)."""
+    listing = _latest_glob_listing(context)
+    if listing is None or _listing_is_unusable(context):
+        return [], (
+            f"no usable workspace listing to tell whether {tests_file} exists; "
+            "nothing was written"
+        )
+    if listing.truncated:
+        return [], (
+            f"the workspace listing was cut off, so I cannot tell whether "
+            f"{tests_file} exists; nothing was written"
+        )
+    matches = _named_destination_matches(tests_file, listing.paths)
+    folded = _named_destination_matches(
+        tests_file.casefold(), [p.casefold() for p in listing.paths]
+    )
+    if len(folded) > len(matches):
+        # a case-insensitive client filesystem would write over that file
+        return [], (
+            f"the workspace listing does not settle whether {tests_file} "
+            "exists; nothing was written"
+        )
+    if not matches and "/" in tests_file:
+        basename = tests_file.rsplit("/", 1)[-1]
+        matches = [p for p in listing.paths if p.rsplit("/", 1)[-1] == basename]
+        if matches:
+            return [], (
+                f"the workspace listing does not settle whether {tests_file} "
+                "exists; nothing was written"
+            )
+    if len(matches) > 1:
+        return [], (
+            f"several files in the workspace match {tests_file}; "
+            "nothing was written"
+        )
+    if matches:
+        return [tests_file], ""
+    if stale_view:
+        return [], (
+            f"an earlier view of {tests_file} is stale and the listing no "
+            "longer shows it; nothing was written"
+        )
+    return [], ""
+
+
 def _discovery(
     task: str,
     context: str,
     tests_primary: bool,
     has_build_signal: bool,
     named_file: str = "",
+    tests_file: str = "",
 ) -> tuple[str, str, str]:
     """(glob stem to request, matched path, refusal reason) — at most one is
     non-empty (issue #83 discovery, design 2026-07-10).
@@ -1883,6 +2011,10 @@ def _discovery(
     )
     extracted_file = named_file or _extract_file(task)
     if extracted_file:
+        if tests_file and _needs_companion_listing(context):
+            # #123: whether the named test file exists is the listing's
+            # call, whatever the verb; ask for it before any read.
+            return _UNNAMED_BUILD_GLOB_STEM, "", ""
         if wants_existing:
             return "", "", ""
         if has_build_signal and extracted_file.endswith(".py"):
@@ -2170,6 +2302,9 @@ def _memory_interrogative_message(previous_ask: dict, affirm: bool) -> str:
         return "I don't have a previous message in this session to confirm."
     outcome = str(previous_ask.get("outcome", ""))
     path = str(previous_ask.get("path", ""))
+    paths = previous_ask.get("paths")
+    if isinstance(paths, list) and len(paths) > 1:
+        path = "` and `".join(str(item) for item in paths)
     reason = str(previous_ask.get("reason", ""))
     # review round 2 minor 2: "your" stays lowercase regardless of the
     # affirmative lead — "Yes — Your..." reads as two capitalized sentence
@@ -2307,6 +2442,8 @@ def _discover_and_read(
     named_basename: str,
     explain_stems: list[str] | None = None,
     self_reference: bool = False,
+    tests_file: str = "",
+    read_paths: list[str] | None = None,
 ) -> tuple[str, str, str, str, list[str], str, list[str]]:
     """The discover -> read seam (issue #83) plus rung 1.5's target-test read
     batched into the same round: (named_file, named_basename, needs_glob,
@@ -2322,7 +2459,7 @@ def _discover_and_read(
     if explain_stems:
         return _explain_discover(context, explain_stems, self_reference)
     needs_glob, glob_file, glob_failed = _discovery(
-        task, context, tests_primary, has_build_signal, named_file
+        task, context, tests_primary, has_build_signal, named_file, tests_file
     )
     if glob_file:
         # issue #83 discovery MATCH step: the single candidate is the turn's
@@ -2333,6 +2470,13 @@ def _discover_and_read(
     needs_files, read_failed = _files_to_request(
         task, context, tests_primary, has_build_signal, glob_file
     )
+    if tests_file and not (needs_glob or glob_failed or read_failed):
+        # #123: the test file the ask names is read beside the source, or
+        # the whole turn refuses (see _companion_test_read).
+        test_read, read_failed = _companion_test_read(
+            context, tests_file, read_paths or []
+        )
+        needs_files = [] if read_failed else [*needs_files, *test_read]
     if not read_failed:
         # rung 1.5 (convergent-fix design): batched into the same read round
         # as the target-file request above, never refusing on its own.
@@ -2397,6 +2541,36 @@ def _strip_truncated_glob_block(conversation: str) -> str:
     return "\n".join(lines)
 
 
+def _is_tests_primary(task: str, named_basename: str) -> bool:
+    """Whether the ask is about tests: the phrase, or a named test file."""
+    return bool(_TESTS_PRIMARY_RE.search(task)) or named_basename.startswith("test_")
+
+
+# The routes a build-then-tests turn passes through: discovery, reads, build.
+_COMPANION_ROUTES = frozenset({"need-glob", "need-files", "code-seat"})
+
+
+def _deliverable_file(
+    target: str, named_file: str, named_basename: str, glob_failed: str
+) -> str:
+    """The destination the turn carries as its ``file``."""
+    if target == _TESTS_SEAT:
+        if named_basename.startswith("test_"):
+            return named_file
+        if named_basename:
+            return f"test_{named_basename}"
+        return "test_solution.py"
+    if glob_failed:
+        # issue #182 slice D (doctrine 11): a genuine refusal must never
+        # carry a solution.py destination, even inertly — the harm this
+        # closes is a MINTED file, so the field itself stays empty on a
+        # refusal rather than merely being unused downstream (build is
+        # already False here, so nothing was ever going to write it, but
+        # the decision must say so on its face).
+        return named_file
+    return named_file or "solution.py"
+
+
 def main() -> None:
     turn = _turn(sys.stdin.read().strip())
     task = str(turn.get("task", "")).strip()
@@ -2415,9 +2589,8 @@ def main() -> None:
     has_build_signal = bool(named_file) or bool(_BUILD_RE.search(task))
 
     named_basename = named_file.rsplit("/", 1)[-1] if named_file else ""
-    tests_primary = bool(_TESTS_PRIMARY_RE.search(task)) or named_basename.startswith(
-        "test_"
-    )
+    tests_file = _tests_companion_file(task)
+    tests_primary = _is_tests_primary(task, named_basename) and not tests_file
     # Review round 2 new blocker 2: whether THIS turn carried a build ask at
     # all — threaded to emit so a read/glob refusal can mint a build-scoped
     # ledger entry only when it actually answers one. has_build_signal alone
@@ -2600,6 +2773,12 @@ def main() -> None:
             named_basename,
             explain_stems=explain_stems,
             self_reference=self_reference,
+            tests_file=tests_file,
+            read_paths=[
+                str(path)
+                for path in (turn.get("read_paths") or [])
+                if isinstance(path, str)
+            ],
         )
     # #121 content-grep: fires only when the whole explain-discovery fell
     # through (no candidates, no signals) — the conceptual residue.
@@ -2662,6 +2841,7 @@ def main() -> None:
         needs_grep=needs_grep,
         defer_pick=defer_pick,
         tests_primary=tests_primary,
+        tests_companion=bool(tests_file),
         has_build_signal=has_build_signal,
         kind_hint=str(turn.get("kind", "python_module")),
         is_recall_answer=is_recall_answer,
@@ -2695,23 +2875,7 @@ def main() -> None:
         explain_attempted.get(named_basename, "") if target == "not-grounded" else ""
     )
 
-    if target == _TESTS_SEAT:
-        if named_basename.startswith("test_"):
-            file = named_file
-        elif named_basename:
-            file = f"test_{named_basename}"
-        else:
-            file = "test_solution.py"
-    elif glob_failed:
-        # issue #182 slice D (doctrine 11): a genuine refusal must never
-        # carry a solution.py destination, even inertly — the harm this
-        # closes is a MINTED file, so the field itself stays empty on a
-        # refusal rather than merely being unused downstream (build is
-        # already False here, so nothing was ever going to write it, but
-        # the decision must say so on its face).
-        file = named_file
-    else:
-        file = named_file or "solution.py"
+    file = _deliverable_file(target, named_file, named_basename, glob_failed)
 
     # Rung-1 conversation memory: context composes into dispatch_input behind
     # the deterministic marker (generation seats resolve referents; verifier
@@ -2785,6 +2949,11 @@ def main() -> None:
             if grep_hedge:
                 dispatch_input += f"\n\n{_GREP_HEDGE}"
 
+    # #123: only a build route carries the destination; an explain or recall
+    # decision never does.
+    carries_tests_file = bool(
+        tests_file and not is_explain and target in _COMPANION_ROUTES
+    )
     print(
         json.dumps(
             {
@@ -2811,6 +2980,9 @@ def main() -> None:
                 "is_build_ask": is_build_ask,
                 "chain": chain,
                 "step_index": step_index,
+                # #123: only a build-then-tests ask carries the key, so
+                # every other decision is unchanged.
+                **({"tests_file": tests_file} if carries_tests_file else {}),
             }
         )
     )

@@ -298,3 +298,72 @@ def test_accept_envelope_has_no_retry_input() -> None:
     )
     assert env["diagnostics"]["accept"] is True
     assert "retry_input" not in env["diagnostics"]
+
+
+# --- the tests companion (#123) ---------------------------------------------
+
+_GOOD_VERDICT = {"accept": True, "tests_pass": True, "tests_adequate": True}
+
+
+def _with_companion(
+    companion: dict[str, Any] | None, verdict: dict[str, Any] = _GOOD_VERDICT
+) -> dict[str, Any]:
+    deps: dict[str, Any] = {
+        "code_writer": {"response": _sub_ensemble_response("def f():\n    return 1")},
+        "accept_gate": {"response": json.dumps(verdict)},
+        "executor": {"response": json.dumps({"code": "def f():\n    return 1"})},
+    }
+    if companion is not None:
+        deps["companion"] = {"response": json.dumps(companion)}
+    out = subprocess.run(
+        [sys.executable, str(ENVELOPE)],
+        input=json.dumps({"dependencies": deps}),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    result: dict[str, Any] = json.loads(out)
+    return result
+
+
+_COMPANION = {
+    "companion": True,
+    "tests_file": "tests/test_f.py",
+    "content": "def test_f():\n    assert 1\n",
+    "refused": "",
+}
+
+
+def test_an_accepted_companion_adds_a_tests_artifact_with_content_only() -> None:
+    env = _with_companion(_COMPANION)
+
+    assert len(env["artifacts"]) == 2
+    tests = env["artifacts"][1]
+    assert tests["role"] == "tests"
+    assert tests["content"] == _COMPANION["content"]
+    assert "path" not in tests
+    assert env["diagnostics"]["companion_tests_file"] == "tests/test_f.py"
+
+
+def test_a_companion_refusal_adds_no_artifact_and_names_the_reason() -> None:
+    env = _with_companion({**_COMPANION, "content": "", "refused": "X collides"})
+
+    assert len(env["artifacts"]) == 1
+    assert env["diagnostics"]["accept"] is True
+    assert env["diagnostics"]["companion_refused"] == "X collides"
+
+
+def test_a_rejected_round_adds_no_companion_artifact() -> None:
+    env = _with_companion(_COMPANION, {"accept": False, "reason": "tests failed"})
+
+    assert len(env["artifacts"]) == 1
+    assert "companion_refused" not in env["diagnostics"]
+
+
+def test_a_missing_or_non_companion_node_leaves_the_envelope_as_before() -> None:
+    plain = _with_companion(None)
+    other = _with_companion({"companion": False, "content": "", "refused": ""})
+
+    assert len(plain["artifacts"]) == 1
+    assert plain == other
+    assert "companion_tests_file" not in plain["diagnostics"]

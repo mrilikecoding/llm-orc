@@ -24,6 +24,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from llm_orc.web.serving.observation_order import is_read_arguments
+
 _CONTENT_TAG_RE = re.compile(r"<content>(.*)</content>", re.DOTALL)
 _END_OF_FILE_TRAILER_RE = re.compile(r"^\(End of file - total (\d+) lines?\)$")
 _OPENCODE_GUTTER_RE = re.compile(r"^\d+: ?")
@@ -142,9 +144,7 @@ def _parsed_read_arguments(call: Any) -> dict[str, Any] | None:
         return None
     if not isinstance(arguments, dict):
         return None
-    if not arguments.get("filePath") or "content" in arguments:
-        return None
-    return arguments
+    return arguments if is_read_arguments(arguments) else None
 
 
 def _read_call_info(messages: Sequence[Any]) -> dict[str, tuple[str, int]]:

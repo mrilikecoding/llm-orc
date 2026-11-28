@@ -141,6 +141,7 @@ def main() -> None:
     # Review round 2 new blocker 2: pass through unchanged — emit selects
     # the build-scoped vs plain refused prefix from this.
     is_build_ask = bool(classify.get("is_build_ask", False))
+    tests_file = str(classify.get("tests_file", ""))
 
     if classify.get("needs_decider"):
         target = _decider_target(_response(deps.get("decide", {})))
@@ -216,6 +217,9 @@ def main() -> None:
                 "not_grounded_reason": not_grounded_reason,
                 "recall_answer": recall_answer,
                 "is_build_ask": is_build_ask,
+                # #123: the test file a build-then-tests ask named; absent
+                # on every other turn so those decisions are unchanged.
+                **({"tests_file": tests_file} if tests_file else {}),
             }
         )
     )

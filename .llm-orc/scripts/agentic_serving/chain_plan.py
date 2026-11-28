@@ -87,6 +87,10 @@ class SignalBundle:
     # on a valid pick). Defaulted so existing bundles are unchanged.
     needs_grep: str = ""
     defer_pick: bool = False
+    # #123 code and tests in one turn: a build ask that also names the test
+    # file to write. Nothing reads it yet; defaulted so existing bundles are
+    # unchanged.
+    tests_companion: bool = False
 
 
 _Guard = Callable[[SignalBundle], bool]

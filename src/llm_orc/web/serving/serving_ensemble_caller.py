@@ -45,7 +45,20 @@ from llm_orc.web.serving.grep_render import (
     _grep_pattern,
     _render_grep_block,
 )
+from llm_orc.web.serving.multi_write import (
+    outcome_writes,
+    path_fields,
+    render_write_blocks,
+)
 from llm_orc.web.serving.node_times import TurnNodeTimes
+from llm_orc.web.serving.observation_order import (
+    READ_TOOL_CANDIDATES as _READ_TOOL_CANDIDATES,
+)
+from llm_orc.web.serving.observation_order import (
+    live_write_ids,
+    read_is_covered,
+    superseded_reads,
+)
 from llm_orc.web.serving.read_stitch import (
     _read_continuation,
     _read_part_groups,
@@ -71,7 +84,6 @@ _READ_TOOL = "read"
 # issue #83 tool mapping: resolve emit outcomes against the client's
 # advertised tool names; candidates cover the common client vocabularies.
 _WRITE_TOOL_CANDIDATES = ("write", "write_file", "Write")
-_READ_TOOL_CANDIDATES = ("read", "read_file", "Read")
 _BASH_TOOL = "bash"
 _BASH_TOOL_CANDIDATES = ("bash", "shell", "terminal", "Bash")
 _GLOB_TOOL = "glob"
@@ -349,10 +361,12 @@ def _render_context(
         m for m in prior if getattr(m, "role", "") in ("user", "assistant")
     ]
     tail = conversational[-_CTX_MAX_MESSAGES:]
-    confirmed = _confirmed_write_ids(items)
+    confirmed = live_write_ids(items, _confirmed_write_ids(items))
     for message in tail:
         role = getattr(message, "role", "")
-        line = _render_write(message, confirmed) or _render_text(message, role)
+        line = "\n".join(_render_writes(message, confirmed)) or _render_text(
+            message, role
+        )
         if line:
             lines.append(line)
     rendered = "\n".join(lines)
@@ -413,13 +427,17 @@ def _select_read_blocks(
     ``_budget_read_blocks``. Self reads (#144) merge AFTER the client reads
     (client-first insertion order keeps the accept/refuse split
     deterministic) and share the same budget."""
-    confirmed = _confirmed_write_ids(list(messages))
+    every = _confirmed_write_ids(list(messages))
+    confirmed = live_write_ids(messages, every)
     written_paths = {
         path for path, _ in _select_written_files(list(messages), task, confirmed)
     }
     latest_reads: dict[str, tuple[str, bool]] = {}
+    dropped = superseded_reads(messages)
     for path, block, is_full in _read_blocks(messages):
-        if path not in written_paths and path not in tail_paths:
+        if path not in dropped and not read_is_covered(
+            path, written_paths | tail_paths, messages, every
+        ):
             latest_reads[path] = (block, is_full)
     for path, (block, is_full) in (self_reads or {}).items():
         latest_reads.setdefault(path, (block, is_full))
@@ -490,13 +508,11 @@ def _select_written_files(
     tokens = set(_CTX_TOKEN_RE.findall(task))
     latest: dict[str, str] = {}
     for message in history:
-        block = _render_write(message, confirmed)
-        if block is None:
-            continue
-        header = block.splitlines()[0]
-        path = header.split("[wrote ", 1)[1].split("]", 1)[0]
-        path = path.removesuffix(" (truncated)")
-        latest[path] = block  # later writes replace earlier versions
+        for block in _render_writes(message, confirmed):
+            header = block.splitlines()[0]
+            path = header.split("[wrote ", 1)[1].split("]", 1)[0]
+            path = path.removesuffix(" (truncated)")
+            latest[path] = block  # later writes replace earlier versions
 
     def referenced(item: tuple[str, str]) -> bool:
         path, block = item
@@ -614,11 +630,12 @@ def _reject_kind(message: Any, reject_prefixes: _RejectPrefixes) -> tuple[str, s
 
 def _ask_outcome(
     items: list[Any], index: int, reject_prefixes: _RejectPrefixes = _NO_REJECT_PREFIXES
-) -> tuple[str, str, str]:
-    """(outcome, path, reason) for the ask at ``index``: "shipped" with the
-    written path (only when its own tool result positively confirms it,
-    #155), one of "rejected_contract"/"rejected_gate"/"refused" (``reason``
-    set only for "refused"), or ("", "", "") when the turn carries no build
+) -> tuple[str, list[str], str]:
+    """(outcome, paths, reason) for the ask at ``index``: "shipped" with the
+    written paths (only those whose own tool result positively confirms
+    them, #155; several when one message wrote several files), one of
+    "rejected_contract"/"rejected_gate"/"refused" (``reason`` set only for
+    "refused"), or ("", [], "") when the turn carries no build
     outcome at all — a question, a read.
 
     Scans the WHOLE turn (every message up to the next user message) rather
@@ -640,13 +657,13 @@ def _ask_outcome(
     for message in turn:
         written = _confirmed_writes(message, confirmed)
         if written:
-            return _SHIPPED, str(written[0]["filePath"]), ""
+            return _SHIPPED, [str(args["filePath"]) for args in written], ""
         kind, reason = _reject_kind(message, reject_prefixes)
         if kind:
             rejected_kind, rejected_reason = kind, reason
     if rejected_kind:
-        return rejected_kind, "", rejected_reason
-    return "", "", ""
+        return rejected_kind, [], rejected_reason
+    return "", [], ""
 
 
 def _capped_ask(text: str) -> str:
@@ -691,13 +708,12 @@ def _recall_ledger(
     for index, message in enumerate(prior):
         if getattr(message, "role", "") != "user":
             continue
-        outcome, path, reason = _ask_outcome(prior, index, reject_prefixes)
+        outcome, paths, reason = _ask_outcome(prior, index, reject_prefixes)
         if not outcome:
             continue
         ask = _capped_ask(str(getattr(message, "content", "") or ""))
         entry: dict[str, Any] = {"ask": ask, "outcome": outcome, "index": index}
-        if path:
-            entry["path"] = path
+        entry.update(path_fields(paths))
         if reason:
             entry["reason"] = reason
         ledger.append(entry)
@@ -706,10 +722,10 @@ def _recall_ledger(
 
 def _previous_ask(
     messages: Sequence[Any], reject_prefixes: _RejectPrefixes = _NO_REJECT_PREFIXES
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """The immediately preceding user turn's verbatim ask plus its build
     outcome (#134 memory-interrogative substrate): ``{ask, outcome, path,
-    reason}``.
+    reason}``, plus ``paths`` when the ask wrote several files.
 
     NOT the ledger's last entry — that could be an older turn when the
     immediately preceding one had no build outcome at all (a question, a
@@ -723,9 +739,15 @@ def _previous_ask(
     prev_index = _latest_user_index(prior)
     if prev_index < 0:
         return {"ask": "", "outcome": "", "path": "", "reason": ""}
-    outcome, path, reason = _ask_outcome(prior, prev_index, reject_prefixes)
+    outcome, paths, reason = _ask_outcome(prior, prev_index, reject_prefixes)
     ask = _capped_ask(str(getattr(prior[prev_index], "content", "") or ""))
-    return {"ask": ask, "outcome": outcome, "path": path, "reason": reason}
+    return {
+        "ask": ask,
+        "outcome": outcome,
+        "path": "",
+        "reason": reason,
+        **path_fields(paths),
+    }
 
 
 def _indent_body(text: str) -> str:
@@ -736,19 +758,13 @@ def _indent_body(text: str) -> str:
     return "\n".join(f"  {line}" if line.strip() else "" for line in text.splitlines())
 
 
-def _render_write(message: Any, confirmed: frozenset[str]) -> str | None:
-    """An assistant write tool_call as ``[wrote <path>]`` + capped body, only
-    when the client confirmed it: history must never present an unconfirmed
-    write as workspace state later turns build on."""
-    for arguments in _confirmed_writes(message, confirmed):
-        body = str(arguments.get("content", ""))
-        if len(body) > _CTX_FILE_CAP:
-            # marked so gather never materializes a corrupted file
-            header = f"assistant: [wrote {arguments['filePath']} (truncated)]"
-            return f"{header}\n{_indent_body(body[:_CTX_FILE_CAP])}"
-        path = arguments["filePath"]
-        return f"assistant: [wrote {path}]\n{_indent_body(body)}"
-    return None
+def _render_writes(message: Any, confirmed: frozenset[str]) -> list[str]:
+    """Each confirmed write tool_call of an assistant message as
+    ``[wrote <path>]`` + capped body: history must never present an
+    unconfirmed write as workspace state later turns build on."""
+    return render_write_blocks(
+        _confirmed_writes(message, confirmed), _CTX_FILE_CAP, _indent_body
+    )
 
 
 def _parsed_arguments(call: Any) -> dict[str, Any] | None:
@@ -1471,6 +1487,32 @@ def _empty_deliverable_refusal(
     ]
 
 
+def _write_chunks(
+    writes: list[tuple[Any, Any]],
+    tools: Sequence[Any],
+    reject_prefixes: _RejectPrefixes,
+) -> list[OrchestratorChunk]:
+    """One message, one write tool call per file in order. Every file is
+    checked first, so one empty entry refuses the whole turn."""
+    for path, content in writes:
+        empty = _empty_deliverable_refusal(path, content, reject_prefixes)
+        if empty is not None:
+            return empty
+    write_tool = _client_tool(tools, _WRITE_TOOL_CANDIDATES, _WRITE_TOOL)
+    return [
+        ClientToolCall(
+            tool_calls=tuple(
+                ToolCallInvocation(
+                    id=f"call_{uuid.uuid4().hex[:8]}",
+                    name=write_tool,
+                    arguments=json.dumps({"filePath": path, "content": content}),
+                )
+                for path, content in writes
+            )
+        )
+    ]
+
+
 def _outcome_chunks(
     outcome: dict[str, Any],
     tools: Sequence[Any],
@@ -1532,24 +1574,9 @@ def _outcome_chunks(
             arguments=json.dumps({"pattern": pattern}),
         )
         return [ClientToolCall(tool_calls=(invocation,))]
-    if "file" in outcome and "content" in outcome:
-        content = outcome.get("content")
-        path = outcome.get("file")
-        empty = _empty_deliverable_refusal(path, content, reject_prefixes)
-        if empty is not None:
-            return empty
-        arguments = json.dumps(
-            {
-                "filePath": path,
-                "content": content,
-            }
-        )
-        invocation = ToolCallInvocation(
-            id=f"call_{uuid.uuid4().hex[:8]}",
-            name=_client_tool(tools, _WRITE_TOOL_CANDIDATES, _WRITE_TOOL),
-            arguments=arguments,
-        )
-        return [ClientToolCall(tool_calls=(invocation,))]
+    writes = outcome_writes(outcome)
+    if writes:
+        return _write_chunks(writes, tools, reject_prefixes)
     # Version-skew guard (#144 pre-flight finding 7): project scripts are
     # per-project config and rev independently of this installed caller, so
     # an outcome vocabulary this caller does not recognize must refuse
@@ -1770,7 +1797,7 @@ class ServingEnsembleCaller:
         wrote_content: str = "",
         write_count: int = 0,
         recall_ledger: list[dict[str, Any]] | None = None,
-        previous_ask: dict[str, str] | None = None,
+        previous_ask: dict[str, Any] | None = None,
         self_read_round: int = 0,
         read_paths: list[str] | None = None,
         execution_id: str | None = None,

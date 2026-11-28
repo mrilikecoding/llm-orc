@@ -23,6 +23,8 @@ import sys
 
 import _helpers
 from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
+from _helpers import REQUEST_MARKER as _REQUEST_MARKER
+from _helpers import dotted_module_name as _dotted_module_name
 from _helpers import fold_workspace as _fold_workspace
 from _helpers import payload as _payload
 from _helpers import public_top_level_names as _public_top_level_names
@@ -64,11 +66,6 @@ def _extract_tests(text: str) -> str:
     return text.strip()
 
 
-# The rung-1 context marker (classify composes it): everything before the
-# marker is conversation context for generation seats; the requirement the
-# verifier chain echoes is the clean turn after it (ADR-048 isolation).
-_REQUEST_MARKER = "\n\nCurrent request: "
-
 # The deliverable's destination named in the turn (mirrors classify's file
 # extraction) — the executor shadows a stale workspace copy at this name.
 _FILE_RE = re.compile(
@@ -103,19 +100,6 @@ def _top_level_defs(text: str) -> frozenset[str]:
         for n in tree.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
     )
-
-
-def _dotted_module_name(filename: str) -> str:
-    """The importable dotted module name for a workspace file's relative
-    path (#184 A6): ``todo/util.py`` -> ``todo.util``; ``todo/__init__.py``
-    -> ``todo`` (the package itself — a real ``import`` never resolves an
-    ``__init__`` module by that name). "" when nothing importable is left
-    (a root-level ``__init__.py``)."""
-    stem = filename.rsplit(".", 1)[0]
-    parts = stem.split("/")
-    if parts and parts[-1] == "__init__":
-        parts = parts[:-1]
-    return ".".join(parts)
 
 
 def _inject_workspace_imports(
