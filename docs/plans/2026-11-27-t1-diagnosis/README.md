@@ -142,6 +142,21 @@ row on this backend with the 8B test-writer.
 | 12 | tests for the metrics module | globbed, read, wrote `test_metrics.py`; green | 26 s |
 | 13 | fix the bug in `buggy.py` | **refused**: tests did not pass; the seeded test is still red | 147 s |
 
+What the two refused builds were made of
+(the serve's execution artifacts for those turns, not copied here):
+
+- Turn 6: the test-writer imported `from todo.storage import ...`,
+  taking the flat `storage.py` for a member of a `todo` package because
+  `todo.py` exists. The executor reported `No module named
+  'todo.storage'; 'todo' is not a package` in both rounds.
+- Turn 13: the test-writer wrote a spec that contradicts the seeded
+  failing test (`scale([], 2) == []`, where `test_buggy.py` expects a
+  `ValueError`), and the code-writer answered in prose that no bug
+  exists.
+
+In both, the test-writer decided something the serve already knows:
+the target's import path, and that an existing failing test is the spec.
+
 With one model resident in the router at a time (the serve's default),
 a build round with this seat loads the 14B model for the tests and the
 8B model for the code; the wall times above include that.
