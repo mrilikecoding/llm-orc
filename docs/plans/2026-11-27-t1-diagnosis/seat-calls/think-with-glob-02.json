@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_adds_item_to_list():\n    todo_list = []\n    add_todo(todo_list, \"Buy milk\")\n    assert todo_list == [\"Buy milk\"]\n\ndef test_add_todo_handles_multiple_items():\n    todo_list = []\n    add_todo(todo_list, \"Buy milk\")\n    add_todo(todo_list, \"Walk dog\")\n    assert todo_list == [\"Buy milk\", \"Walk dog\"]\n\ndef test_add_todo_does_not_allow_empty_string():\n    todo_list = []\n    try:\n        add_todo(todo_list, \"\")\n    except ValueError:\n        assert True\n    else:\n        assert False, \"Expected ValueError for empty string\"",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795822370.440555,
+    "duration": "42.80s",
+    "completed_at": 1795822413.240105,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 532,
+          "output_tokens": 1275,
+          "total_tokens": 1807,
+          "cost_usd": 0.0,
+          "duration_ms": 42798,
+          "model": "qwen3-8b",
+          "prompt_eval_count": 532,
+          "eval_count": 1275,
+          "prompt_eval_duration_ns": 40344000,
+          "eval_duration_ns": 42702075000,
+          "model_profile": "agentic-tier-cheap-general",
+          "start_time": 1795822370.44083,
+          "baseline_cpu": 100.0,
+          "baseline_memory": 69.2,
+          "sample_count": 3,
+          "peak_cpu": 13.0,
+          "avg_cpu": 4.333333333333333,
+          "peak_memory": 69.5,
+          "avg_memory": 69.39999999999999,
+          "cpu_samples": [
+            0.0,
+            13.0,
+            0.0
+          ],
+          "memory_samples": [
+            69.2,
+            69.5,
+            69.5
+          ],
+          "resource_duration_seconds": 42.799044132232666,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1807,
+        "total_input_tokens": 532,
+        "total_output_tokens": 1275,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 42798,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 69.5,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 69.5,
+        "avg_memory": 69.5,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          69.5
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795822370.4405818,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795822370.440583,
+          "duration_seconds": 42.79937481880188,
+          "end_time": 1795822413.240051,
+          "agents_completed": 1,
+          "peak_cpu": 89.3,
+          "avg_cpu": 6.368809523809524,
+          "peak_memory": 70.1,
+          "avg_memory": 69.59880952380952,
+          "sample_count": 420
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_adds_item_to_list():\n    todo_list = []\n    add_todo(todo_list, \"Buy milk\")\n    assert todo_list == [\"Buy milk\"]\n\ndef test_add_todo_handles_multiple_items():\n    todo_list = []\n    add_todo(todo_list, \"Buy milk\")\n    add_todo(todo_list, \"Walk dog\")\n    assert todo_list == [\"Buy milk\", \"Walk dog\"]\n\ndef test_add_todo_does_not_allow_empty_string():\n    todo_list = []\n    try:\n        add_todo(todo_list, \"\")\n    except ValueError:\n        assert True\n    else:\n        assert False, \"Expected ValueError for empty string\"",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

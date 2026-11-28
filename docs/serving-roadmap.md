@@ -158,10 +158,21 @@ self-contradicting expectations). Neither has been run since.
      nothing written.
 2. **Diagnose T1 before touching the build round.** Every existing-repo
    slice rides on the build round, and it delivered nothing on this
-   backend. Find what changed between backends for the test-writer seat
-   (template, thinking, quantization), then choose the lever by
-   doctrine 2 and 3: structure first, a seat escalation (#119) only on
-   a measured signal.
+   backend. Measured 2026-11-27
+   (`docs/plans/2026-11-27-t1-diagnosis/`): with thinking off, the
+   test-writer seat returns placeholder tests (every body an
+   unconditional `assert False`) in 9 of 10 direct calls; with
+   thinking on, 0 of 10, at 43 to 148 s a call against 7 s. The glob
+   listing in its input raises the placeholder rate (9 of 10 against 4
+   of 10 without it); recommended sampling parameters change nothing.
+   T1 with only that seat's thinking on: 3 correct of 5, none shipped
+   broken. **Open, the next decision:** which lever, by doctrine 2 and
+   3 (structure first, a seat change only on a measured signal, three
+   runs before it is called a win): thinking on for the test-writer, a
+   deterministic placeholder-test check ahead of the code writer, the
+   listing kept out of the test-writer's input, or a combination. Why
+   the seat did better on Ollama is still not known (quantization and
+   template were not compared).
 3. **Then, in the order the baseline decides:** #182's remaining slices
    (B, the edit contract: a build whose target exists ships the whole
    post-edit file and runs the existing suite; C is #123, code and

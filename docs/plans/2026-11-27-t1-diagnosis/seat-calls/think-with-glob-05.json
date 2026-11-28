@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_appends_item():\n    store = TodoStore()\n    store.add_todo(\"Buy milk\")\n    assert store.todos == [\"Buy milk\"]\n\ndef test_add_multiple_todos():\n    store = TodoStore()\n    store.add_todo(\"Buy milk\")\n    store.add_todo(\"Walk dog\")\n    assert store.todos == [\"Buy milk\", \"Walk dog\"]\n\ndef test_add_empty_todo_raises_error():\n    store = TodoStore()\n    try:\n        store.add_todo(\"\")\n    except ValueError:\n        assert False, \"Expected ValueError for empty todo\"\n    else:\n        assert False, \"Did not raise ValueError for empty todo\"",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795822557.337534,
+    "duration": "45.58s",
+    "completed_at": 1795822602.922061,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 532,
+          "output_tokens": 1357,
+          "total_tokens": 1889,
+          "cost_usd": 0.0,
+          "duration_ms": 45582,
+          "model": "qwen3-8b",
+          "prompt_eval_count": 532,
+          "eval_count": 1357,
+          "prompt_eval_duration_ns": 50295000,
+          "eval_duration_ns": 45461100000,
+          "model_profile": "agentic-tier-cheap-general",
+          "start_time": 1795822557.3383858,
+          "baseline_cpu": 100.0,
+          "baseline_memory": 70.7,
+          "sample_count": 3,
+          "peak_cpu": 100.0,
+          "avg_cpu": 33.333333333333336,
+          "peak_memory": 71.4,
+          "avg_memory": 71.16666666666667,
+          "cpu_samples": [
+            100.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            70.7,
+            71.4,
+            71.4
+          ],
+          "resource_duration_seconds": 45.58345603942871,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1889,
+        "total_input_tokens": 532,
+        "total_output_tokens": 1357,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 45582,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 71.4,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 71.4,
+        "avg_memory": 71.4,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          71.4
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795822557.337593,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795822557.337594,
+          "duration_seconds": 45.58433985710144,
+          "end_time": 1795822602.922016,
+          "agents_completed": 1,
+          "peak_cpu": 73.9,
+          "avg_cpu": 5.39261744966443,
+          "peak_memory": 72.0,
+          "avg_memory": 71.47695749440716,
+          "sample_count": 447
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_appends_item():\n    store = TodoStore()\n    store.add_todo(\"Buy milk\")\n    assert store.todos == [\"Buy milk\"]\n\ndef test_add_multiple_todos():\n    store = TodoStore()\n    store.add_todo(\"Buy milk\")\n    store.add_todo(\"Walk dog\")\n    assert store.todos == [\"Buy milk\", \"Walk dog\"]\n\ndef test_add_empty_todo_raises_error():\n    store = TodoStore()\n    try:\n        store.add_todo(\"\")\n    except ValueError:\n        assert False, \"Expected ValueError for empty todo\"\n    else:\n        assert False, \"Did not raise ValueError for empty todo\"",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

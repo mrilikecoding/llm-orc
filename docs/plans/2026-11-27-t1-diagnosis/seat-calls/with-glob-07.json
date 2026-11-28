@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_initializes_list():\n    assert add_todo([]) == []\n\ndef test_add_todo_appends_item():\n    assert add_todo([\"Buy milk\"]) == [\"Buy milk\", \"Buy milk\"]\n\ndef test_add_todo_preserves_order():\n    assert add_todo([\"Task 1\", \"Task 2\"]) == [\"Task 1\", \"Task 2\", \"Task 2\"]\n\ndef test_add_todo_handles_empty_list():\n    assert add_todo([]) == [\"\"]\n\ndef test_add_todo_raises_error_on_non_string_input():\n    try:\n        add_todo([\"Task 1\", 42])\n    except TypeError as e:\n        assert False, \"expected TypeError\"\n    else:\n        assert False, \"did not raise TypeError\"",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795822222.556555,
+    "duration": "4.97s",
+    "completed_at": 1795822227.523687,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 536,
+          "output_tokens": 150,
+          "total_tokens": 686,
+          "cost_usd": 0.0,
+          "duration_ms": 4966,
+          "model": "qwen3-8b",
+          "prompt_eval_count": 536,
+          "eval_count": 150,
+          "prompt_eval_duration_ns": 37160000,
+          "eval_duration_ns": 4900583000,
+          "model_profile": "agentic-tier-cheap-general",
+          "start_time": 1795822222.5568252,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 69.0,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 69.1,
+          "avg_memory": 69.06666666666666,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            69.0,
+            69.1,
+            69.1
+          ],
+          "resource_duration_seconds": 4.966677904129028,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 686,
+        "total_input_tokens": 536,
+        "total_output_tokens": 150,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 4966,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 69.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 69.1,
+        "avg_memory": 69.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          69.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795822222.556581,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795822222.556582,
+          "duration_seconds": 4.9670116901397705,
+          "end_time": 1795822227.523641,
+          "agents_completed": 1,
+          "peak_cpu": 48.8,
+          "avg_cpu": 5.477083333333333,
+          "peak_memory": 69.1,
+          "avg_memory": 69.05,
+          "sample_count": 48
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_initializes_list():\n    assert add_todo([]) == []\n\ndef test_add_todo_appends_item():\n    assert add_todo([\"Buy milk\"]) == [\"Buy milk\", \"Buy milk\"]\n\ndef test_add_todo_preserves_order():\n    assert add_todo([\"Task 1\", \"Task 2\"]) == [\"Task 1\", \"Task 2\", \"Task 2\"]\n\ndef test_add_todo_handles_empty_list():\n    assert add_todo([]) == [\"\"]\n\ndef test_add_todo_raises_error_on_non_string_input():\n    try:\n        add_todo([\"Task 1\", 42])\n    except TypeError as e:\n        assert False, \"expected TypeError\"\n    else:\n        assert False, \"did not raise TypeError\"",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

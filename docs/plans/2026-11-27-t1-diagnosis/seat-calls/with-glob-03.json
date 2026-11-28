@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item_to_list():\n    assert False, \"todo.py not found or function not implemented\"\n\ndef test_add_todo_item_raises_error_when_list_is_not_provided():\n    assert False, \"todo.py not found or function not implemented\"\n\ndef test_add_todo_item_returns_correct_value():\n    assert False, \"todo.py not found or function not implemented\"",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795822205.622306,
+    "duration": "2.46s",
+    "completed_at": 1795822208.079011,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 536,
+          "output_tokens": 74,
+          "total_tokens": 610,
+          "cost_usd": 0.0,
+          "duration_ms": 2455,
+          "model": "qwen3-8b",
+          "prompt_eval_count": 536,
+          "eval_count": 74,
+          "prompt_eval_duration_ns": 36647000,
+          "eval_duration_ns": 2390529000,
+          "model_profile": "agentic-tier-cheap-general",
+          "start_time": 1795822205.622575,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 69.2,
+          "sample_count": 3,
+          "peak_cpu": 6.2,
+          "avg_cpu": 2.066666666666667,
+          "peak_memory": 69.2,
+          "avg_memory": 69.13333333333333,
+          "cpu_samples": [
+            0.0,
+            6.2,
+            0.0
+          ],
+          "memory_samples": [
+            69.2,
+            69.1,
+            69.1
+          ],
+          "resource_duration_seconds": 2.4562578201293945,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 610,
+        "total_input_tokens": 536,
+        "total_output_tokens": 74,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 2455,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 69.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 69.1,
+        "avg_memory": 69.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          69.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795822205.6223302,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795822205.622331,
+          "duration_seconds": 2.4565818309783936,
+          "end_time": 1795822208.0789561,
+          "agents_completed": 1,
+          "peak_cpu": 10.8,
+          "avg_cpu": 4.279166666666667,
+          "peak_memory": 69.2,
+          "avg_memory": 69.16666666666667,
+          "sample_count": 24
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item_to_list():\n    assert False, \"todo.py not found or function not implemented\"\n\ndef test_add_todo_item_raises_error_when_list_is_not_provided():\n    assert False, \"todo.py not found or function not implemented\"\n\ndef test_add_todo_item_returns_correct_value():\n    assert False, \"todo.py not found or function not implemented\"",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

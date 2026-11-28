@@ -1,0 +1,8 @@
+Conversation so far:
+assistant: [globbed py]
+  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-01/repo/calc.py
+  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-01/repo/test_buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-01/repo/buggy.py
+  /Users/Shared/llm-orc-runs/2026-11-27-rebaseline/t1/rep-01/repo/metrics.py
+
+Current request: write a function that adds a todo item to a list in todo.py

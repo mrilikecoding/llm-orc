@@ -1,0 +1,4 @@
+commit ef4a4e819d69dd6ef705f4359a6c86265e7b51ec
+dirty 0
+variant: serving project = git archive HEAD .llm-orc with test-writer.yaml think: false -> true
+started 2026-11-27T23:45:47Z
