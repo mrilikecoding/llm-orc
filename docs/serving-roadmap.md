@@ -306,6 +306,16 @@ self-contradicting expectations). Neither has been run since.
      merge both unmeasured.
    - **After the map:** items 2, 3 and 5 above, then #183 slice B and
      #124 (probe turn 5).
+   - **Release checkpoint.** Once the map is merged or parked, put
+     the release question to the practitioner: the unpushed delta is
+     large, the remote host runs 0.25.5, and no changelog entry exists
+     for it yet (it is written with the version bump).
+   - **Still owed from the baseline decision:** the second row with
+     the hosted orchestrator override, to show what that seat buys.
+   - **Review status of what is on main:** #155, #183 A, #123 and
+     existing-tests-as-the-spec had author-independent review rounds
+     (records in their plan directories). The ladder and probe scores
+     were read by the session that ran them, not scored independently.
    - **Waiting on the practitioner:** whether a tests-only ask drops
      generated tests that fail against the existing code (with the
      count stated in the reply); whether held test files run under
