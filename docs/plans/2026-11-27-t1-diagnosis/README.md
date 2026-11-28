@@ -119,9 +119,37 @@ the tests (#123). Turn 6 stops answering after its read both times, with
 the last client event at 609 s in each run; what the build is doing in
 that time is not visible without per-node timing (#183 A).
 
-Not measured: the 13-turn ladder with this seat, and whether the 8B and
-14B models swapping on the 32GB rig costs anything beyond what the T1
-wall times already include.
+The 13-turn ladder once on the same variant (`ladder-14b/`, 14 minutes
+end to end), read against the strict rules in `ladder_battery.sh`'s
+header by the session that ran it, so not an independent score:
+**10 of 13**, every miss an honest refusal. The last recorded ladder
+rows were 10 of 13 and 8 of 13 (2026-09, on Ollama); there is no ladder
+row on this backend with the 8B test-writer.
+
+| Turn | Ask | Result | Wall |
+|---|---|---|---|
+| 1 | add a todo item in `todo.py` | wrote it; oracle passed | 81 s |
+| 2 | add `complete_todo` | wrote it; turn 4's tests pass against it | 192 s |
+| 3 | explain how `todo.py` stores state | grounded on the file | 5 s |
+| 4 | tests for `todo.py` | wrote `test_todo.py`; green client-side | 23 s |
+| 5 | "did you see my previous query?" | recalled it and that it shipped | 1 s |
+| 6 | `storage.py` with json save and load | **refused** after two rounds: tests did not pass, tests inadequate | 285 s |
+| 7 | update `todo.py` to use `storage.py` | **refused**: `storage.py` does not exist (follows from 6) | 2 s |
+| 8 | tests for existing `calc.py` | read it, wrote `test_calc.py`; green | 23 s |
+| 9 | tests for `phantom.py` | honest refusal, which is the pass | 2 s |
+| 10 | what the first build did | described `todo.py` | 12 s |
+| 11 | run the tests | `1 failed, 11 passed`, matches the client | 3 s |
+| 12 | tests for the metrics module | globbed, read, wrote `test_metrics.py`; green | 26 s |
+| 13 | fix the bug in `buggy.py` | **refused**: tests did not pass; the seeded test is still red | 147 s |
+
+With one model resident in the router at a time (the serve's default),
+a build round with this seat loads the 14B model for the tests and the
+8B model for the code; the wall times above include that.
+
+The seat change is on main after this run. Two things it does not
+settle: an install that has never downloaded the 14B model (8.4 GB)
+meets that download on its first build turn, and a host slower than the
+32GB rig will pay more for the larger seat.
 
 ## The levers this leaves, for the next decision
 

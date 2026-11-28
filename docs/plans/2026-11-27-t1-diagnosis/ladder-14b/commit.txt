@@ -1,0 +1,4 @@
+commit ff2b3640df27c7c7c75e6a78ee439eca2828ac80
+dirty 0
+variant: test-writer.yaml model_profile agentic-tier-cheap-general -> agentic-tier-escalated-general
+started 2026-11-28T02:31:10Z

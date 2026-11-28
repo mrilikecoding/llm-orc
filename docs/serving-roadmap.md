@@ -171,10 +171,13 @@ self-contradicting expectations). Neither has been run since.
    **T1 10 correct of 10** over two runs at 69 to 89 s a turn. The
    probe on that variant is still 3 of 7, the same three turns: turns
    1 and 3 are the two-deliverable route (#123), and turn 6 stops
-   answering after its read in both runs. **Not on main yet:** the
-   seat change is one line of `test-writer.yaml` and waits on the
-   practitioner's word and a ladder run. Why the 8B seat did better on
-   Ollama is still not known.
+   answering after its read in both runs. The 13-turn ladder on the
+   variant: 10 of 13, every miss an honest refusal (turns 6, 7, 13).
+   **The seat change is on main** (one line of `test-writer.yaml`,
+   practitioner's go 2026-11-27). Before it is released: an install
+   without the 14B model (8.4 GB) meets the download on its first
+   build turn, and the remote host has not run this seat. Why the 8B
+   seat did better on Ollama is still not known.
 3. **Then, in the order the baseline decides:** #182's remaining slices
    (B, the edit contract: a build whose target exists ships the whole
    post-edit file and runs the existing suite; C is #123, code and
