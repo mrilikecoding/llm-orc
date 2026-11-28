@@ -188,6 +188,36 @@ self-contradicting expectations). Neither has been run since.
    `main` (measured on #130): extract the route a slice touches as a
    structural commit first, and leave the rest of the file alone.
 
+   Where step 3 stands (2026-11-28):
+   - **#183 slice A, on main (`39439f58`).** `node-times.jsonl`: the
+     engine reports each node's start and end to a sink and the serve
+     appends a row per event as it happens, with the loop iteration in
+     the path, so a cancelled or failed turn still shows where its
+     time went. Timing never rides in results.
+   - **The five-minute wall, on main (`64285bb2`).** Its first live
+     run showed probe turn 6 is not stuck: OpenCode 1.18.31 aborts a
+     stream that is silent for 300 s and sends the request again, and
+     the serve sent nothing until a turn finished, so any turn over
+     five minutes was restarted until the client gave up. A streaming
+     turn now sends an SSE comment every 15 s. Record and the spike
+     with the real client:
+     `docs/plans/2026-11-28-client-chunk-timeout/`. Not yet re-run
+     live with the fix.
+   - **#123 code and tests in one turn, on a branch, in review.**
+     Design: `docs/plans/2026-11-28-code-and-tests-one-turn/`. A
+     build ask that names a test file routes to the gated build; the
+     accepted round's own tests ship as a second file in the same
+     message, merged into the existing test file when there is one,
+     and run on their own in the sandbox before they ship.
+   - **The gate provides `tmp_path`, on a branch, in review.** The
+     first live #123 turn was rejected because the test-writer, seeing
+     the existing tests, wrote correct tests that take pytest's
+     `tmp_path`, and the gate's runner calls every test with no
+     arguments.
+   - **Owed:** one probe run through real OpenCode on a tree with all
+     of these, on a quiet machine. Concurrent test suites on the rig
+     pushed build turns past the client cap in the 2026-11-28 runs.
+
 Before step 1, checked 2026-11-25:
 
 - **Seats (decided by the practitioner, 2026-11-25).** The baseline is
