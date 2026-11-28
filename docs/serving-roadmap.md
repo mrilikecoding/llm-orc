@@ -203,20 +203,37 @@ self-contradicting expectations). Neither has been run since.
      with the real client:
      `docs/plans/2026-11-28-client-chunk-timeout/`. Not yet re-run
      live with the fix.
-   - **#123 code and tests in one turn, on a branch, in review.**
-     Design: `docs/plans/2026-11-28-code-and-tests-one-turn/`. A
-     build ask that names a test file routes to the gated build; the
-     accepted round's own tests ship as a second file in the same
-     message, merged into the existing test file when there is one,
-     and run on their own in the sandbox before they ship.
-   - **The gate provides `tmp_path`, on a branch, in review.** The
-     first live #123 turn was rejected because the test-writer, seeing
-     the existing tests, wrote correct tests that take pytest's
-     `tmp_path`, and the gate's runner calls every test with no
-     arguments.
-   - **Owed:** one probe run through real OpenCode on a tree with all
-     of these, on a quiet machine. Concurrent test suites on the rig
-     pushed build turns past the client cap in the 2026-11-28 runs.
+   - **#123 code and tests in one turn, on main (`5df9e455`).**
+     Design, live rows and the six-round review record:
+     `docs/plans/2026-11-28-code-and-tests-one-turn/`. A build ask
+     that names a test file routes to the gated build; the accepted
+     round's own tests ship as a second file in the same message,
+     merged into the existing test file when there is one, and run on
+     their own in the sandbox first. For one file the latest
+     observation of its content now wins in the context.
+   - **The gate provides `tmp_path`, on main (`7fdb76b1`).** A test
+     needing any other fixture is not called, fails with a line that
+     says so, and the retry regenerates the tests.
+   - **Rows on this tree (2026-11-28, rig idle):** T1 5 of 5 (15 of 15
+     over three runs on the 14B test-writer); the probe 4 of 7, with
+     turn 1 shipping both files for the first time; the ladder 9 of
+     13, every miss an honest refusal.
+   - **What the rows point at next:**
+     1. Probe turns 3 and 6 fail to load with `No module named
+        'todo.storage'`: the build's target imports a workspace
+        module the serve never read, so the gate's sandbox lacks it.
+        Read the target's workspace imports before building.
+     2. The 14B test-writer invents requirements the ask does not
+        state (ladder turn 12; the probe's control once): tests for
+        behavior the code was never asked to have, which then reject
+        a correct build.
+     3. The code-writer's three model calls are 80 to 85 percent of a
+        round (#183 slice B).
+   - **Open observations:** the probe's "run ruff" turn took the build
+     route in both runs on the #123 branch and the prose route in every
+     run before it, with a byte-identical deterministic decision; a
+     non-streaming run continues after its client has gone; the gate
+     wrong-accept routes recorded on #84.
 
 Before step 1, checked 2026-11-25:
 
