@@ -59,7 +59,7 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
-## State (2026-11-27 handoff)
+## State (2026-11-28 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -248,16 +248,70 @@ self-contradicting expectations). Neither has been run since.
      3. **Probe turn 6:** the ask spans three files and the
         code-writer concatenates two of them into one that does not
         parse. Needs a build that can deliver several source files.
-     4. **Package layouts on a fix:** the fix chain reads only a bare
-        `test_<stem>.py`, so `tests/test_storage.py` is not brought
-        into view and the existing-tests rule does not fire there.
-     5. The code-writer's three model calls are 80 to 85 percent of a
+     4. **Package layouts on a fix: on main (`6de3e885`).** A fix
+        reads the target's test file wherever the workspace listing
+        shows it (`tests/test_storage.py` included).
+     5. **The workspace root is one level too deep** when every listed
+        file sits in one package directory (the root is taken from
+        the listing's common directory). It has come up in three
+        slices and is a candidate for its own.
+     6. The code-writer's three model calls are 80 to 85 percent of a
         round (#183 slice B).
    - **Open observations:** a non-streaming run continues after its
      client has gone; the gate's verdict can be forged by the code it
      judges, and the other wrong-accept routes, are on #84; the gate's
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
+
+   **In flight, and the next task (2026-11-28).** Nothing is running;
+   main is `60865449` plus this note, 35 commits ahead of origin,
+   nothing pushed.
+
+   - **The module map (item 1 above), unmerged**, branch
+     `worktree-agent-a5bdf7d8fc7eb7831` at `8064f020`, on top of
+     `60865449`. Both build seats get a block that lists the workspace
+     modules and the import line for each, so the test-writer stops
+     guessing import paths. Design and seat-level numbers:
+     `docs/plans/2026-11-28-module-map/` (the branch's copy is the
+     current one).
+     - The first build broke ladder turn 1 in three live runs of
+       three: its `-> import todo` line contradicted the prompt's "do
+       not import", and the model wrote `todo.add_todo` with no
+       import. Records: `/Users/Shared/llm-orc-runs/2026-11-28-module-map-live/`.
+     - Four wordings were then measured at the seat, ten calls each on
+       the turn 1 and turn 6 inputs. `X.py (this task's file) -> from
+       X import <the names you test>` was clean on both (0 bad of 10
+       each); the branch uses it. It also lists only lines the serve
+       knows are true (a directory file only with its `__init__.py`
+       chain seen; no block when the listing root is itself a
+       package). Suite 6904 on the branch, lint and wheel-check clean.
+     - **Owed before merge, in order:** (1) the live exit check from
+       the branch's worktree: three full ladder runs and the probe
+       through real OpenCode. Turn 1 must pass again, turns 6 and 7
+       are the target, the probe must hold 4 of 7. The seat-level
+       check missed the turn 1 regression once, so the live run
+       decides. (2) An author-independent review of the rework
+       (`ebadfc24`, `8064f020`); the first build was reviewed, the
+       rework was not. (3) Copy the wording outputs
+       (`/Users/Shared/llm-orc-runs/2026-11-28-module-map/out2/` and
+       `in2-*.txt`) to `docs/plans/2026-11-28-module-map/wording/`,
+       which the branch's README already cites. (4) Squash-merge, with
+       `make test`, `make lint` and `make wheel-check` run on main.
+       (5) Rows into this section; comments on #119 and #182.
+   - **The import repair, parked**, branch
+     `worktree-agent-ab5c6cabac24bff04` at `13fccbb0`: the gate
+     rewrites a generated test's wrong import of the target. Reviewed,
+     no blocker. It treats the same symptom as the module map after
+     the fact; decide it once the map's live rows are in, and do not
+     merge both unmeasured.
+   - **After the map:** items 2, 3 and 5 above, then #183 slice B and
+     #124 (probe turn 5).
+   - **Waiting on the practitioner:** whether a tests-only ask drops
+     generated tests that fail against the existing code (with the
+     count stated in the reply); whether held test files run under
+     real pytest in the sandbox; the worktree
+     `.claude/worktrees/agent-a6169a7f33723bcbb`, which is dirty and
+     is not this session's to clean; any push, release or deploy.
 
 Before step 1, checked 2026-11-25:
 
@@ -366,6 +420,14 @@ Each was paid for; the stories are in the archive.
   does the fix to its findings.
 - A lenient rule in an instrument or a gate needs a captured case
   behind it. Unknown inputs must fall to the loud side.
+- A seat-level A/B (`llm-orc invoke test-writer` on a recorded input)
+  is for choosing between wordings. It passed a change that then broke
+  T1 live; the multi-turn run through the client is the check.
+- Long runs: detached, under `caffeinate -i`, outputs under
+  `/Users/Shared/llm-orc-runs/`, a done file to watch. Stop a serve
+  with an interrupt to the listener on its port. Never `git stash`
+  (stashes are shared by every worktree). A subagent's worktree may
+  start from origin's commit; check its base and fast-forward to main.
 - Ops: one serve per tree, restarted before every gate; the ladder is
   about 17 minutes and the probe about 10; hosted-mid implementers and
   reviewers, the lead reads every final diff.
