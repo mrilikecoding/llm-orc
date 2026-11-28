@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "from todo import add_todo, save_todos, load_todos\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Buy groceries\", \"Walk the dog\"]\n    save_todos(todos, \"test_todos.json\")\n    with open(\"test_todos.json\", \"r\") as f:\n        saved = json.load(f)\n    assert saved == [\"Buy groceries\", \"Walk the dog\"]\n\ndef test_save_todos_raises_typeerror_if_todos_not_list():\n    try:\n        save_todos(\"not a list\", \"test_todos.json\")\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_save_todos_raises_typeerror_if_filename_not_string():\n    try:\n        save_todos([], 123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    todos = load_todos(\"nonexistent_file.json\")\n    assert todos == []\n\ndef test_load_todos_returns_saved_list_from_file():\n    todos = [\"Buy groceries\", \"Walk the dog\"]\n    save_todos(todos, \"test_todos.json\")\n    loaded = load_todos(\"test_todos.json\")\n    assert loaded == [\"Buy groceries\", \"Walk the dog\"]\n\ndef test_load_todos_raises_typeerror_if_filename_not_string():\n    try:\n        load_todos(123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795884696.511185,
+    "duration": "17.46s",
+    "completed_at": 1795884713.96911,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 1011,
+          "output_tokens": 305,
+          "total_tokens": 1316,
+          "cost_usd": 0.0,
+          "duration_ms": 17456,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 1011,
+          "eval_count": 305,
+          "prompt_eval_duration_ns": 63743000,
+          "eval_duration_ns": 17352360000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795884696.511449,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 88.1,
+          "sample_count": 3,
+          "peak_cpu": 23.1,
+          "avg_cpu": 7.7,
+          "peak_memory": 88.4,
+          "avg_memory": 88.3,
+          "cpu_samples": [
+            0.0,
+            23.1,
+            0.0
+          ],
+          "memory_samples": [
+            88.1,
+            88.4,
+            88.4
+          ],
+          "resource_duration_seconds": 17.45742177963257,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1316,
+        "total_input_tokens": 1011,
+        "total_output_tokens": 305,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 17456,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 88.4,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 88.4,
+        "avg_memory": 88.4,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          88.4
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795884696.5112078,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795884696.511209,
+          "duration_seconds": 17.45777201652527,
+          "end_time": 1795884713.969046,
+          "agents_completed": 1,
+          "peak_cpu": 65.3,
+          "avg_cpu": 7.594736842105263,
+          "peak_memory": 88.5,
+          "avg_memory": 88.36491228070176,
+          "sample_count": 171
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "from todo import add_todo, save_todos, load_todos\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Buy groceries\", \"Walk the dog\"]\n    save_todos(todos, \"test_todos.json\")\n    with open(\"test_todos.json\", \"r\") as f:\n        saved = json.load(f)\n    assert saved == [\"Buy groceries\", \"Walk the dog\"]\n\ndef test_save_todos_raises_typeerror_if_todos_not_list():\n    try:\n        save_todos(\"not a list\", \"test_todos.json\")\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_save_todos_raises_typeerror_if_filename_not_string():\n    try:\n        save_todos([], 123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    todos = load_todos(\"nonexistent_file.json\")\n    assert todos == []\n\ndef test_load_todos_returns_saved_list_from_file():\n    todos = [\"Buy groceries\", \"Walk the dog\"]\n    save_todos(todos, \"test_todos.json\")\n    loaded = load_todos(\"test_todos.json\")\n    assert loaded == [\"Buy groceries\", \"Walk the dog\"]\n\ndef test_load_todos_raises_typeerror_if_filename_not_string():\n    try:\n        load_todos(123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

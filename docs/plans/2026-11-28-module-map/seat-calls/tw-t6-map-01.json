@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "from storage import save_todos, load_todos\nimport json\nimport os\nimport tempfile\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Buy groceries\", \"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, file_path)\n        with open(file_path, \"r\") as f:\n            saved = json.load(f)\n        assert saved == todos\n\ndef test_load_todos_loads_list_from_file():\n    todos = [\"Buy groceries\", \"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        with open(file_path, \"w\") as f:\n            json.dump(todos, f)\n        loaded = load_todos(file_path)\n        assert loaded == todos\n\ndef test_save_todos_creates_file_if_not_exists():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        assert not os.path.exists(file_path)\n        save_todos([], file_path)\n        assert os.path.exists(file_path)\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        assert not os.path.exists(file_path)\n        loaded = load_todos(file_path)\n        assert loaded == []\n\ndef test_save_todos_overwrites_existing_file():\n    todos = [\"Buy groceries\"]\n    new_todos = [\"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, file_path)\n        save_todos(new_todos, file_path)\n        with open(file_path, \"r\") as f:\n            saved = json.load(f)\n        assert saved == new_todos\n\ndef test_load_todos_raises_typeerror_if_path_not_string():\n    try:\n        load_todos(123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_save_todos_raises_typeerror_if_path_not_string():\n    try:\n        save_todos([], 123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795884398.663766,
+    "duration": "33.77s",
+    "completed_at": 1795884432.434484,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 1113,
+          "output_tokens": 488,
+          "total_tokens": 1601,
+          "cost_usd": 0.0,
+          "duration_ms": 33759,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 1113,
+          "eval_count": 488,
+          "prompt_eval_duration_ns": 687317000,
+          "eval_duration_ns": 32872351000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795884398.664232,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 90.6,
+          "sample_count": 3,
+          "peak_cpu": 0.0,
+          "avg_cpu": 0.0,
+          "peak_memory": 91.4,
+          "avg_memory": 91.13333333333333,
+          "cpu_samples": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "memory_samples": [
+            90.6,
+            91.4,
+            91.4
+          ],
+          "resource_duration_seconds": 33.762545108795166,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1601,
+        "total_input_tokens": 1113,
+        "total_output_tokens": 488,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 33759,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 91.4,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 91.4,
+        "avg_memory": 91.4,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          91.4
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795884398.663795,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795884398.663795,
+          "duration_seconds": 33.769073247909546,
+          "end_time": 1795884432.43398,
+          "agents_completed": 1,
+          "peak_cpu": 100.0,
+          "avg_cpu": 33.00889570552147,
+          "peak_memory": 91.7,
+          "avg_memory": 91.08067484662577,
+          "sample_count": 326
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "from storage import save_todos, load_todos\nimport json\nimport os\nimport tempfile\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Buy groceries\", \"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, file_path)\n        with open(file_path, \"r\") as f:\n            saved = json.load(f)\n        assert saved == todos\n\ndef test_load_todos_loads_list_from_file():\n    todos = [\"Buy groceries\", \"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        with open(file_path, \"w\") as f:\n            json.dump(todos, f)\n        loaded = load_todos(file_path)\n        assert loaded == todos\n\ndef test_save_todos_creates_file_if_not_exists():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        assert not os.path.exists(file_path)\n        save_todos([], file_path)\n        assert os.path.exists(file_path)\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        assert not os.path.exists(file_path)\n        loaded = load_todos(file_path)\n        assert loaded == []\n\ndef test_save_todos_overwrites_existing_file():\n    todos = [\"Buy groceries\"]\n    new_todos = [\"Do laundry\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        file_path = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, file_path)\n        save_todos(new_todos, file_path)\n        with open(file_path, \"r\") as f:\n            saved = json.load(f)\n        assert saved == new_todos\n\ndef test_load_todos_raises_typeerror_if_path_not_string():\n    try:\n        load_todos(123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass\n\ndef test_save_todos_raises_typeerror_if_path_not_string():\n    try:\n        save_todos([], 123)\n        assert False, \"Expected TypeError\"\n    except TypeError:\n        pass",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

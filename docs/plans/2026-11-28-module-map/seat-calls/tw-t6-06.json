@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "from todo.storage import save_todos, load_todos\nimport json\nimport os\nimport tempfile\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Task 1\", \"Task 2\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, filename)\n        with open(filename, \"r\") as f:\n            data = json.load(f)\n        assert data == todos\n\ndef test_load_todos_returns_list_from_file():\n    todos = [\"Task 1\", \"Task 2\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        with open(filename, \"w\") as f:\n            json.dump(todos, f)\n        loaded = load_todos(filename)\n        assert loaded == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        loaded = load_todos(filename)\n        assert loaded == []\n\ndef test_save_todos_creates_file_if_it_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        save_todos([], filename)\n        assert os.path.exists(filename)",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795884294.99471,
+    "duration": "16.52s",
+    "completed_at": 1795884311.513698,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 1055,
+          "output_tokens": 286,
+          "total_tokens": 1341,
+          "cost_usd": 0.0,
+          "duration_ms": 16517,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 1055,
+          "eval_count": 286,
+          "prompt_eval_duration_ns": 65941000,
+          "eval_duration_ns": 16413704000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795884294.9950762,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 86.8,
+          "sample_count": 3,
+          "peak_cpu": 12.5,
+          "avg_cpu": 4.166666666666667,
+          "peak_memory": 87.2,
+          "avg_memory": 87.06666666666666,
+          "cpu_samples": [
+            0.0,
+            12.5,
+            0.0
+          ],
+          "memory_samples": [
+            86.8,
+            87.2,
+            87.2
+          ],
+          "resource_duration_seconds": 16.51827573776245,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 1341,
+        "total_input_tokens": 1055,
+        "total_output_tokens": 286,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 16517,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 87.2,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 87.2,
+        "avg_memory": 87.2,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          87.2
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795884294.9947462,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795884294.994747,
+          "duration_seconds": 16.518800973892212,
+          "end_time": 1795884311.513633,
+          "agents_completed": 1,
+          "peak_cpu": 100.0,
+          "avg_cpu": 8.953703703703704,
+          "peak_memory": 87.8,
+          "avg_memory": 87.20123456790124,
+          "sample_count": 162
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "from todo.storage import save_todos, load_todos\nimport json\nimport os\nimport tempfile\n\ndef test_save_todos_saves_list_to_file():\n    todos = [\"Task 1\", \"Task 2\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        save_todos(todos, filename)\n        with open(filename, \"r\") as f:\n            data = json.load(f)\n        assert data == todos\n\ndef test_load_todos_returns_list_from_file():\n    todos = [\"Task 1\", \"Task 2\"]\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        with open(filename, \"w\") as f:\n            json.dump(todos, f)\n        loaded = load_todos(filename)\n        assert loaded == todos\n\ndef test_load_todos_returns_empty_list_if_file_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        loaded = load_todos(filename)\n        assert loaded == []\n\ndef test_save_todos_creates_file_if_it_does_not_exist():\n    with tempfile.TemporaryDirectory() as tmpdir:\n        filename = os.path.join(tmpdir, \"todos.json\")\n        save_todos([], filename)\n        assert os.path.exists(filename)",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}
