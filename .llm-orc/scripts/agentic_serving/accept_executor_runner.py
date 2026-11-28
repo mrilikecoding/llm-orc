@@ -21,12 +21,14 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import sys
 import tempfile
 import traceback
 import unittest
 from pathlib import Path
 from types import TracebackType
+from typing import TextIO
 
 
 def _filter_by_only(
@@ -490,7 +492,29 @@ def run_tests(
     return True, "all passed", n_tests, leaked_classes
 
 
+def _claim_verdict_channel() -> TextIO:
+    """Keep the real stdout for the verdict and silence descriptor 1 (#84).
+
+    The executor parses the runner's whole stdout as one JSON document, so
+    anything the produced code or tests print (a CLI's ``added 1``, a
+    debugging ``print``) used to turn a correct build into "unreadable
+    runner output". The real descriptor is duplicated for the verdict, then
+    descriptor 1 is pointed at the null device: ``print``, ``sys.stdout``,
+    ``os.write(1, ...)``, C extensions and inherited child processes all
+    land there. ``sys.stdout`` stays a normal text stream, so tests that use
+    ``contextlib.redirect_stdout`` are unaffected. Produced code can still
+    reach the saved descriptor by number; this is not a security boundary.
+    """
+    sys.stdout.flush()
+    verdict_fd = os.dup(1)
+    null_fd = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(null_fd, 1)
+    os.close(null_fd)
+    return os.fdopen(verdict_fd, "w", encoding="utf-8")
+
+
 def main() -> None:
+    verdict_out = _claim_verdict_channel()
     # sandbox dir on sys.path so tests can import materialized workspace
     # modules (conversation-written files) as siblings
     sandbox = Path(sys.argv[1]).resolve().parent
@@ -504,17 +528,17 @@ def main() -> None:
     tests_pass, report, n_tests, leaked_classes = run_tests(
         code, tests, sandbox, only, unprovided
     )
-    print(
-        json.dumps(
-            {
-                "tests_pass": tests_pass,
-                "n_tests": n_tests,
-                "report": report,
-                "leaked_classes": leaked_classes,
-                "fixtures_unprovided": sorted(set(unprovided)),
-            }
-        )
+    verdict = json.dumps(
+        {
+            "tests_pass": tests_pass,
+            "n_tests": n_tests,
+            "report": report,
+            "leaked_classes": leaked_classes,
+            "fixtures_unprovided": sorted(set(unprovided)),
+        }
     )
+    verdict_out.write(verdict + "\n")
+    verdict_out.flush()
 
 
 if __name__ == "__main__":

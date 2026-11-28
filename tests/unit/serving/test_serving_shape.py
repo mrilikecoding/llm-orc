@@ -877,7 +877,10 @@ def test_the_executor_report_still_says_what_happened() -> None:
     """The direction guard: the class of failure is the actionable part and
     it survives. Green on main."""
     assert "SyntaxError" in _executor_report("def f(:\n")
-    assert "exit 1" in _executor_report("import sys\nsys.stdout.close()\n")
+    # a crash still reports its exit code. Closing sys.stdout used to be the
+    # crash here (the final print raised); the verdict no longer goes
+    # through sys.stdout (#84), so the code exits instead.
+    assert "exit 1" in _executor_report("import sys\nsys.exit(1)\n")
 
 
 def test_a_path_free_failure_message_survives() -> None:
