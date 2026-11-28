@@ -1,0 +1,115 @@
+{
+  "results": {
+    "test_writer": {
+      "response": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    assert todos == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    add_todo(todos, \"Walk the dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy groceries\", \"Walk the dog\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]",
+      "status": "success",
+      "model_substituted": false,
+      "outcome": "succeeded",
+      "has_errors": false
+    }
+  },
+  "metadata": {
+    "agents_used": 1,
+    "started_at": 1795827032.6793542,
+    "duration": "6.32s",
+    "completed_at": 1795827038.998198,
+    "usage": {
+      "agents": {
+        "test_writer": {
+          "input_tokens": 536,
+          "output_tokens": 113,
+          "total_tokens": 649,
+          "cost_usd": 0.0,
+          "duration_ms": 6317,
+          "model": "qwen3-14b",
+          "prompt_eval_count": 536,
+          "eval_count": 113,
+          "prompt_eval_duration_ns": 63048000,
+          "eval_duration_ns": 6220946000,
+          "model_profile": "agentic-tier-escalated-general",
+          "start_time": 1795827032.6796129,
+          "baseline_cpu": 0.0,
+          "baseline_memory": 88.1,
+          "sample_count": 3,
+          "peak_cpu": 11.7,
+          "avg_cpu": 3.9,
+          "peak_memory": 88.1,
+          "avg_memory": 88.09999999999998,
+          "cpu_samples": [
+            0.0,
+            11.7,
+            0.0
+          ],
+          "memory_samples": [
+            88.1,
+            88.1,
+            88.1
+          ],
+          "resource_duration_seconds": 6.318394184112549,
+          "resource_sample_count": 3
+        }
+      },
+      "totals": {
+        "total_tokens": 649,
+        "total_input_tokens": 536,
+        "total_output_tokens": 113,
+        "total_cost_usd": 0.0,
+        "total_duration_ms": 6317,
+        "agents_count": 1
+      }
+    },
+    "adaptive_resource_management": {
+      "adaptive_used": false,
+      "management_type": "user_configured",
+      "concurrency_decisions": [],
+      "resource_metrics": [
+        {
+          "cpu_percent": 0.0,
+          "memory_percent": 88.1,
+          "circuit_breaker_state": "N/A",
+          "measurement_point": "final_fallback"
+        }
+      ],
+      "execution_metrics": {
+        "peak_cpu": 0.0,
+        "avg_cpu": 0.0,
+        "peak_memory": 88.1,
+        "avg_memory": 88.1,
+        "sample_count": 1,
+        "raw_cpu_samples": [
+          0.0
+        ],
+        "raw_memory_samples": [
+          88.1
+        ]
+      },
+      "phase_metrics": [
+        {
+          "phase_index": 0,
+          "phase_name": "phase_0",
+          "agent_count": 1,
+          "phase_start_time": 1795827032.679376,
+          "agent_names": [
+            "test_writer"
+          ],
+          "start_time": 1795827032.679376,
+          "duration_seconds": 6.318721055984497,
+          "end_time": 1795827038.998152,
+          "agents_completed": 1,
+          "peak_cpu": 19.7,
+          "avg_cpu": 4.293548387096774,
+          "peak_memory": 88.2,
+          "avg_memory": 88.16451612903225,
+          "sample_count": 62
+        }
+      ]
+    }
+  },
+  "config": {
+    "type": "mock_config"
+  },
+  "deliverable": "def test_add_todo_item():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    assert todos == [\"Buy groceries\"]\n\ndef test_add_multiple_todo_items():\n    todos = []\n    add_todo(todos, \"Buy groceries\")\n    add_todo(todos, \"Walk the dog\")\n    add_todo(todos, \"Do laundry\")\n    assert todos == [\"Buy groceries\", \"Walk the dog\", \"Do laundry\"]\n\ndef test_add_empty_string_todo_item():\n    todos = []\n    add_todo(todos, \"\")\n    assert todos == [\"\"]",
+  "status": "success",
+  "has_errors": false,
+  "raw_output": false
+}

@@ -77,10 +77,58 @@ day. The turns that pass take 141 to 299 s; main's refusals took 151 to
   3 of the probe go through the tests seat (`write-tests`), which uses
   the same test-writer.
 
+## The test-writer on the 14B seat, thinking off
+
+#119's named lever: the test-writer on `agentic-tier-escalated-general`
+(qwen3-14b, `unsloth/Qwen3-14B-GGUF:Q4_K_M`), thinking off. The variant
+is one line of `test-writer.yaml`, `model_profile`, nothing else.
+
+The seat alone, same input as above (`seat-calls/14b-with-glob-*.json`):
+**11 real of 11, no placeholders, 6 to 14 s a call** (the first call,
+which also downloaded the model, is not timed here).
+
+T1 at five repetitions, twice, each on its own serve start at
+`f90899a7` plus the variant (`t1-14b-a/`, `t1-14b-b/`):
+
+| Run | Correct | Shipped broken | Refused | Wall per turn |
+|---|---|---|---|---|
+| a | 5 of 5 | 0 | 0 | 70 to 86 s |
+| b | 5 of 5 | 0 | 0 | 69 to 89 s |
+
+**10 correct of 10**, against 0 of 5 on main and 3 of 5 with the 8B seat
+thinking. The turns are also faster than main's refusals (151 to 177 s):
+a build that passes its first round does not pay for a second.
+
+The probe once on the same variant (`probe-14b/`): **3 of 7, the same
+three turns as the baseline.**
+
+| Turn | Baseline (8B test-writer) | 14B test-writer |
+|---|---|---|
+| 1 `remove()` + tests | refused at the tests seat, 14 s | refused at the tests seat, 38 s |
+| 2 `remove()` alone | correct, 167 s | correct, 109 s |
+| 3 CLI `done` + new test file | refused at the tests seat, 16 s | refused at the tests seat, 60 s |
+| 4 run the tests | correct, 3 s | correct, 3 s |
+| 5 run ruff | prose, nothing run | prose, nothing run |
+| 6 priority feature | client timeout at 780 s | client timeout at 780 s |
+| 7 control `add.py` | correct, 109 s | correct, 176 s; the function also accepts numeric strings, which nobody asked for |
+
+So the seat change converts the greenfield build round and leaves the
+existing-repo misses where they were. Turns 1 and 3 are not a test
+quality problem: the ask has two deliverables and the route builds only
+the tests (#123). Turn 6 stops answering after its read both times, with
+the last client event at 609 s in each run; what the build is doing in
+that time is not visible without per-node timing (#183 A).
+
+Not measured: the 13-turn ladder with this seat, and whether the 8B and
+14B models swapping on the 32GB rig costs anything beyond what the T1
+wall times already include.
+
 ## The levers this leaves, for the next decision
 
-1. Thinking on for the test-writer seat. Measured above. Costs roughly
-   one to two minutes per round on this rig.
+0. The test-writer on the 14B seat, thinking off. Measured above: the
+   best of the arms on both delivery and wall time.
+1. Thinking on for the 8B test-writer seat. Measured above. Costs
+   roughly one to two minutes per round on this rig.
 2. A deterministic check for placeholder tests (every test body an
    unconditional `assert False`) ahead of the code writer, so a round is
    not spent building against tests no code can pass. The adequacy check

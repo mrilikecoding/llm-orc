@@ -166,13 +166,15 @@ self-contradicting expectations). Neither has been run since.
    listing in its input raises the placeholder rate (9 of 10 against 4
    of 10 without it); recommended sampling parameters change nothing.
    T1 with only that seat's thinking on: 3 correct of 5, none shipped
-   broken. **Open, the next decision:** which lever, by doctrine 2 and
-   3 (structure first, a seat change only on a measured signal, three
-   runs before it is called a win): thinking on for the test-writer, a
-   deterministic placeholder-test check ahead of the code writer, the
-   listing kept out of the test-writer's input, or a combination. Why
-   the seat did better on Ollama is still not known (quantization and
-   template were not compared).
+   broken. With the test-writer on the 14B seat, thinking off (#119's
+   named lever): the seat alone 11 real of 11 at 6 to 14 s a call, and
+   **T1 10 correct of 10** over two runs at 69 to 89 s a turn. The
+   probe on that variant is still 3 of 7, the same three turns: turns
+   1 and 3 are the two-deliverable route (#123), and turn 6 stops
+   answering after its read in both runs. **Not on main yet:** the
+   seat change is one line of `test-writer.yaml` and waits on the
+   practitioner's word and a ladder run. Why the 8B seat did better on
+   Ollama is still not known.
 3. **Then, in the order the baseline decides:** #182's remaining slices
    (B, the edit contract: a build whose target exists ships the whole
    post-edit file and runs the existing suite; C is #123, code and
