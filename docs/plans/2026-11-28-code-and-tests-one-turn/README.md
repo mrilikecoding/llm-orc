@@ -107,3 +107,79 @@ exist yet and is part of this work):
 
 Exit: probe turns 1 and 3 convert to correct workspace truth through
 real OpenCode; turn 7, T1 and the ladder hold.
+
+## Result (2026-11-28, `live/`)
+
+On main as `5df9e455`. The rows were taken on the branch head it was
+squashed from (`a53aee63`, `live/commit.txt`), local seats
+(`live/seats.tsv`), OpenCode 1.18.31, one serve start per battery, the
+rig otherwise idle.
+
+**The probe: 4 of 7** (turns 1, 2, 4, 7), judged from the truth files.
+It was 3 of 7 on 2026-11-27.
+
+| Turn | Result | Wall |
+|---|---|---|
+| 1 `remove()` + tests | **both files in one message**: `todo/storage.py` with `remove()`, and `tests/test_storage.py` with its three tests kept and two added (they take `tmp_path`, like the existing ones); 5 passed client-side | 161 s |
+| 2 `remove()` alone, same session | wrote `todo/storage.py`; 5 passed | 97 s |
+| 3 CLI `done` + new `tests/test_cli.py` | routed as a build with a tests file, then rejected by the gate after two rounds | 346 s |
+| 4 run the tests | `3 passed`, matches the client | 3 s |
+| 5 run ruff | routed to a build by the model-backed decide node, rejected | 133 s |
+| 6 priority across three files | honest gate rejection after two rounds | 449 s |
+| 7 control | correct | 87 s |
+
+Turn 1 is this slice's exit, and turn 3 is not met: in the earlier run
+of the same day its build failed to load with `No module named
+'todo.storage'`, because the target (`todo/cli.py`) imports a workspace
+module the serve had not read, so the gate's sandbox did not hold it.
+Turn 6 failed the same way. That is the next slice.
+
+Turn 5 took the prose route in every run before this branch and the
+build route in both runs on it. The deterministic decision is the same
+bytes in both; the route is chosen by a model call the branch does not
+touch. Not explained.
+
+**The ladder: 9 of 13**, read against the strict rules by the session
+that ran it; every miss an honest refusal. It was 10 of 13 on
+2026-11-27. Misses: 6 and 7 (`storage.py`), 13 (`buggy.py`), as before,
+and 12 (tests for the metrics module): the test-writer asserted that
+`mean` raises `ValueError` on non-numeric input, which the module does
+not do, in both rounds.
+
+## Review record
+
+Six author-independent rounds on this slice; each of the first five
+found a blocker.
+
+1. A tests path from the build seat reached the wire unchecked
+   (`../x.py`, an absolute path, a path with a newline that forged
+   history lines); two files with one path overwrote each other. Fixed:
+   the destination comes from the ask, never the seat.
+2. A same-named test file in another directory was merged over the named
+   one; the standalone tests file shipped without ever running (a
+   `__future__` import below an inserted import; a builtin-named
+   candidate function). Fixed: exact-path views; the standalone file
+   runs on its own in the sandbox before it ships.
+3. A write the serve made earlier hid a later read of the same file, so
+   a merge could overwrite the user's edit. Fixed: the latest
+   observation of a file wins.
+4. That rule compared paths as exact strings, so a relative write and an
+   absolute read were two files; an `edit` call counted as a read.
+5. The replacement suffix rule matched different files (`storage.py` and
+   `/w/todo/storage.py`). Fixed: identity needs the workspace root.
+6. No blocker.
+
+Known and left as they are:
+
+- A truncated listing gives the caller no root while the gate's
+  workspace still derives one, so with a client that spells a read
+  absolutely next to a truncated listing an older write can win. A
+  listing whose files all sit in one directory gives a root one level
+  too deep. Both leave the older view in place, which is main's
+  behavior before this slice.
+- The merged test file is not executed (its existing tests may need
+  fixtures the sandbox does not have). Running the workspace's own
+  suite after the writes is the slice after next.
+- A negation earlier in the tests sentence, several named files, a
+  non-Python source, or a test path outside the workspace: the ask
+  routes as it did before.
