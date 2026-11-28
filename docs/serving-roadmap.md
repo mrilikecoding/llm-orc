@@ -215,26 +215,36 @@ self-contradicting expectations). Neither has been run since.
    - **The gate provides `tmp_path`, on main (`7fdb76b1`).** A test
      needing any other fixture is not called, fails with a line that
      says so, and the retry regenerates the tests.
+   - **Workspace imports, on main (`82d024a4`).** Once a turn's target
+     is in view, the workspace modules it imports are read before the
+     gate runs (builds, code-and-tests, fix-led and tests-only turns):
+     `docs/plans/2026-11-28-workspace-imports/`.
+   - **Printing code, on main (`838a0dde`).** Anything the code or a
+     test printed made the gate fail as "unreadable runner output"; the
+     runner's verdict now has its own channel.
    - **Rows on this tree (2026-11-28, rig idle):** T1 5 of 5 (15 of 15
-     over three runs on the 14B test-writer); the probe 4 of 7, with
-     turn 1 shipping both files for the first time; the ladder 9 of
-     13, every miss an honest refusal.
+     over three runs on the 14B test-writer); the probe 4 of 7 (turns
+     1, 2, 4, 7), turn 1 shipping both files; the ladder 10 of 13,
+     every miss an honest refusal, turn 6 (`storage.py`) converted.
    - **What the rows point at next:**
-     1. Probe turns 3 and 6 fail to load with `No module named
-        'todo.storage'`: the build's target imports a workspace
-        module the serve never read, so the gate's sandbox lacks it.
-        Read the target's workspace imports before building.
-     2. The 14B test-writer invents requirements the ask does not
-        state (ladder turn 12; the probe's control once): tests for
-        behavior the code was never asked to have, which then reject
-        a correct build.
+     1. **The test-writer's expectations.** With the structural causes
+        gone, what rejects correct builds is tests asserting things
+        neither the ask nor the code supports: probe turn 3 (`main()`
+        expected to raise `SystemExit` on success), ladder turn 12 in
+        two runs (wrong arithmetic, an invented error type), the
+        probe's control once (eleven tests for "adds two numbers").
+        On the build route round 2 then holds those tests and
+        regenerates only the code. No lever chosen yet.
+     2. Probe turn 6 and ladder turns 7 and 13: the code-writer's
+        output does not parse (turn 6), or "the tests never exercise
+        the deliverable" (7, 13). Not diagnosed.
      3. The code-writer's three model calls are 80 to 85 percent of a
         round (#183 slice B).
-   - **Open observations:** the probe's "run ruff" turn took the build
-     route in both runs on the #123 branch and the prose route in every
-     run before it, with a byte-identical deterministic decision; a
-     non-streaming run continues after its client has gone; the gate
-     wrong-accept routes recorded on #84.
+   - **Open observations:** a non-streaming run continues after its
+     client has gone; the gate's verdict can be forged by the code it
+     judges, and the other wrong-accept routes, are on #84; the decide
+     model sent the probe's "run ruff" turn to a build in two runs and
+     to prose in the rest.
 
 Before step 1, checked 2026-11-25:
 
