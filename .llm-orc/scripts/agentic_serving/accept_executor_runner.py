@@ -9,7 +9,8 @@ the code's names), runs every ``test_*`` callable, and prints the deterministic
 verdict. Optional ``--only <name>`` runs a single test function by name;
 ``--only __cases__`` runs only unittest.TestCase classes.
 
-Emits JSON: {tests_pass, n_tests, report, leaked_classes}
+Emits JSON: {tests_pass, n_tests, report, leaked_classes,
+fixtures_unprovided}
 
 Sandbox scope (MVP): process isolation plus a wall-clock timeout enforced by the
 caller. Heavy sandboxing (container / seccomp / resource limits) is the named
@@ -18,8 +19,10 @@ hardening follow-up (ADR-048 §Consequences, "sandboxed execution is BUILD work"
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
+import tempfile
 import traceback
 import unittest
 from pathlib import Path
@@ -185,16 +188,95 @@ class _LiveResult(unittest.TestResult):
             self.captured.append((subtest, err[1]))
 
 
-def _run_test_fns(test_fns: list, tests: str) -> tuple[int, list[str]]:
-    """Execute each test_* function; return count and failures list."""
+# The fixtures this gate provides to a test_* function, by parameter name.
+# CLOSED on purpose: an entry is added only with a captured case and an
+# emulation that matches pytest's behavior. A fixture emulated wrongly lets
+# the gate pass tests that real pytest fails. Today: tmp_path (#182, an
+# existing empty per-test directory as a pathlib.Path), made by
+# _make_tmp_path inside the sandbox directory.
+_FIXTURES = ("tmp_path",)
+
+
+def _make_tmp_path(sandbox: Path) -> Path:
+    """A fresh empty directory inside the sandbox for ONE test call. The
+    sandbox's own cleanup removes it, so nothing escapes the sandbox."""
+    return Path(tempfile.mkdtemp(prefix="tmp_path_", dir=sandbox))
+
+
+def _required_params(fn: object) -> list[str] | None:
+    """Names of the parameters ``fn`` must be given, or None when its
+    signature cannot be read (it is then called with no arguments, as
+    before)."""
+    try:
+        params = inspect.signature(fn).parameters.values()  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return [
+        p.name
+        for p in params
+        if p.default is inspect.Parameter.empty
+        and p.kind
+        in (
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        )
+    ]
+
+
+_NAME_CAP = 80
+
+
+def _report_name(name: str) -> str:
+    """A test name fit for the gate's own report lines: printable, one line,
+    at most ``_NAME_CAP`` characters, and path-free."""
+    plain = "".join(c if c.isprintable() else "?" for c in name)
+    if len(plain) > _NAME_CAP:
+        plain = plain[:_NAME_CAP] + "..."
+    return _wire_safe(plain, "test")
+
+
+def _generator_report(name: str) -> str:
+    """The failure line for a test whose call returned a generator: calling
+    it only builds the generator, so its body never ran and a pass would be
+    a silent one. pytest errors on such tests too."""
+    return f"{_report_name(name)} is a generator function; its body did not run"
+
+
+def _unprovided_report(name: str, missing: list[str]) -> str:
+    """The failure line for a test needing fixtures this gate lacks; the
+    test is not called."""
+    safe_name = _report_name(name)
+    fixtures = ", ".join(f"'{_wire_safe(m, 'fixture')}'" for m in missing)
+    noun = "the fixture" if len(missing) == 1 else "the fixtures"
+    return _wire_safe(
+        f"{safe_name} needs {noun} {fixtures}, which this gate does not provide",
+        f"{safe_name} needs a fixture this gate does not provide",
+    )
+
+
+def _run_test_fns(
+    test_fns: list, tests: str, sandbox: Path, unprovided: list[str]
+) -> tuple[int, list[str]]:
+    """Execute each test_* function; return count and failures list.
+    ``unprovided`` collects the fixture names a refused test asked for."""
     import asyncio
 
     n_tests = 0
     failures: list[str] = []
     for name, fn in test_fns:
         n_tests += 1
+        required = _required_params(fn)
+        missing = [p for p in required or [] if p not in _FIXTURES]
+        if missing:
+            failures.append(_unprovided_report(name, missing))
+            unprovided.extend(missing)
+            continue
+        kwargs = {p: _make_tmp_path(sandbox) for p in required or []}
         try:
-            result = fn()
+            result = fn(**kwargs)
+            if inspect.isgenerator(result) or inspect.isasyncgen(result):
+                failures.append(_generator_report(name))
+                continue
             if asyncio.iscoroutine(result):
                 # an async test returns a coroutine that raised nothing yet —
                 # uncollected it would count as a silent pass (wrong accept)
@@ -289,9 +371,18 @@ def _leaked_test_classes(
 
 
 def run_tests(
-    code: str, tests: str, only: str | None = None
+    code: str,
+    tests: str,
+    sandbox: Path,
+    only: str | None = None,
+    unprovided: list[str] | None = None,
 ) -> tuple[bool, str, int, list[str]]:
     """Exec code + tests in a shared namespace, call every ``test_*`` function.
+
+    ``sandbox`` is the run's sandbox directory; each ``tmp_path`` a test
+    asks for is a fresh directory inside it. ``unprovided``, when given,
+    receives the fixture names of tests the runner refused to call.
+
 
     ``only`` (per-test isolation, seat-quality design 2026-07-09) restricts
     the run to one named top-level test function — the executor spawns one
@@ -351,7 +442,9 @@ def run_tests(
 
     test_fns, case_classes = _filter_by_only(test_fns, case_classes, only)
 
-    n_tests, failures = _run_test_fns(test_fns, tests)
+    n_tests, failures = _run_test_fns(
+        test_fns, tests, sandbox, unprovided if unprovided is not None else []
+    )
 
     if case_classes:
         loader = unittest.defaultTestLoader
@@ -400,13 +493,17 @@ def run_tests(
 def main() -> None:
     # sandbox dir on sys.path so tests can import materialized workspace
     # modules (conversation-written files) as siblings
-    sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent))
+    sandbox = Path(sys.argv[1]).resolve().parent
+    sys.path.insert(0, str(sandbox))
     only = None
     if "--only" in sys.argv:
         only = sys.argv[sys.argv.index("--only") + 1]
     code = Path(sys.argv[1]).read_text(encoding="utf-8")
     tests = Path(sys.argv[2]).read_text(encoding="utf-8")
-    tests_pass, report, n_tests, leaked_classes = run_tests(code, tests, only)
+    unprovided: list[str] = []
+    tests_pass, report, n_tests, leaked_classes = run_tests(
+        code, tests, sandbox, only, unprovided
+    )
     print(
         json.dumps(
             {
@@ -414,6 +511,7 @@ def main() -> None:
                 "n_tests": n_tests,
                 "report": report,
                 "leaked_classes": leaked_classes,
+                "fixtures_unprovided": sorted(set(unprovided)),
             }
         )
     )

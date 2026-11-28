@@ -807,7 +807,7 @@ def _run_one(
     only: str | None,
     timeout: float,
     target_path: str = "",
-) -> tuple[bool, str, int, list[str]]:
+) -> tuple[bool, str, int, list[str], list[str]]:
     with tempfile.TemporaryDirectory() as tmp:
         code_path, tests_path = _materialize(
             tmp, code, tests, workspace, target_file, target_path
@@ -826,23 +826,28 @@ def _run_one(
                 env=_CHILD_ENV,
             )
         except subprocess.TimeoutExpired:
-            return False, f"timeout after {timeout:g}s", 0, []
+            return False, f"timeout after {timeout:g}s", 0, [], []
     if completed.returncode != 0:
         # #168 review round 1: the child's stderr is a TRACEBACK naming the
         # runner's absolute path, and refix_envelope binds this report
         # straight to accept_reason, which emit ships to the client. The
         # exit code is the actionable part and cannot carry a path.
-        return False, f"runner crashed (exit {completed.returncode})", 0, []
+        return False, f"runner crashed (exit {completed.returncode})", 0, [], []
     try:
         verdict = json.loads(completed.stdout)
     except json.JSONDecodeError:
-        return False, "unreadable runner output", 0, []
+        return False, "unreadable runner output", 0, [], []
     leaked = verdict.get("leaked_classes", [])
+    unprovided = verdict.get("fixtures_unprovided", [])
     return (
         bool(verdict.get("tests_pass", False)),
         str(verdict.get("report", "")),
         int(verdict.get("n_tests", 0)),
         [str(name) for name in leaked] if isinstance(leaked, list) else [],
+        # parameter identifiers only: anything else is dropped, not shipped
+        [n for n in unprovided if isinstance(n, str) and n.isidentifier()]
+        if isinstance(unprovided, list)
+        else [],
     )
 
 
@@ -876,7 +881,7 @@ def _ablation_reason(
     """
     if time.monotonic() >= deadline:
         return _ABLATION_BUDGET_REASON
-    control_ok, _report, _n_tests, _leaked = _run_one(
+    control_ok, _report, _n_tests, _leaked, _unprov = _run_one(
         "", tests, workspace, target_file, None, timeout, target_path
     )
     return _NONPARTICIPATION_REASON if control_ok else ""
@@ -892,6 +897,7 @@ def _run_children(
     *,
     control: bool = False,
     target_path: str = "",
+    unprovided: list[str] | None = None,
 ) -> tuple[list[str], int, str]:
     """Run each isolated child in turn, stopping early once the aggregate
     wall budget across the suite is spent — the per-child timeout bounds
@@ -934,9 +940,11 @@ def _run_children(
                 f"{remaining} of {n} tests not run"
             )
             break
-        ok, report, n_tests, leaked = _run_one(
+        ok, report, n_tests, leaked, child_unprovided = _run_one(
             code, tests, workspace, target_file, only, timeout, target_path
         )
+        if unprovided is not None:
+            unprovided.extend(child_unprovided)
         total += n_tests
         empty_cases_child = only == "__cases__" and n_tests == 0 and not leaked
         if not ok and not empty_cases_child:
@@ -956,8 +964,12 @@ def _run_sandboxed(
     workspace: dict[str, str] | None = None,
     target_file: str = "",
     target_path: str = "",
+    unprovided: list[str] | None = None,
 ) -> tuple[bool, str, int, str]:
     """Returns (tests_pass, report, n_tests, participation_reason) —
+    ``unprovided``, when given, collects the fixture names the runner
+    refused to provide (#182) across every child.
+
     ``participation_reason`` is "" unless the #171 ablation control (or its
     own budget guard, F2) refuses. It is always "" when the deliverable is
     empty (#166/#169 already refuse that; an ablation there is vacuous and
@@ -981,9 +993,11 @@ def _run_sandboxed(
         # (review round 2, N-1): the runner's own leak scan already
         # covers the genuinely-nothing-to-run half of this branch.
         start = time.monotonic()
-        ok, report, n_tests, _leaked = _run_one(
+        ok, report, n_tests, _leaked, whole_unprovided = _run_one(
             code, tests, workspace, target_file, None, timeout, target_path
         )
+        if unprovided is not None:
+            unprovided.extend(whole_unprovided)
         if not ok or not code.strip():
             return ok, report, n_tests, ""
         reason = _ablation_reason(
@@ -1007,6 +1021,7 @@ def _run_sandboxed(
         children,
         control=run_control,
         target_path=target_path,
+        unprovided=unprovided,
     )
     if capped:
         failures.append(f"…capped at {_MAX_ISOLATED_TESTS} isolated tests")
@@ -1073,8 +1088,9 @@ def main() -> None:
     tests, tests_raises_rewritten = _rewrite_inverted_expectations(tests)
     tests, tests_imports_injected = _inject_test_imports(tests, code)
 
+    unprovided: list[str] = []
     tests_pass, report, n_tests, participation_reason = _run_sandboxed(
-        code, tests, workspace, target_file, target_path
+        code, tests, workspace, target_file, target_path, unprovided
     )
 
     print(
@@ -1096,6 +1112,13 @@ def main() -> None:
                 "target_file": target_file,
                 "surface_missing": surface_missing,
                 "workspace_unplaced": workspace_unplaced,
+                # #182: only when there are some, so every other output
+                # stays byte-identical
+                **(
+                    {"fixtures_unprovided": sorted(set(unprovided))}
+                    if unprovided
+                    else {}
+                ),
             }
         )
     )

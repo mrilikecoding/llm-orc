@@ -85,6 +85,29 @@ def _held_round(deps: dict[str, object]) -> bool:
     return bool(parsed.get("held", False)) if isinstance(parsed, dict) else False
 
 
+_FIXTURE_NOTE_NAMES = 5
+
+
+def _unprovided_fixtures(executor: dict[str, object]) -> list[str]:
+    """The fixture names the executor says the gate refused to provide;
+    identifiers only, anything else is dropped."""
+    raw = executor.get("fixtures_unprovided", [])
+    if not isinstance(raw, list):
+        return []
+    return [n for n in raw if isinstance(n, str) and n.isidentifier()]
+
+
+def _fixture_note(names: list[str]) -> str:
+    """One bounded line telling the test-writer which fixtures cannot be
+    used (#182)."""
+    shown = ", ".join(n[:40] for n in names[:_FIXTURE_NOTE_NAMES])
+    more = "..." if len(names) > _FIXTURE_NOTE_NAMES else ""
+    return (
+        f"The tests need fixtures this gate does not provide ({shown}{more});"
+        " write tests that use only tmp_path or no fixtures."
+    )
+
+
 def main() -> None:
     payload = _payload(sys.stdin.read().strip())
     deps = _deps(payload)
@@ -113,8 +136,24 @@ def main() -> None:
         report = str(executor.get("report", ""))
         tests = str(executor.get("tests", ""))
         n_tests = int(executor.get("n_tests", 0) or 0)
-        held = bool(diagnostics["tests_adequate"] and n_tests > 0 and tests.strip())
-        if held:
+        unprovided = _unprovided_fixtures(executor)
+        held = bool(
+            diagnostics["tests_adequate"]
+            and n_tests > 0
+            and tests.strip()
+            and not unprovided
+        )
+        if unprovided:
+            # no code can satisfy a test the gate will not call (#182): the
+            # test-writer, not the code-writer, has to change
+            diagnostics["retry_input"] = (
+                f"{payload.get('input_data', '')}\n\n"
+                f"[Previous round rejected: {diagnostics['accept_reason']}."
+                f" Executor report: {report}."
+                f" {_fixture_note(unprovided)}"
+                f" Regenerate, fixing the failing tests or wrong expectations.]"
+            )
+        elif held:
             # TDD retry (issue #100): the round's tests collected, ran, and
             # were judged adequate — they ARE the spec; round 2 holds them
             # fixed and regenerates only the code (route dispatches on the
