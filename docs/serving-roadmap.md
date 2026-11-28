@@ -222,29 +222,42 @@ self-contradicting expectations). Neither has been run since.
    - **Printing code, on main (`838a0dde`).** Anything the code or a
      test printed made the gate fail as "unreadable runner output"; the
      runner's verdict now has its own channel.
+   - **Existing tests as the spec, on main (`f2a30a3d`).** On a
+     fix-led turn whose target's own test file has a failing test,
+     that file is the spec: no tests are generated and the file runs
+     exactly as written. Held only for plain test files; the sandbox
+     run is a pre-check and the client's `pytest` run is the judge:
+     `docs/plans/2026-11-28-existing-tests-are-the-spec/`.
    - **Rows on this tree (2026-11-28, rig idle):** T1 5 of 5 (15 of 15
      over three runs on the 14B test-writer); the probe 4 of 7 (turns
-     1, 2, 4, 7), turn 1 shipping both files; the ladder 10 of 13,
-     every miss an honest refusal, turn 6 (`storage.py`) converted.
+     1, 2, 4, 7), turn 1 shipping both files; the ladder 11 of 13 in
+     two runs, every miss an honest refusal, turn 13 (`buggy.py`)
+     converted in both.
    - **What the rows point at next:**
-     1. **The test-writer's expectations.** With the structural causes
-        gone, what rejects correct builds is tests asserting things
-        neither the ask nor the code supports: probe turn 3 (`main()`
-        expected to raise `SystemExit` on success), ladder turn 12 in
-        two runs (wrong arithmetic, an invented error type), the
-        probe's control once (eleven tests for "adds two numbers").
-        On the build route round 2 then holds those tests and
-        regenerates only the code. No lever chosen yet.
-     2. Probe turn 6 and ladder turns 7 and 13: the code-writer's
-        output does not parse (turn 6), or "the tests never exercise
-        the deliverable" (7, 13). Not diagnosed.
-     3. The code-writer's three model calls are 80 to 85 percent of a
+     1. **Ladder turn 6** (`storage.py` with json save and load): one
+        pass in four runs. In the failing runs the test-writer
+        imports `todo.storage`, taking the flat file for a package
+        member, or writes tests judged inadequate. Turn 7 follows it.
+     2. **The test-writer's expectations on new behavior.** Probe turn
+        3 (`main()` expected to raise `SystemExit` on success), the
+        probe's control once, ladder turn 12 in two runs of four. On
+        the build route round 2 holds those tests and regenerates
+        only the code. No lever chosen; for tests-only asks on
+        existing code, dropping generated tests that fail against it
+        is the practitioner's call.
+     3. **Probe turn 6:** the ask spans three files and the
+        code-writer concatenates two of them into one that does not
+        parse. Needs a build that can deliver several source files.
+     4. **Package layouts on a fix:** the fix chain reads only a bare
+        `test_<stem>.py`, so `tests/test_storage.py` is not brought
+        into view and the existing-tests rule does not fire there.
+     5. The code-writer's three model calls are 80 to 85 percent of a
         round (#183 slice B).
    - **Open observations:** a non-streaming run continues after its
      client has gone; the gate's verdict can be forged by the code it
-     judges, and the other wrong-accept routes, are on #84; the decide
-     model sent the probe's "run ruff" turn to a build in two runs and
-     to prose in the rest.
+     judges, and the other wrong-accept routes, are on #84; the gate's
+     runner is not pytest (each test in its own process, no fixtures
+     beyond `tmp_path`).
 
 Before step 1, checked 2026-11-25:
 
