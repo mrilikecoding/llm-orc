@@ -149,7 +149,42 @@ one rendered text block that each consumer parses again; the spec
 source and the verifier are wired into routes. First step, after the
 release: a spike that re-expresses the fix chain as a shape with a
 client-effect node, to learn what the engine primitive has to be.
-Nothing is planned past the spike.
+
+**The spike ran (2026-11-29)**, branch `spike/client-effect-node`, code
+under `spikes/client_effect/`, note
+`docs/plans/2026-11-29-client-effect-spike/README.md` on that branch;
+nothing merged, no production file touched. The fix chain was written
+as a 51-line shape with `client:` effect nodes, re-run from the top on
+every request, each effect finding its result in the turn's history by
+a deterministic tool-call id. Driven with a fake client, its tool calls
+and replies match the production chain on the three recorded cases.
+What it learned:
+- The engine cannot say "stop here for a round trip": a node is skipped
+  only when none of its dependencies succeeded, so a join after a
+  pending effect runs on partial input. A transitive `suspended` status
+  is needed, and child-ensemble, dispatch and loop runners turn a
+  suspended child into an error today.
+- Replay re-runs model nodes on every request (the build ran five times
+  in one scenario), and with a sampled model an effect keyed by its
+  arguments never converges; keyed by node path, the recorded call
+  wins. A real build takes minutes, so replay needs a memo of model
+  node outputs keyed from the history.
+- Line counts came out about even on this one flow (51 YAML plus 107
+  Python against about 170 lines of chain state and routing; the 224
+  lines of evidence rules are reused by both). What the shape gets
+  without inference: which step is next, read once, re-fix once, the
+  write's path and content, confirmation by the write's own result.
+  What stays inferred from text: failure shape, evidence, unseen test
+  files, because the reused rules parse rendered blocks.
+- Control flow that still had to be Python: a guard needing `and` (the
+  predicate grammar has none), "the latest run", and rendering the
+  context text for the reused rules.
+Not established: routing into a shape on the first request, streaming
+and cancellation under replay, effects under a loop, a client that
+edits history. The next spike, if the direction holds: a memo for
+model nodes plus demand-driven skipping, measured with the real gated
+build seat, and suspension carried through one child ensemble. Nothing
+is planned past that.
 
 ### Next tranche: the daily driver on existing repos
 
