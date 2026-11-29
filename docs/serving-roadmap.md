@@ -73,8 +73,20 @@ each remote-delegation arc's reviews deferred.
 
 ### Where things stand
 
-- **Released and deployed:** v0.25.5 (2026-11-25; PyPI, GitHub release,
-  tap formula; verified by a clean install). The remote host runs it:
+- **Released:** v0.26.0 (2026-11-29; PyPI, GitHub release, tap formula
+  updated by its workflow; verified by a clean install from PyPI: the
+  version, the serving project's scripts with the edit control, and
+  the loop records module are in the wheel). It carries everything
+  under "Next tranche" below: the unconfirmed-write fix, the 14B
+  test-writer, per-node times, the keep-alive, code and tests in one
+  turn, existing tests as the spec, workspace imports, the module map,
+  the re-fix evidence rule, loop records and the edit gate. **Not
+  deployed:** the remote host still runs v0.25.5, and its first build
+  turn on v0.26.0 will download the 14B model (about 8.4 GB), a seat it
+  has not run. Deploying is the practitioner's go.
+- **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
+  GitHub release, tap formula; verified by a clean install). The
+  remote host runs it:
   `/health` 0.25.5, embeddings 200 and 404 as expected, a traversal
   name refused on the artifact and script routes, `research-dossier`
   runnable, the homelab doctor at 12 of 12. v0.25.4 went out the same
@@ -283,9 +295,11 @@ self-contradicting expectations). Neither has been run since.
      beyond `tmp_path`).
 
    **In flight, and the next task (2026-11-29).** Nothing is running;
-   main is 47 commits ahead of origin. The practitioner gave the go to
-   release after the shipped-broken turn 7 was fixed (2026-11-28); both
-   of its causes are fixed and on main, so the release is next.
+   main is pushed and released as v0.26.0. The first push failed CI in
+   one job of seven on a timing bound in a keep-alive test (0.52 s
+   against 0.5 s on a loaded runner); the bound was widened and the
+   release went out on a green run. Next: the adequacy check (below),
+   then the spike under the architectural principle.
 
    - **A re-fix needs evidence, on main (`af23b5c7`).** After a
      fix-led write and a red run, the target is rewritten again only
