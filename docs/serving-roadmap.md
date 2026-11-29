@@ -82,12 +82,10 @@ each remote-delegation arc's reviews deferred.
   under "Next tranche" below: the unconfirmed-write fix, the 14B
   test-writer, per-node times, the keep-alive, code and tests in one
   turn, existing tests as the spec, workspace imports, the module map,
-  the re-fix evidence rule, loop records and the edit gate. **Not
-  deployed:** the remote host still runs v0.25.5 (checked 2026-11-29).
-  The practitioner gave the go to deploy; the session's command guard
-  refused the deploy script over ssh, so running it is the
-  practitioner's step. Its first build turn on the new version will
-  download the 14B model (about 8.4 GB), a seat it has not run.
+  the re-fix evidence rule, loop records and the edit gate.
+  **Deployed:** the remote host runs v0.26.1 (2026-11-29, on the
+  practitioner's go; `/health` reports 0.26.1). Its first build turn
+  will download the 14B model (about 8.4 GB), a seat it has not run.
 - **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
   GitHub release, tap formula; verified by a clean install). The
   remote host runs it:
@@ -352,11 +350,9 @@ self-contradicting expectations). Neither has been run since.
    **State of the tree.** `main` equals `origin/main` at `befdd6b9`
    plus this note. Released: v0.26.0 and v0.26.1 (both 2026-11-29;
    PyPI, GitHub releases, tap formula; each verified by a clean
-   install). NOT deployed: the remote host runs v0.25.5. The
-   practitioner approved the deploy; the session's command guard
-   refused the deploy script over ssh, so the practitioner runs it. Its
-   first build turn on the new version downloads the 14B model (about
-   8.4 GB).
+   install). Deployed since this block was written: the remote host
+   runs v0.26.1 (2026-11-29). Its first build turn downloads the 14B
+   model (about 8.4 GB).
 
    **RUNNING NOW, unattended: the edit-shapes measurement.** Started
    2026-11-29T18:38Z from the worktree `spike-edit-shapes` (branch
@@ -479,9 +475,11 @@ self-contradicting expectations). Neither has been run since.
      first session listed, including the dirty `agent-a6169a7f33723bcbb`,
      which is the practitioner's to decide.
 
-   **Waiting on the practitioner:** the deploy; whether a tests-only
-   ask drops generated tests that fail against existing code; whether
-   test files run under real pytest in the sandbox; the dirty worktree.
+   **Answered by the practitioner (2026-11-29):** the deploy is done;
+   a tests-only ask drops generated tests that fail against existing
+   code and says how many; shipped test files run once under real
+   pytest in the sandbox; the dirty worktree is left alone. The two
+   gate changes are not built yet.
 
 
 Before step 1, checked 2026-11-25:
