@@ -424,7 +424,7 @@ self-contradicting expectations). Neither has been run since.
      generated tests that fail against the existing code (with the
      count stated in the reply); whether held test files run under
      real pytest in the sandbox; the worktree
-     `.claude/worktrees/agent-a6169a7f33723bcbb`, which is dirty and
+     `agent-a6169a7f33723bcbb`, which is dirty and
      is not this session's to clean; any push, release or deploy.
 
 Before step 1, checked 2026-11-25:
