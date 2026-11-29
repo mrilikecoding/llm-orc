@@ -39,6 +39,9 @@ dependencies = [
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",
     "ddgs>=9.14.2",
+    # the serving accept gate runs generated tests on this interpreter and
+    # injects `import pytest` into them
+    "pytest>=7.4.0",
 ]
 requires-python = ">=3.11"
 
