@@ -23,6 +23,7 @@ from llm_orc.core.execution.artifact_manager import ArtifactManager
 from llm_orc.core.execution.fan_out.coordinator import FanOutCoordinator
 from llm_orc.core.execution.fan_out.expander import FanOutExpander
 from llm_orc.core.execution.fan_out.gatherer import FanOutGatherer
+from llm_orc.core.execution.loop_records import LoopRecorder
 from llm_orc.core.execution.monitoring.agent_resource_monitor import (
     AgentResourceMonitor,
 )
@@ -344,6 +345,11 @@ class EnsembleExecutor:
 
         self._node_sink: NodeEventSink | None = None
         self._node_path: NodePath = ()
+        # #183: a root run that saves its record keeps each loop iteration's
+        # node results for it (a fresh recorder per run, see _execute_core);
+        # child runs share the root's list.
+        self._loop_recorder: LoopRecorder | None = None
+        self._loop_agent_runner.attach_recorder(None)
         self._agent_dispatcher = AgentDispatcher(
             self._execution_coordinator,
             self._dependency_resolver,
@@ -370,6 +376,11 @@ class EnsembleExecutor:
         self._node_sink = sink
         self._node_path = path
         self._agent_dispatcher.attach_node_sink(sink, path)
+
+    def attach_loop_recorder(self, recorder: LoopRecorder | None) -> None:
+        """Share the root run's loop recorder with this child run (#183)."""
+        self._loop_recorder = recorder
+        self._loop_agent_runner.attach_recorder(recorder)
 
     def set_max_concurrent_agents(self, n: int) -> None:
         """Override the max concurrent agents for this executor.
@@ -950,6 +961,13 @@ class EnsembleExecutor:
         # substitution (fail-closed-composition plan §C).
         validate_think_options_for_ensemble(config.agents, self._config_manager)
 
+        if self._save_artifacts:
+            # The record belongs to this run: a prior run that raised, was
+            # cancelled or never reached finalize leaves nothing in it.
+            # Overlapping runs on one instance share this state, as they share
+            # the node sink; production builds a new root per run.
+            self.attach_loop_recorder(LoopRecorder())
+
         start_time = time.time()
 
         # Apply strict_schema_validation from ensemble config to script runner
@@ -1082,10 +1100,14 @@ class EnsembleExecutor:
         # Save artifacts (don't fail execution if saving fails)
         # Child executors skip artifact saving per Invariant 9
         if self._save_artifacts:
+            record = final_result.to_dict()
+            if self._loop_recorder is not None and self._loop_recorder.entries:
+                # the record only: the returned result never carries it
+                record["loop_iterations"] = self._loop_recorder.entries
             try:
                 self._artifact_manager.save_execution_results(
                     config.name,
-                    final_result.to_dict(),
+                    record,
                     relative_path=config.relative_path,
                 )
             except Exception:
@@ -1114,6 +1136,8 @@ class EnsembleExecutor:
             # #183: the child reports to the same sink, under the node
             # (and loop iteration) that started it.
             child.attach_node_sink(self._node_sink, (*self._node_path, *path))
+        if self._loop_recorder is not None:
+            child.attach_loop_recorder(self._loop_recorder.under(path))
         return child
 
     async def _execute_agent(

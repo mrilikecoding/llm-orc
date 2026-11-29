@@ -10,11 +10,13 @@ predicate grammar.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from llm_orc.core.config.ensemble_config import EnsembleConfig
+from llm_orc.core.execution.loop_records import LoopRecorder
 from llm_orc.core.execution.phases import predicate
 from llm_orc.core.execution.phases.loop_controller import (
     Carry,
@@ -30,6 +32,7 @@ if TYPE_CHECKING:
 
 ResolveEnsembleFn = Callable[[str], EnsembleConfig]
 _OUT_REF = re.compile(r"^\$\{([^}]+)\}$")
+logger = logging.getLogger(__name__)
 
 
 class LoopAgentRunner:
@@ -48,6 +51,12 @@ class LoopAgentRunner:
         self._controller = controller or LoopController()
         self._current_depth = current_depth
         self._depth_limit = depth_limit
+        self._recorder: LoopRecorder | None = None
+
+    def attach_recorder(self, recorder: LoopRecorder | None) -> None:
+        """Keep each iteration's node results in ``recorder`` (#183). A side
+        channel: the response, the carry and the next input never read it."""
+        self._recorder = recorder
 
     async def execute(
         self,
@@ -89,6 +98,21 @@ class LoopAgentRunner:
                     {"iteration": iteration_count, "error": iteration_failure}
                 )
             last_child_result = child_result
+            if self._recorder is not None:
+                # a side channel: a recording error never changes the run
+                try:
+                    self._recorder.record(
+                        agent_config.name,
+                        iteration_count,
+                        child_result.get("results", {}),
+                    )
+                except Exception:
+                    logger.warning(
+                        "Failed to record loop %r iteration %d",
+                        agent_config.name,
+                        iteration_count,
+                        exc_info=True,
+                    )
             return self._terminal_output(child_result)
 
         outcome = await self._controller.run(
