@@ -283,8 +283,7 @@ self-contradicting expectations). Neither has been run since.
      beyond `tmp_path`).
 
    **In flight, and the next task (2026-11-28, night).** Nothing is
-   running; main is `af23b5c7` plus this note, 42 commits ahead of
-   origin, nothing pushed. The practitioner gave the go to release
+   running; main is 44 commits ahead of origin, nothing pushed. The practitioner gave the go to release
    (2026-11-28) with the shipped-broken turn 7 fixed first; one of its
    two causes is fixed and the other is open (below), so nothing has
    been pushed yet.
@@ -322,9 +321,15 @@ self-contradicting expectations). Neither has been run since.
      requests through `classify.py` on main and on the branch gives
      the same decisions, so the change did not cause it. Not
      explained; n is 3 per check.
-   - **The serve's records do not keep a round's generated tests**
-     unless they are held. Twice today that blocked a diagnosis, and
-     it blocks replaying a recorded turn against a different shape.
+   - **Loop records, on main.** The engine's loop keeps every
+     iteration's node results, and the root run writes them as
+     `loop_iterations` in `execution.json`: for a build, each round's
+     generated tests, candidate, executor report and verdicts, accepted
+     or refused. A side channel that nothing reads back. Two review
+     rounds; live through the client on two short checks:
+     `docs/plans/2026-11-28-round-records/`. With it, an accepted or
+     refused round can be replayed offline against another gate rule,
+     which is what the open gate decision above needs measured.
    - **The module map, on main (`35d58d21`).** Both build seats get a
      block that lists the workspace's Python files and the import line
      for each. Design, wording measurement, live records and the review
