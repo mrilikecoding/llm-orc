@@ -59,7 +59,7 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
-## State (2026-11-28 handoff)
+## State (2026-11-29 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -345,169 +345,144 @@ self-contradicting expectations). Neither has been run since.
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
 
-   **In flight, and the next task (2026-11-29).** Nothing is running;
-   main is pushed and released as v0.26.0. The first push failed CI in
-   one job of seven on a timing bound in a keep-alive test (0.52 s
-   against 0.5 s on a loaded runner); the bound was widened and the
-   release went out on a green run. The adequacy check fix followed as
-   v0.26.1 the same day. Next, agreed 2026-11-29: ladder turn 7
-   (below), then the second spike under the architectural principle.
+   **HANDOFF (2026-11-29, written as the working session's context
+   ran out). Read this block first; what it replaces is in git history
+   (`befdd6b9` and before) and in the plan directories it names.**
 
-   - **A re-fix needs evidence, on main (`af23b5c7`).** After a
-     fix-led write and a red run, the target is rewritten again only
-     when a failing test exercises it; an unseen failing test file is
-     read first; otherwise the red run is the reply. Design, both
-     review rounds and the live records:
-     `docs/plans/2026-11-28-refix-needs-evidence/`. Live, two exit
-     checks: the ladder 10, 10, 11 and 12, 10, 10; the probe 4 and 3
-     of 7; no re-fix write and no reply contradicting the workspace in
-     any run. The rule fired once (ladder turn 7: no second write, 143
-     s where the re-fix took 248 to 478 s). The last small fix to it
-     (an absolute target placed only under an established listing) was
-     written by the lead and pinned under mutants; it had no
-     independent round of its own.
-   - **On an edit the round's tests must fail against the file as it
-     was, on main (`7c28de4c`).** The build gate checked participation
-     against an empty file, so on an edit, tests of what the file
-     already did counted and an edit whose new code nobody ran could
-     ship (a `todo.py` whose new functions call themselves shipped
-     three times). The tests are now also run against the file exactly
-     as it was; if all pass, the round is refused and the retry
-     regenerates the tests with the reason. With it: `SystemExit` in a
-     test is a failed test; an unnamed build is checked against the
-     file the turn will write; a dropped file block leaves a marked
-     header; serve markers are positional and foreign text is embedded;
-     path identity under an established root. Design, five review
-     rounds, bounds and records:
-     `docs/plans/2026-11-28-edit-tests-must-fail-without-it/`.
-     - **Live on the merged code** (independently scored, shipped files
-       exercised): ladder 11, 10, 11 and the probe 3 of 7, against 12,
-       10, 10 and 5 on main before. No file shipped broken where one
-       did before, and every miss is a refusal with nothing written.
-       Probe turn 2 (turn 1's ask repeated) is now refused as "left
-       exactly as it was" with the method on disk from turn 1; probe
-       turn 3 passed once before and missed here on a generated
-       candidate.
-     - **Recorded bound:** a test that only refers to something the
-       change adds without exercising it (an import never called,
-       `callable`, `hasattr`) fails on the file as it was and counts.
-       Stubs that would have closed it were built and removed after
-       four reviews showed every placement changing how the file as it
-       was behaves. Follow-up named in the note: decide participation
-       by which changed lines a passing test executes.
-     - **What the reviews say about the structure:** most of the holes
-       they found come from the gate reading its facts (which file,
-       which tests are held, what kind of round) out of one text block
-       that also carries model and user text. This change closes them
-       with positional rules; the typed turn state in the architectural
-       principle above is the lasting fix, and this gate is its first
-       consumer.
-   - **The adequacy check counts a value through a name, on main
-     (`37c8f947`), released in v0.26.1.** The
-     check counted a comparison only with a call inside it, so
-     `loaded = load_todos(path)` then `assert loaded == [...]` was
-     refused: 23 of 25 "inadequate" verdicts across five recorded runs
-     were of that kind. A name now carries a call's result until it is
-     rebound or the test writes through such a name. Three review
-     rounds, the first two blocking on wrong accepts now fixed. Design,
-     limits and records: `docs/plans/2026-11-29-adequacy-derived-values/`.
-     Live, independently scored: turn 6 passes 3 of 3 where v0.26.0
-     passed 0 of 3; no gated round of 36 is refused as inadequate; the
-     ladder is 11, 11, 12 (v0.26.0: 11, 10, 11); the probe 3 of 7.
-   - **What the rows point at now:**
-     1. **Turn 7** ("update todo.py to persist todos using storage.py")
-        gets a build in every run and was refused in all three: twice
-        the generated tests did not pass, once they saved and loaded
-        through `storage` themselves and never ran the change. Nothing
-        ships; it is the next miss on the ladder, and a test-writer
-        problem (it does not test the edit it was asked for).
-     2. **The gate's runner is not pytest.** A test file shipped on
-        turn 4 whose five tests each pass alone and two fail together:
-        they share a module-level list in the `todo.py` turn 1 wrote.
-        The gate runs each test in its own process. This is the
-        practitioner's open question about running test files under
-        real pytest in the sandbox, now with a captured case. On #84.
-     3. Turn 2 is refused about one run in three because the candidate
-        drops the file's existing functions.
-   - **Turn 6 fell from 5 of 6 to 2 of 6** across the two re-fix
-     checks. The requests and candidates match the passing runs; every
-     miss is on the test side (tests judged inadequate, a generated
-     test that writes bytes to a text file, tests and code that
-     disagree about a missing file). Replaying the first check's 93
-     requests through `classify.py` on main and on the branch gives
-     the same decisions, so the change did not cause it. Not
-     explained; n is 3 per check.
-   - **Loop records, on main.** The engine's loop keeps every
-     iteration's node results, and the root run writes them as
-     `loop_iterations` in `execution.json`: for a build, each round's
-     generated tests, candidate, executor report and verdicts, accepted
-     or refused. A side channel that nothing reads back. Two review
-     rounds; live through the client on two short checks:
-     `docs/plans/2026-11-28-round-records/`. With it, an accepted or
-     refused round can be replayed offline against another gate rule,
-     which is what the open gate decision above needs measured.
-   - **The module map, on main (`35d58d21`).** Both build seats get a
-     block that lists the workspace's Python files and the import line
-     for each. Design, wording measurement, live records and the review
-     record: `docs/plans/2026-11-28-module-map/`.
-     - **Live, two exit checks** (three ladder runs and the probe each,
-       real OpenCode, local seats, scored from the truth files by an
-       agent that neither wrote the change nor ran it): the ladder 13,
-       11, 11 and then 12, 10, 11 on the merged code; turn 1 holds 6 of
-       6; turn 6 passes 5 of 6 (it was 1 of 4); turn 7 passes 2 of 6
-       (it was 0); the probe 4 of 7 in both (turns 1, 2, 4, 7). No test
-       or candidate imports `todo.storage` anywhere. No reply
-       contradicts the workspace. The ladder counts read turn 10
-       leniently: four of the six replies describe `todo.py` as it
-       stands and do not name the first ask.
-     - **The rework was blocked in review and fixed before merge.** A
-       listing from a narrow stem glob cannot show an `__init__.py`, so
-       files in a package directory got flat import lines. A path with
-       a root stripped off it now counts only under a complete listing
-       that could have shown one. The fix had its own independent
-       round; the two mutants that survived it each have a pin.
-     - **Left open on the map:** when every listed file sits under one
-       plain directory, the lines are relative to that directory. It is
-       the workspace-root item below, and the same before and after.
-   - **The import repair stays parked**, branch
-     `worktree-agent-ab5c6cabac24bff04` at `13fccbb0`, reviewed. With
-     the map there was no mis-spelled import of the target in six
-     ladder runs and two probes, so it has nothing measured to do.
-   - **What the map's rows point at** (none is import guessing):
-     1. **One shipped-broken turn 7.** The build was accepted and
-        written; the client's `pytest` was red only from the seeded
-        `test_buggy.py`; the fix chain ran on that unrelated failure
-        and its re-fix removed the persistence. Before the map turn 7
-        never reached this path. Whether the re-fix write is gated is
-        not readable from the records. This is the next thing to look
-        at, since it ships a broken file.
-     2. **The gate refuses passing tests as inadequate** with a correct
-        candidate in hand (turn 6 once, turn 7 twice).
-     3. **The test-writer's expectations** (item 2 of the list above):
-        turn 8 three times in six, turn 2 twice with held tests that
-        contradict each other.
-     4. The serve's records do not keep a refused round's generated
-        tests, so what they imported cannot be read back.
-   - **After that:** items 2, 3 and 5 of the list above, then #183
-     slice B and #124 (probe turn 5).
-   - **Release checkpoint, reached.** The map is merged; the release
-     question is with the practitioner: the unpushed delta is
-     large, the remote host runs 0.25.5, and no changelog entry exists
-     for it yet (it is written with the version bump).
-   - **Still owed from the baseline decision:** the second row with
-     the hosted orchestrator override, to show what that seat buys.
-   - **Review status of what is on main:** #155, #183 A, #123,
-     existing-tests-as-the-spec and the module map had
-     author-independent review rounds (records in their plan
-     directories). The ladder and probe scores before the module map
-     were read by the session that ran them; the map's were scored
-     independently.
-   - **Waiting on the practitioner:** whether a tests-only ask drops
-     generated tests that fail against the existing code (with the
-     count stated in the reply); whether held test files run under
-     real pytest in the sandbox; the worktree
-     `agent-a6169a7f33723bcbb`, which is dirty and
-     is not this session's to clean; any push, release or deploy.
+   **State of the tree.** `main` equals `origin/main` at `befdd6b9`
+   plus this note. Released: v0.26.0 and v0.26.1 (both 2026-11-29;
+   PyPI, GitHub releases, tap formula; each verified by a clean
+   install). NOT deployed: the remote host runs v0.25.5. The
+   practitioner approved the deploy; the session's command guard
+   refused the deploy script over ssh, so the practitioner runs it. Its
+   first build turn on the new version downloads the 14B model (about
+   8.4 GB).
+
+   **RUNNING NOW, unattended: the edit-shapes measurement.** Started
+   2026-11-29T18:38Z from the worktree `spike-edit-shapes` (branch
+   `spike/edit-shapes`, `9453d5b2`), detached, on local seats, no paid
+   calls. Outputs: `/Users/Shared/llm-orc-runs/2026-11-29-edit-shapes-2/`
+   (`progress.txt`, `results/<arm>/<input>/<i>.json`, `run_arm.log`;
+   `done.txt` and `score.md` appear when it ends, expected about
+   23:15Z; it stops its own serve). 90 calls: 3 arms x 6 recorded edit
+   inputs x 5. If `done.txt` is missing long after that, check
+   `progress.txt` for `FAILED` lines and whether port 8765 is still
+   listening; rerun a missing cell with the commands in
+   `docs/plans/2026-11-29-edit-shapes-spike/README.md` (on the spike
+   branch). An earlier attempt at
+   `/Users/Shared/llm-orc-runs/2026-11-29-edit-shapes/` stopped after
+   one result (the spike's child ensembles needed root-level links);
+   keep it.
+   - **What it measures.** Ladder turn 7 ("update todo.py to persist
+     todos using storage.py") is the ladder's top miss. A diagnosis of
+     13 recorded attempts (25 rounds) found: none ever shipped a file
+     that persists; in 23 of 25 rounds the generated tests saved and
+     loaded through `storage` themselves; in 14 of 22 refused rounds
+     the candidate was correct and was refused for its tests; round 2
+     never repaired round 1. Cause: the ask specifies no observable
+     interface, and a test-first round leaves the test-writer to invent
+     it alone. So the question is the round's SHAPE. Arms: the released
+     test-first round; contract-first (one model step writes a
+     four-line contract that both seats receive); code-first (the
+     code-writer first, tests written against the candidate; the
+     gate's "tests must fail on the file as it was" still applies).
+     The scorer runs each candidate (does `add_todo` put the item on
+     disk) and reports accepted-and-correct, accepted-and-wrong and
+     refused-with-a-correct-candidate per arm.
+   - **What to do with the result.** n is 5 per cell: read differences
+     as directional unless large. If an arm clearly wins on
+     accepted-and-correct without raising accepted-and-wrong, the next
+     step is a design note and a live check of that shape for EDIT
+     turns only (new-file turns keep the released round), which also
+     needs the routing to choose a round shape by kind of turn. The
+     diagnosis agent's full report was not committed; its numbers are
+     above, and the records it read are the turn-7 requests under
+     `/Users/Shared/llm-orc-runs/2026-11-28-main-records-ladder`,
+     `2026-11-28-edit-gate-live`, `2026-11-29-edit-gate-live-2` to
+     `-4`, `2026-11-29-adequacy-live` and `-live-2`.
+
+   **What the two sessions did, in order** (the first session's work is
+   steps 0 to 3 above; the second took over at the module map):
+   1. Module map (`35d58d21`): the seats are told how each workspace
+      file is imported. `docs/plans/2026-11-28-module-map/`.
+   2. Re-fix evidence rule (`af23b5c7`): after a fix-led write and a
+      red run, the target is rewritten again only when a failing test
+      exercises it. `docs/plans/2026-11-28-refix-needs-evidence/`.
+   3. Loop records (`c8506268`): every loop iteration's node results
+      are in `execution.json` as `loop_iterations` (each build round's
+      tests, candidate, report, verdicts).
+      `docs/plans/2026-11-28-round-records/`.
+   4. Edit gate (`7c28de4c`): on an edit the round's tests must fail
+      against the file as it was. Five review rounds. Recorded bound: a
+      test that only refers to something new (an import, `callable`,
+      `hasattr`) counts. `docs/plans/2026-11-28-edit-tests-must-fail-without-it/`.
+   5. v0.26.0.
+   6. Adequacy check (`37c8f947`): a value a call produced counts
+      through a name. Three review rounds.
+      `docs/plans/2026-11-29-adequacy-derived-values/`. v0.26.1.
+   7. Client-effect spike (branch `spike/client-effect-node`, not
+      merged): see "The spike ran" under the architectural principle.
+   8. Turn-7 diagnosis and the edit-shapes spike (running, above).
+
+   **Scores on v0.26.1's code** (real client, local seats,
+   independently scored, shipped files exercised): ladder 11, 11, 12
+   of 13; probe 3 of 7 (turns 1, 4, 7; turn 2 is refused by design
+   with the method on disk; turns 3, 5, 6 miss). Turn 6 passes 3 of 3.
+   No reply contradicts the workspace.
+
+   **Open, ranked.**
+   1. Turn 7 / edits whose effect the ask does not specify: the
+      edit-shapes measurement decides the direction.
+   2. The second engine spike: a memo of model-node outputs plus
+      demand-driven skipping, and suspension carried through a child
+      ensemble; its second flow from another task class (the search
+      ensemble). Agreed to follow turn 7.
+   3. The gate's runner is not pytest: a generated test file shipped
+      whose tests pass alone and fail together (shared module state).
+      The practitioner's open question about running test files under
+      real pytest now has a captured case (#84).
+   4. Invented expectations on existing code (ladder turn 8, probe
+      turn 3) and the practitioner's open call on dropping generated
+      tests that fail against existing code.
+   5. Multi-file builds (probe turn 6), the command registry #124
+      (probe turn 5), the workspace root one level too deep, #183
+      slice B, the hosted-orchestrator baseline row, Pi as second
+      client. The code-writer receives the test-writer's output as a
+      whole JSON run record that repeats the round input (seen in the
+      edit-shapes spike): worth measuring.
+
+   **Working rules that were paid for in these two days** (beyond
+   Doctrine and the Operating notes):
+   - A gate or check change gets an evidence pass first (replay the
+     recorded rounds; `loop_iterations` makes this possible), then
+     review rounds until one approves. Every first round found a real
+     defect. When three rounds hit the same sub-feature, remove it and
+     record the bound (the edit gate's stubs).
+   - Tell reviewers to rate plausibility: a wrong accept from text a
+     small model could write blocks; forged markers and contrived
+     reflection are recorded limits.
+   - Live runs: `serve_local_seats.sh` serves a frozen copy of the
+     committed serving project, so edits in the worktree do not reach
+     a running serve; uncommitted spike files are not served at all,
+     and a child ensemble needs a root-level link under
+     `.llm-orc/ensembles/`. Keep the rig free of test loops during a
+     scored run.
+   - CI runners can be several times slower than the rig: no tight
+     timing bounds in tests (one 0.5 s bound failed the first release
+     push).
+   - `gh release create --target` takes `main` or a full hash.
+   - The command guard may refuse a push or an ssh deploy even after
+     the practitioner's go; say so and hand the command over.
+   - Branches from this work are kept because the plan notes cite
+     commits only they hold; their worktrees were removed. Remaining
+     worktrees: `spike-edit-shapes` (in use) and the earlier ones the
+     first session listed, including the dirty `agent-a6169a7f33723bcbb`,
+     which is the practitioner's to decide.
+
+   **Waiting on the practitioner:** the deploy; whether a tests-only
+   ask drops generated tests that fail against existing code; whether
+   test files run under real pytest in the sandbox; the dirty worktree.
+
 
 Before step 1, checked 2026-11-25:
 
