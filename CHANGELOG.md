@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.1] - 2026-11-29
+
+### Fixed
+- The build gate no longer refuses tests that check a value through a
+  name. Its adequacy check counted a comparison only when a call sat
+  inside the compared expression, so
+  `loaded = load_todos(path)` followed by `assert loaded == [...]` was
+  refused as "no value-bearing asserts". Of 25 rounds refused that way
+  across five recorded live runs, 23 did check the code's output. A
+  name now carries a call's result until it is rebound or the test
+  writes through such a name (an attribute or item store, `setattr`, a
+  method called on it, passing it to a helper the test file defines),
+  and the check that both sides are not the same call follows every
+  assignment. Measured through a real coding client on local seats:
+  the "create storage.py" turn of the 13-turn ladder passes 3 of 3
+  where it passed 0 of 3, and no round is refused as inadequate (#84).
+
 ## [0.26.0] - 2026-11-29
 
 Agentic serving on existing repositories. Measured through a real
