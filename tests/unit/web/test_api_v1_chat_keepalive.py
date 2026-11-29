@@ -38,7 +38,11 @@ Message = dict[str, Any]
 
 INTERVAL = 0.02
 KEEPALIVE = b": keepalive\n\n"
-PROMPT = 0.5  # seconds: "within about one interval", with room for a busy box
+# Seconds. A run that is not cancelled lasts the 5 s the waits allow, or the
+# 30 s the source sleeps; a cancelled one ends within about one interval. The
+# bound sits between the two with room for a loaded CI runner (0.5 s was
+# crossed there once, at 0.52 s, with a full-process gc.collect() inside).
+PROMPT = 2.0
 
 
 _WRITE = ToolCallInvocation(
