@@ -283,10 +283,10 @@ self-contradicting expectations). Neither has been run since.
      beyond `tmp_path`).
 
    **In flight, and the next task (2026-11-28, night).** Nothing is
-   running; main is 44 commits ahead of origin, nothing pushed. The practitioner gave the go to release
-   (2026-11-28) with the shipped-broken turn 7 fixed first; one of its
-   two causes is fixed and the other is open (below), so nothing has
-   been pushed yet.
+   running; main is 45 commits ahead of origin, nothing pushed. The
+   practitioner gave the go to release (2026-11-28) after the
+   shipped-broken turn 7 is fixed; one of its two causes is fixed and
+   the other is in flight (below), so nothing has been pushed yet.
 
    - **A re-fix needs evidence, on main (`af23b5c7`).** After a
      fix-led write and a red run, the target is rewritten again only
@@ -301,18 +301,27 @@ self-contradicting expectations). Neither has been run since.
      (an absolute target placed only under an established listing) was
      written by the lead and pinned under mutants; it had no
      independent round of its own.
-   - **Open, and the next task: the build gate accepts an edit whose
-     tests cover only what the file already had.** Captured twice on
-     ladder turn 7: `todo.py` gains `save_todos` and `load_todos` that
-     shadow the imports and call themselves, `add_todo` does not
-     persist, the round's tests pass and are judged adequate, the file
-     ships. The gate's ablation empties the whole deliverable, so tests
-     that only call the old functions prove "participation". That was
-     chosen on purpose (#184 mechanism 2: ablating against the
-     workspace's prior copy refused two correct additive edits whose
-     tests covered only the unchanged half). The decision it forces:
-     on an edit, must the tests fail against the file as it was? With
-     the practitioner. On #84.
+   - **In flight: on an edit the round's tests must fail against the
+     file as it was** (practitioner's decision, 2026-11-28; the release
+     follows this fix). Branch `fix/edit-tests-must-fail-without-it`,
+     design note `docs/plans/2026-11-28-edit-tests-must-fail-without-it/`
+     on the branch, implementation under way. The harm, captured three
+     times on "update todo.py to persist todos using storage.py"
+     (2026-07-14 and twice on 2026-11-28): `todo.py` gains `save_todos`
+     and `load_todos` that shadow the imports and call themselves, the
+     round's tests only call what the file already had, the gate's
+     empty-deliverable control counts that as participation, the file
+     ships. The design pass found that the stricter control never
+     refused anything live: it was an offline replay on #171 (finding
+     F3) that flipped two live edit turns, and one of those two was
+     this same broken file, called a wrong refusal without its oracle
+     being read. The other was a correct edit with weak tests, and the
+     retry at the time held those tests, so it could not recover; the
+     new retry regenerates them with the reason. Recorded costs: a
+     behaviour-preserving refactor is refused, an edit that fixes a hang
+     is refused, an unknown "before" costs the turn. Owed before merge:
+     two independent reviews, the offline replay over recorded rounds,
+     the live ladder and probe.
    - **Turn 6 fell from 5 of 6 to 2 of 6** across the two re-fix
      checks. The requests and candidates match the passing runs; every
      miss is on the test side (tests judged inadequate, a generated
