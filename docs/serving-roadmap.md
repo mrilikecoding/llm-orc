@@ -282,11 +282,10 @@ self-contradicting expectations). Neither has been run since.
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
 
-   **In flight, and the next task (2026-11-28, night).** Nothing is
-   running; main is 45 commits ahead of origin, nothing pushed. The
-   practitioner gave the go to release (2026-11-28) after the
-   shipped-broken turn 7 is fixed; one of its two causes is fixed and
-   the other is in flight (below), so nothing has been pushed yet.
+   **In flight, and the next task (2026-11-29).** Nothing is running;
+   main is 47 commits ahead of origin. The practitioner gave the go to
+   release after the shipped-broken turn 7 was fixed (2026-11-28); both
+   of its causes are fixed and on main, so the release is next.
 
    - **A re-fix needs evidence, on main (`af23b5c7`).** After a
      fix-led write and a red run, the target is rewritten again only
@@ -301,27 +300,53 @@ self-contradicting expectations). Neither has been run since.
      (an absolute target placed only under an established listing) was
      written by the lead and pinned under mutants; it had no
      independent round of its own.
-   - **In flight: on an edit the round's tests must fail against the
-     file as it was** (practitioner's decision, 2026-11-28; the release
-     follows this fix). Branch `fix/edit-tests-must-fail-without-it`,
-     design note `docs/plans/2026-11-28-edit-tests-must-fail-without-it/`
-     on the branch, implementation under way. The harm, captured three
-     times on "update todo.py to persist todos using storage.py"
-     (2026-07-14 and twice on 2026-11-28): `todo.py` gains `save_todos`
-     and `load_todos` that shadow the imports and call themselves, the
-     round's tests only call what the file already had, the gate's
-     empty-deliverable control counts that as participation, the file
-     ships. The design pass found that the stricter control never
-     refused anything live: it was an offline replay on #171 (finding
-     F3) that flipped two live edit turns, and one of those two was
-     this same broken file, called a wrong refusal without its oracle
-     being read. The other was a correct edit with weak tests, and the
-     retry at the time held those tests, so it could not recover; the
-     new retry regenerates them with the reason. Recorded costs: a
-     behaviour-preserving refactor is refused, an edit that fixes a hang
-     is refused, an unknown "before" costs the turn. Owed before merge:
-     two independent reviews, the offline replay over recorded rounds,
-     the live ladder and probe.
+   - **On an edit the round's tests must fail against the file as it
+     was, on main (`7c28de4c`).** The build gate checked participation
+     against an empty file, so on an edit, tests of what the file
+     already did counted and an edit whose new code nobody ran could
+     ship (a `todo.py` whose new functions call themselves shipped
+     three times). The tests are now also run against the file exactly
+     as it was; if all pass, the round is refused and the retry
+     regenerates the tests with the reason. With it: `SystemExit` in a
+     test is a failed test; an unnamed build is checked against the
+     file the turn will write; a dropped file block leaves a marked
+     header; serve markers are positional and foreign text is embedded;
+     path identity under an established root. Design, five review
+     rounds, bounds and records:
+     `docs/plans/2026-11-28-edit-tests-must-fail-without-it/`.
+     - **Live on the merged code** (independently scored, shipped files
+       exercised): ladder 11, 10, 11 and the probe 3 of 7, against 12,
+       10, 10 and 5 on main before. No file shipped broken where one
+       did before, and every miss is a refusal with nothing written.
+       Probe turn 2 (turn 1's ask repeated) is now refused as "left
+       exactly as it was" with the method on disk from turn 1; probe
+       turn 3 passed once before and missed here on a generated
+       candidate.
+     - **Recorded bound:** a test that only refers to something the
+       change adds without exercising it (an import never called,
+       `callable`, `hasattr`) fails on the file as it was and counts.
+       Stubs that would have closed it were built and removed after
+       four reviews showed every placement changing how the file as it
+       was behaves. Follow-up named in the note: decide participation
+       by which changed lines a passing test executes.
+     - **What the reviews say about the structure:** most of the holes
+       they found come from the gate reading its facts (which file,
+       which tests are held, what kind of round) out of one text block
+       that also carries model and user text. This change closes them
+       with positional rules; the typed turn state in the architectural
+       principle above is the lasting fix, and this gate is its first
+       consumer.
+   - **Next task after the release: the adequacy check refuses adequate
+     tests.** Ladder turn 6 (`storage.py`, a new file) was refused in
+     all three ladders of the last check, both rounds each, as "no
+     value-bearing asserts", on tests of the form
+     `loaded = load_todos(path)` then `assert loaded == [...]`; turn 7
+     then has no file to read. The check wants a call inside the
+     compared expression (`adequacy_check.py`,
+     `_compare_is_value_bearing`; read, not yet run on those tests).
+     Across the checks since the module map the turn has passed 14 of
+     27. On #84. Fixing it is likely the largest single gain on the
+     ladder now.
    - **Turn 6 fell from 5 of 6 to 2 of 6** across the two re-fix
      checks. The requests and candidates match the passing runs; every
      miss is on the test side (tests judged inadequate, a generated
