@@ -23,12 +23,13 @@ import re
 import sys
 
 from _helpers import PRIOR_CODE_MARKER as _PRIOR_CODE_MARKER
+from _helpers import column_lines as _column_lines
 from _helpers import fold_workspace as _fold_workspace
 from _helpers import latest_ran_block as _latest_ran_block
 from _helpers import payload as _payload
 from _helpers import resolve_workspace_entries as _resolve_workspace_entries
-
-_REQUEST_MARKER = "\n\nCurrent request: "
+from _helpers import split_request as _split_request
+from _helpers import unembed_block as _unembed_block
 
 # The narrow, safe pinnable case (turn 13's exact shape, confirmed against
 # a real pytest run): pytest.raises(..., match=...) states both the
@@ -74,37 +75,33 @@ def _raw_input(payload: dict[str, object]) -> str:
 
 def _split_dispatch_input(text: str) -> tuple[str, str, str]:
     """(conversation, prior_code, task) from classify's composed
-    dispatch_input — the PRIOR_CODE_MARKER sentinel splits prior_code out
-    from the conversation (mirrors accept_gather's HELD_TESTS_MARKER
-    split); the trailing "Current request:" marker splits the clean task
-    out from the rest, exactly as accept_gather does."""
-    conversation, task = text, ""
-    prior_code = ""
-    marker = _PRIOR_CODE_SPLIT_RE.search(text)
+    dispatch_input: cut at the request marker as every reader cuts it
+    (``split_request``); the PRIOR_CODE_MARKER line in the text before it
+    splits the prior code out from the conversation (mirrors accept_gather's
+    HELD_TESTS_MARKER split). The prior code is embedded like all model
+    text (B-B) and comes back byte for byte."""
+    request = _split_request(text)
+    if not request.marked:
+        marker = _PRIOR_CODE_SPLIT_RE.search(text)
+        if marker is None:
+            return text, "", ""
+        prior_code = _unembed_block(text[marker.end() :])
+        return text[: marker.start()].strip(), prior_code, ""
+    conversation, prior_code = request.context, ""
+    marker = _PRIOR_CODE_SPLIT_RE.search(conversation)
     if marker:
-        conversation = text[: marker.start()].strip()
         # the marker line (and its trailing newline) is consumed by the
-        # regex; rest keeps the write's own leading/trailing whitespace so
-        # the candidate stays byte-identical to the fix pass's write apart
-        # from the pinned literal
-        rest = text[marker.end() :]
-        # the real "Current request:" is the LAST one classify appends, so
-        # rsplit ignores a lookalike sitting inside the prior code
-        if _REQUEST_MARKER in rest:
-            prior_code, task = rest.rsplit(_REQUEST_MARKER, 1)
-        else:
-            prior_code = rest
-    elif _REQUEST_MARKER in text:
-        conversation, task = text.rsplit(_REQUEST_MARKER, 1)
-        conversation = conversation.strip()
-    return conversation, prior_code, task.strip()
+        # regex; the rest is the write, embedded, up to the request marker
+        prior_code = _unembed_block(conversation[marker.end() :])
+        conversation = conversation[: marker.start()]
+    return conversation.strip(), prior_code, request.requirement.strip()
 
 
 def _visible_test(context: str) -> str:
     """The latest ``[read test_*.py]`` block's body — the visible test
     rung 1.5 read, when it fired. "" when none exists (rung 1.5 skipped, or
     the failure came from a wider client-run suite)."""
-    lines = context.splitlines()
+    lines = _column_lines(context)
     index = 0
     latest = ""
     while index < len(lines):

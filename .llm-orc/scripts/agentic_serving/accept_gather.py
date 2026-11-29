@@ -22,15 +22,17 @@ import re
 import sys
 
 import _helpers
-from _helpers import EXISTING_TESTS_NOTE as _EXISTING_NOTE
-from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
-from _helpers import REQUEST_MARKER as _REQUEST_MARKER
+from _helpers import RENDER_CUT_LINE as _RENDER_CUT_LINE
+from _helpers import column_lines as _column_lines
 from _helpers import dotted_module_name as _dotted_module_name
 from _helpers import fold_workspace as _fold_workspace
+from _helpers import held_split as _held_split
+from _helpers import held_tests as _held_tests
 from _helpers import payload as _payload
 from _helpers import public_top_level_names as _public_top_level_names
 from _helpers import resolve_workspace_entries as _resolve_workspace_entries
 from _helpers import response as _response
+from _helpers import split_request as _split_request
 from _helpers import terminal as _terminal
 from _helpers import workspace_entries as _workspace_entries
 
@@ -195,12 +197,157 @@ def _prior_surface(
     return _public_top_level_names(tree)
 
 
+def _established_root(context: str) -> str | None:
+    """The root a complete, usable listing places paths under: its common
+    directory, "" when its paths are already relative, or None when there
+    is no such listing (then no root is known, and two spellings that are
+    suffixes of each other cannot be told apart)."""
+    if not _helpers.listing_is_established(context):
+        return None
+    root = _helpers.glob_listing_root(context)
+    if root:
+        return root
+    paths = _helpers._glob_listing_paths(context)
+    return "" if paths and not any(p.startswith("/") for p in paths) else None
+
+
+def _relation(path: str, target: str, established: bool) -> str:
+    """Whether a root-relative ``path`` (a workspace key, a rendered or a
+    listed path, each placed as the sandbox places it) is the file
+    ``target`` names: "same", "other", or "unsure" (#84 review S1/R1).
+
+    Two paths are the same file only when equal. Under an established
+    listing root, a path that is a shorter component suffix of the target
+    may still be it (the listing's root can sit one level too deep when
+    every listed file shares a directory); a longer one is another file,
+    since the real root is never deeper than the listing's. With no
+    established root, any component-suffix relation either way is
+    "unsure". An absolute target (no established root stripped it) is never
+    "same": the sandbox places files by root-relative keys."""
+    if path == target and not target.startswith("/"):
+        return "same"
+    parts, wanted = path.split("/"), target.split("/")
+    shorter = len(parts) <= len(wanted) and wanted[-len(parts) :] == parts
+    longer = len(parts) > len(wanted) and parts[-len(wanted) :] == wanted
+    if established:
+        return "unsure" if shorter else "other"
+    return "unsure" if shorter or longer else "other"
+
+
+def _placed(path: str, root: str) -> str:
+    """A rendered or listed path as the sandbox places it: a leading ``./``
+    dropped and ``root`` stripped when it is under it."""
+    while path.startswith("./"):
+        path = path[2:]
+    return _helpers._relative_to_root(path, root)
+
+
+def _sandbox_root(context: str, target_path: str) -> str:
+    """The root the workspace reader strips off absolute headers (the
+    established listing's, or a guess when there is none); "" when every
+    header is relative."""
+    raw = _helpers.raw_workspace_entries(context)
+    abs_paths = [path for path, _ in raw if path.startswith("/")]
+    if not abs_paths:
+        return _established_root(context) or ""
+    root, _rule = _helpers._resolve_root(raw, abs_paths, target_path, context)
+    return root
+
+
+def _relative_target(target_path: str, context: str) -> str:
+    """An absolute target with the established listing root stripped off,
+    so it compares (and is placed) as the root-relative key it is; any
+    other target unchanged."""
+    root = _established_root(context)
+    if root and target_path.startswith(root + "/"):
+        return target_path[len(root) + 1 :]
+    return target_path
+
+
+def _target_from(ask: str) -> str:
+    """The first file the ask names; an absolute path keeps its leading
+    slash (``_FILE_RE`` alone drops it), so it compares as absolute."""
+    match = _FILE_RE.search(ask)
+    if match is None:
+        return ""
+    found = match.group(1)
+    start = match.start(1)
+    if start > 0 and ask[start - 1] == "/":
+        before = ask[: start - 1]
+        if not before or before[-1] in " \t\r\n\"'`(),;":
+            return "/" + found
+    return found
+
+
+def _latest_renderings(context: str, root: str) -> dict[str, bool]:
+    """{placed path: whether its latest rendering is whole}."""
+    whole_by_path: dict[str, bool] = {}
+    for line in _column_lines(context):
+        header = _FILE_HEADER_RE.match(line)
+        if header:
+            whole_by_path[_placed(header.group(1), root)] = not header.group(2)
+    return whole_by_path
+
+
+def _prior_status(
+    context: str, workspace: dict[str, str], target_path: str
+) -> tuple[str, str]:
+    """What the gate knows of the target file as it was before this turn
+    (#84): (status, why) where status is one of three states and ``why``
+    says, for ``unknown``, which reason is true.
+
+    ``known``: the target is a workspace key whose latest rendering is
+    whole (``[wrote]`` and ``[read]`` count alike), so the executor can run
+    the tests against it. ``unknown`` with ``cut``: the file is there but
+    the gate cannot say what it held: its latest rendering was cut
+    (truncated, oversize, failed, over-budget: the last also marks a write
+    the caller's cap could not afford) or a listing shows it with no whole
+    block. ``unknown`` with ``unplaced``: whether the target is a file
+    already in the workspace cannot be told: a workspace, rendered or listed
+    path is a suffix of it, or it of them, with no root to say they differ
+    (see ``_relation``), or the caller cut the rendering
+    (``RENDER_CUT_LINE``) and the target is not in view while no complete
+    listing settles it. ``new``: none of these; a file on disk that was
+    never listed or read counts as new, as it always has."""
+    if not target_path:
+        return "new", ""
+    established = _established_root(context) is not None
+    root = _sandbox_root(context, target_path)
+    renderings = _latest_renderings(context, root)
+    listed = [_placed(p, root) for p in _helpers._glob_listing_paths(context)]
+    relation = {
+        path: _relation(path, target_path, established)
+        for path in {*workspace, *renderings, *listed}
+    }
+    if any(not renderings[p] for p in renderings if relation[p] == "same"):
+        return "unknown", "cut"
+    unsure = [path for path, how in relation.items() if how == "unsure"]
+    if target_path in workspace:
+        # the ask spells a key exactly; with no root, another key or
+        # rendering deeper down with the same tail may still be the file the
+        # ask means (a listing only says a file exists: the key is it)
+        deeper = [
+            p
+            for p in unsure
+            if (p in workspace or p in renderings)
+            and p.count("/") > target_path.count("/")
+        ]
+        return ("unknown", "unplaced") if deeper else ("known", "")
+    if unsure:
+        return "unknown", "unplaced"
+    if any(relation[p] == "same" for p in listed):
+        return "unknown", "cut"
+    cut = any(line == _RENDER_CUT_LINE for line in _column_lines(context))
+    if cut and not established:
+        return "unknown", "unplaced"
+    return "new", ""
+
+
 def main() -> None:
     payload = _payload(sys.stdin.read().strip())
-    requirement = str(payload.get("input_data", ""))
-    context = ""
-    if _REQUEST_MARKER in requirement:
-        context, requirement = requirement.rsplit(_REQUEST_MARKER, 1)
+    round_input = str(payload.get("input_data", ""))
+    request = _split_request(round_input)
+    context, requirement = request.context, request.requirement
     deps = payload.get("dependencies", {})
     if not isinstance(deps, dict):
         deps = {}
@@ -209,28 +356,40 @@ def main() -> None:
     # block IS the spec; strip it from the requirement the verifiers echo.
     # A fresh round with test_writer output never takes this path, so a
     # sentinel in user text worst-cases into a reject, never a wrong accept.
+    # The marker and the existing-tests note count only as column-0 lines
+    # after the ask (#84 review B2, B-B): foreign text is embedded indented.
     tests_terminal = _terminal(_response(deps.get("test_writer", {})))
-    held = not tests_terminal.strip() and _HELD_MARKER in requirement
+    split = _held_split(round_input)
+    held = not tests_terminal.strip() and split is not None
     held_block = ""
     existing_tests = False
-    if held:
+    if held and split is not None:
         # #182: the held tests are the workspace's own, not a prior round's
-        existing_tests = _EXISTING_NOTE in requirement
-        requirement, _, held_block = requirement.partition(_HELD_MARKER)
-        requirement = requirement.strip()
+        existing_tests = split.existing_tests
+        after_ask = len(round_input) - len(request.after)
+        requirement = (request.ask + split.before[after_ask:]).strip()
+        held_block = split.after
 
     # #184 A1 rework: the ask's own named destination is a root-resolution
     # hint (rule b) — computed BEFORE the workspace so a lone absolute
     # header naming the file the turn is about to edit recovers its real
-    # directory instead of falling all the way to a bare basename.
-    file_match = _FILE_RE.search(requirement)
-    target_path = file_match.group(1) if file_match else ""
+    # directory instead of falling all the way to a bare basename. Read
+    # from the ask alone: a carried report is model-written (#84 review B2).
+    # #84: the file the turn writes, when classify routed it somewhere the
+    # ask does not name; else the ask's own file
+    routed = _helpers.routed_file(context)
+    named = routed or _target_from(request.ask)
+    target_path = _relative_target(named, context)
     target_file = target_path.rsplit("/", 1)[-1] if target_path else ""
 
     entries, workspace_root_rule = _resolve_workspace_entries(context, target_path)
     workspace = _fold_workspace(entries)
 
-    tests = _extract_tests(held_block) if held else _extract_tests(tests_terminal)
+    if held:
+        fenced = _held_tests(held_block)
+        tests = _extract_tests(held_block) if fenced is None else fenced
+    else:
+        tests = _extract_tests(tests_terminal)
     code = _extract_code(_terminal(_response(deps.get("code_writer", {}))))
     candidate_defined = _top_level_defs(code)
     if not existing_tests:
@@ -239,6 +398,7 @@ def main() -> None:
     code = _inject_workspace_imports(code, workspace, candidate_defined)
 
     prior_surface = _prior_surface(entries, target_file, target_path)
+    prior_status, prior_unknown_kind = _prior_status(context, workspace, target_path)
 
     print(
         json.dumps(
@@ -254,6 +414,13 @@ def main() -> None:
                 "target_file": target_file,
                 "target_path": target_path,
                 "prior_surface": prior_surface,
+                "prior_status": prior_status,
+                # #84: which unknown reason is true, only when unknown
+                **(
+                    {"prior_unknown_kind": prior_unknown_kind}
+                    if prior_unknown_kind
+                    else {}
+                ),
             }
         )
     )

@@ -46,15 +46,19 @@ from _helpers import EXISTING_TESTS_NOTE as _EXISTING_NOTE
 from _helpers import FILE_RE as _FILE_RE
 from _helpers import FIX_VERB_RE as _FIX_VERB_RE
 from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
-from _helpers import REQUEST_MARKER as _REQUEST_MARKER
 from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
+from _helpers import column_lines as _column_lines
 from _helpers import dotted_module_name as _dotted_module_name
+from _helpers import embed_block as _embed_block
+from _helpers import embed_lines as _embed_lines
 from _helpers import fold_workspace as _fold_workspace
 from _helpers import glob_listing as _glob_listing
 from _helpers import glob_listing_root as _glob_listing_root
+from _helpers import held_split as _held_split
 from _helpers import payload as _payload
 from _helpers import raw_workspace_entries as _raw_workspace_entries
 from _helpers import resolve_workspace_entries as _resolve_workspace_entries
+from _helpers import split_request as _split_request
 from accept_executor import _run_sandboxed
 from accept_executor_runner import _FIXTURES as _RUNNER_FIXTURES
 
@@ -121,7 +125,7 @@ def _stale_paths(context: str) -> set[str]:
     a full view of them earlier in the context is not what the client last
     returned."""
     stale: set[str] = set()
-    for line in context.splitlines():
+    for line in _column_lines(context):
         header = _FILE_HEADER_RE.match(line)
         if header and header.group(2):
             path = header.group(1)
@@ -428,9 +432,10 @@ def _red_report(workspace: dict[str, str], test_path: str) -> str:
 
 def held_input(round_input: str) -> str:
     """The held-round input for this round, or "" for today's path."""
-    if _HELD_MARKER in round_input or _REQUEST_MARKER not in round_input:
+    request = _split_request(round_input)
+    if _held_split(round_input) is not None or not request.marked:
         return ""
-    context, requirement = round_input.rsplit(_REQUEST_MARKER, 1)
+    context, requirement = request.context, request.requirement
     if not _FIX_VERB_RE.match(requirement) or _TESTS_PRIMARY_RE.search(requirement):
         return ""
     named = _FILE_RE.search(requirement)
@@ -451,9 +456,9 @@ def held_input(round_input: str) -> str:
         return ""
     return (
         f"{round_input}\n\n"
-        f"{_EXISTING_NOTE}{report}."
+        f"{_EXISTING_NOTE}{_embed_lines(report)}."
         f" The tests below are the spec; write code that passes them.]\n\n"
-        f"{_HELD_MARKER}\n```python\n{workspace[test_path]}\n```"
+        f"{_HELD_MARKER}\n```python\n{_embed_block(workspace[test_path])}\n```"
     )
 
 

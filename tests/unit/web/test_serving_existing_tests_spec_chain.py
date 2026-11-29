@@ -56,13 +56,13 @@ class Seats:
     def __init__(self, project: Path) -> None:
         self.project = project
 
-    def install(self, codes: list[str]) -> None:
+    def install(self, codes: list[str], invented: str = INVENTED) -> None:
         scripts = self.project / "scripts" / "agentic_serving"
         (scripts / "scripted_test_writer.py").write_text(
             "import pathlib\n"
             f"log = pathlib.Path({str(self.project / 'tw.log')!r})\n"
             "log.open('a').write('called\\n')\n"
-            f"print({'```python' + chr(10) + INVENTED + '```'!r})\n"
+            f"print({'```python' + chr(10) + invented + '```'!r})\n"
         )
         (scripts / "scripted_coder.py").write_text(
             "import json, pathlib, sys\n"
@@ -90,9 +90,14 @@ def seats(serving_project: Path) -> Seats:  # noqa: F811
     return Seats(serving_project)
 
 
-def _make(chain: Any, seats: Seats, codes: list[str]) -> Any:  # noqa: F811
-    http = chain(tests=INVENTED, code=codes[0])
-    seats.install(codes)
+def _make(
+    chain: Any,  # noqa: F811
+    seats: Seats,
+    codes: list[str],
+    invented: str = INVENTED,
+) -> Any:
+    http = chain(tests=invented, code=codes[0])
+    seats.install(codes, invented)
     return http
 
 
@@ -428,14 +433,19 @@ def test_a_shape_the_gate_does_not_judge_takes_todays_path(
     case: tuple[str, str, str, dict[str, str]],
 ) -> None:
     _name, tests, target, extra = case
-    http = _make(chain, seats, [target])
+    # a real change and a test of it, so round 1 is accepted (#84)
+    changed = target + "\n\ndef double(values):\n    return scale(values, 2)\n"
+    invented = "def test_double():\n    assert double([1]) == [2]\n"
+    http = _make(chain, seats, [changed], invented)
     files = {"buggy.py": target, "test_buggy.py": tests, **extra}
     history = [m for n, b in extra.items() for m in _earlier_write(n, b)]
 
-    Client(http, files, history=history).ask(ASK)
+    client = Client(http, files, history=history)
+    client.ask(ASK)
 
     assert seats.test_writer_calls() == 1
     assert "HELD TESTS" not in seats.code_writer_inputs()[0]
+    assert [path for path, _ in client.writes()] == ["buggy.py"]
 
 
 RAISES_ANYTHING = (

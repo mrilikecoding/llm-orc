@@ -1,0 +1,31 @@
+from storage import save_todos, load_todos
+
+def add_todo(todos, item):
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if not isinstance(item, str):
+        raise TypeError("Todo item must be a string")
+    todos.append(item)
+
+def complete_todo(todos, index):
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if index < 0:
+        return  # Ignore negative indices
+    if index >= len(todos):
+        raise IndexError("Todo index out of range")
+    todos[index] += " (done)"
+
+def save_todos(todos, filename):
+    """Save a list of todos to a file using storage."""
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if not isinstance(filename, str):
+        raise TypeError("Filename must be a string")
+    save_todos(todos, filename)
+
+def load_todos(filename):
+    """Load a list of todos from a file using storage."""
+    if not isinstance(filename, str):
+        raise TypeError("Filename must be a string")
+    return load_todos(filename)

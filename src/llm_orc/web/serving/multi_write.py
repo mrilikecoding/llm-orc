@@ -57,6 +57,45 @@ def render_write_blocks(
     return blocks
 
 
+# A write block the selected cap cannot afford keeps its header, marked with
+# the existing bodyless variant every reader already treats as "this file
+# exists and its content is not in view" (#84). When even the headers run
+# out, this one line says the rendering was cut, so no reader concludes from
+# silence that a file does not exist. accept_gather mirrors the line.
+OVER_BUDGET_SUFFIX = " (over-budget)]"
+RENDER_CUT_LINE = "assistant: [more files not shown]"
+
+
+def _marked_header(block: str) -> str:
+    """The bodyless ``(over-budget)`` header for a ``[wrote ...]`` block."""
+    header = block.splitlines()[0].removesuffix(" (truncated)]").removesuffix("]")
+    return header + OVER_BUDGET_SUFFIX
+
+
+def fit_write_blocks(blocks: Sequence[str], cap: int, header_cap: int) -> list[str]:
+    """Whole blocks up to ``cap`` characters, in the given order (most
+    relevant first); never a block cut mid-body. From the first block that
+    does not fit, every later block leaves only its marked header, up to
+    ``header_cap`` characters of headers; the rest, the least relevant,
+    leave the one ``RENDER_CUT_LINE``."""
+    kept: list[str] = []
+    size = 0
+    for block in blocks:
+        cost = len(block) + (1 if kept else 0)
+        if size + cost > cap:
+            break
+        kept.append(block)
+        size += cost
+    spent = 0
+    for block in blocks[len(kept) :]:
+        header = _marked_header(block)
+        if spent + len(header) + 1 > header_cap:
+            return [*kept, RENDER_CUT_LINE]
+        kept.append(header)
+        spent += len(header) + 1
+    return kept
+
+
 def path_fields(paths: Sequence[str]) -> dict[str, Any]:
     """The ledger fields for an ask's confirmed paths: ``path`` is the first
     (what every existing reader takes), ``paths`` the full list, present

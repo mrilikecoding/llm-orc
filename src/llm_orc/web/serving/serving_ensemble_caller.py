@@ -46,6 +46,7 @@ from llm_orc.web.serving.grep_render import (
     _render_grep_block,
 )
 from llm_orc.web.serving.multi_write import (
+    fit_write_blocks,
     outcome_writes,
     path_fields,
     render_write_blocks,
@@ -117,6 +118,8 @@ _CTX_TEXT_CAP = 500
 _CTX_FILE_CAP = 2000
 _CTX_TAIL_CAP = 4000
 _CTX_SELECTED_CAP = 4000
+# the bodyless headers of the write blocks that cap could not afford (#84)
+_CTX_OMITTED_HEADER_CAP = 1000
 # recall ledger (#82): the ask excerpt is a short label the recall answer
 # quotes ("the first thing you asked was <excerpt>"), never a prompt body,
 # so a tight cap keeps the structured field small on long sessions.
@@ -477,19 +480,11 @@ def _budget_read_blocks(latest_reads: dict[str, tuple[str, bool]]) -> list[str]:
 
 
 def _whole_blocks_within_cap(blocks: list[str]) -> list[str]:
-    """Whole blocks up to ``_CTX_SELECTED_CAP`` — cap pressure drops whole
-    blocks (referenced-first ordering puts the least relevant last), never a
-    mid-block cut: an intact ``[wrote path]`` header over a silently cut body
-    would make gather materialize a corrupted file."""
-    kept: list[str] = []
-    size = 0
-    for block in blocks:
-        cost = len(block) + (1 if kept else 0)
-        if size + cost > _CTX_SELECTED_CAP:
-            break
-        kept.append(block)
-        size += cost
-    return kept
+    """Whole blocks up to ``_CTX_SELECTED_CAP``, never a mid-block cut (an
+    intact header over a cut body would materialize a corrupted file); a
+    block that does not fit leaves a marked bodyless header (#84), see
+    ``fit_write_blocks``."""
+    return fit_write_blocks(blocks, _CTX_SELECTED_CAP, _CTX_OMITTED_HEADER_CAP)
 
 
 def _select_written_files(

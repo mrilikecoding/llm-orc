@@ -31,6 +31,108 @@ HELD_TESTS_MARKER = "[HELD TESTS: round 1 spec; regenerate ONLY the code]"
 # present user-written tests as "adequacy carried from round 1".
 EXISTING_TESTS_NOTE = "[The workspace's own tests fail on the current code: "
 
+# A serve marker counts only as a whole column-0 line (#84 review B2), and no
+# text the serve did not write sits at column 0 of a round input (second
+# review B-B): the rendering's lines carry a role prefix or an indent, and
+# every other foreign text (the user's ask, the held tests, an executor
+# report, an accept reason, the prior code of a re-fix) is embedded through
+# ``embed_ask``, ``embed_lines`` or ``embed_block``. Embedding splits on
+# ``\n`` only and prefixes every later line, empty ones included, with
+# ``_EMBED``, and its readers remove exactly that prefix, so the text comes
+# back byte for byte. Every reader that looks for a column-0 line splits on
+# ``\n`` only too: ``splitlines`` would also break at a form feed, a bare
+# carriage return or U+2028 inside embedded text and see a forged line.
+_HELD_LINE_RE = re.compile(
+    r"^" + re.escape(HELD_TESTS_MARKER) + r"[ \t]*$", re.MULTILINE
+)
+_EMBED = "  "
+
+
+def column_lines(text: str) -> list[str]:
+    """``text``'s lines for a reader that looks for column-0 lines: split
+    on ``\n`` only, so a form feed, a bare carriage return or U+2028 inside
+    a line is not a line break; a final newline ends the last line, as it
+    does for ``splitlines``."""
+    lines = text.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def embed_lines(text: str) -> str:
+    """``text`` for inline use in a serve-authored line: every line after
+    the first is indented two spaces, so none starts at column 0."""
+    return text.replace("\n", "\n" + _EMBED)
+
+
+def embed_ask(ask: str) -> str:
+    """The user's ask as it follows the request marker: its first line on
+    the marker's line, every later line two spaces in (``split_request``
+    recovers it)."""
+    return embed_lines(ask)
+
+
+def embed_block(text: str) -> str:
+    """``text`` as an indented block: every line, empty and whitespace-only
+    ones included, indented two spaces (``unembed_block`` inverts it)."""
+    return "\n".join(_EMBED + line for line in text.split("\n"))
+
+
+def unembed_block(text: str) -> str:
+    """The text ``embed_block`` embedded: the prefix removed from each
+    line (a line without it is kept as it is)."""
+    return "\n".join(line.removeprefix(_EMBED) for line in text.split("\n"))
+
+
+class HeldSplit(NamedTuple):
+    """A round input cut at the serve's HELD marker line: the text before
+    it, the text after it, and whether the serve note right before it is
+    the existing-tests note."""
+
+    before: str
+    after: str
+    existing_tests: bool
+
+
+def _last_column_zero_line(text: str) -> str:
+    for line in reversed(text.split("\n")):
+        if line.strip() and not line[0].isspace():
+            return line
+    return ""
+
+
+def held_split(text: str) -> HeldSplit | None:
+    """``text`` cut at the LAST column-0 HELD marker line after the ask, or
+    None when it has none. Only the serve writes there: a held round's tests
+    follow the marker, and the existing-tests note counts only as the last
+    column-0 line before it, which is where ``existing_spec`` writes it."""
+    start = len(text) - len(split_request(text).after)
+    marks = list(_HELD_LINE_RE.finditer(text, start))
+    if not marks:
+        return None
+    before, after = text[: marks[-1].start()], text[marks[-1].end() :]
+    note = _last_column_zero_line(before[start:])
+    return HeldSplit(before, after, note.startswith(EXISTING_TESTS_NOTE))
+
+
+def held_tests(after: str) -> str | None:
+    """The fenced tests right after a HELD marker line, exactly as they were
+    embedded, or None when no fence opens there. The fence closes at the
+    first column-0 fence line, which embedded text cannot produce."""
+    lines = after.split("\n")
+    index = 0
+    while index < len(lines) and not lines[index].strip():
+        index += 1
+    if index == len(lines) or not lines[index].startswith("```"):
+        return None
+    body: list[str] = []
+    for line in lines[index + 1 :]:
+        if line.startswith("```"):
+            break
+        body.append(line)
+    return unembed_block("\n".join(body))
+
+
 # The convergent-fix sentinel (rung 2, docs/plans/2026-07-12-convergent-fix-
 # design.md): classify composes the fix-led write's content under this
 # marker in the re-fix dispatch_input; refix_gather reads it back out. One
@@ -42,6 +144,48 @@ PRIOR_CODE_MARKER = "[PRIOR CODE: this turn's write, before the re-fix]"
 # verifier chain echoes is the clean turn after it (ADR-048 isolation).
 REQUEST_MARKER = "\n\nCurrent request: "
 
+
+class Request(NamedTuple):
+    """A round input cut at the serve's request marker: the text before it
+    ("" when there is none), the user's ask, the serve's text after the
+    ask, and whether the marker was there at all. Every reader of the
+    marker cuts the round input here, so they all agree on where the ask
+    is."""
+
+    context: str
+    ask: str
+    after: str
+    marked: bool
+
+    @property
+    def requirement(self) -> str:
+        """The ask with the serve's text after it, as the verifiers echo."""
+        return self.ask + self.after
+
+
+def split_request(text: str) -> Request:
+    """``text`` cut at its FIRST request marker (B-B): nothing the serve did
+    not write sits at column 0 before it, so the first is the serve's. With
+    no marker (no conversation) the ask starts the text. The ask is its
+    first line and every line after it that carries the embedding prefix,
+    with the prefix removed (``embed_ask`` inverted); the serve's own lines
+    after the ask start at column 0 and end it."""
+    index = text.find(REQUEST_MARKER)
+    marked = index >= 0
+    context = text[:index] if marked else ""
+    rest = text[index + len(REQUEST_MARKER) :] if marked else text
+    first, newline, remainder = rest.partition("\n")
+    if not newline:
+        return Request(context, first, "", marked)
+    lines = remainder.split("\n")
+    count = 0
+    while count < len(lines) and lines[count].startswith(_EMBED):
+        count += 1
+    ask = "\n".join([first, *(line[len(_EMBED) :] for line in lines[:count])])
+    after = "".join("\n" + line for line in lines[count:])
+    return Request(context, ask, after, marked)
+
+
 _FENCE_RE = re.compile(r"```([a-zA-Z0-9_+-]*)\n(.*?)```", re.DOTALL)
 
 # A ``[ran <command>]`` block header, with its optional failed/truncated
@@ -49,6 +193,34 @@ _FENCE_RE = re.compile(r"```([a-zA-Z0-9_+-]*)\n(.*?)```", re.DOTALL)
 # prose) and classify (rung 2's failure-shape routing signal), issue #83 /
 # convergent-fix rung 2.
 _RAN_HEADER_RE = re.compile(r"^assistant: \[ran (.+?)( \((failed|truncated)\))?\](.*)$")
+
+# The file a build turn writes, when it is not the file the ask names (#84):
+# classify composes this one column-0 line between the conversation and the
+# request marker, where the module map sits, so the gate checks the file
+# shape will write. Only a whole column-0 line before the request marker
+# counts; the conversation's lines all carry a role prefix or an indent, so
+# neither the ask nor model text can produce it.
+ROUTED_FILE_PREFIX = "The file for this request: "
+_ROUTED_FILE_RE = re.compile(r"^" + re.escape(ROUTED_FILE_PREFIX) + r"(\S+)$")
+
+
+def routed_file(context: str) -> str:
+    """The routed destination line's file in ``context`` (the round input
+    before its request marker), or "" when there is none; the last line
+    wins."""
+    found = ""
+    for line in context.split("\n"):
+        match = _ROUTED_FILE_RE.match(line)
+        if match:
+            found = match.group(1)
+    return found
+
+
+# The line the caller renders when even the bodyless headers of the write
+# blocks it could not afford run out (#84): the rendering was cut, so a file
+# that is not in view may still exist. Mirrors multi_write.RENDER_CUT_LINE
+# (scripts do not import across the src boundary; a test pins the two equal).
+RENDER_CUT_LINE = "assistant: [more files not shown]"
 
 # A file block in the rendered context: conversation-written ([wrote ...])
 # or client-read ([read ...], issue #83). '(truncated)' / '(failed)' /
@@ -82,7 +254,7 @@ def raw_workspace_entries(context: str) -> list[tuple[str, str]]:
     content and can never materialize a phantom file.
     """
     entries: list[tuple[str, str]] = []
-    lines = context.splitlines()
+    lines = column_lines(context)
     index = 0
     while index < len(lines):
         header = _FILE_HEADER_RE.match(lines[index])
@@ -125,7 +297,7 @@ def _glob_listing_paths(context: str) -> list[str]:
     """Path lines from the LATEST usable ``[globbed ...]`` block in
     ``context`` — "" (failed) blocks carry no real path lines and are
     skipped; a "(truncated)" listing's paths are still real and kept."""
-    lines = context.splitlines()
+    lines = column_lines(context)
     paths: list[str] = []
     index = 0
     while index < len(lines):
@@ -520,7 +692,7 @@ def latest_ran_block(text: str) -> tuple[str, str, str, str] | None:
     run_verdict so both read the identical block shape (no duplicate parser
     to drift).
     """
-    lines = text.splitlines()
+    lines = column_lines(text)
     found: tuple[int, re.Match[str]] | None = None
     for index, line in enumerate(lines):
         match = _RAN_HEADER_RE.match(line)
@@ -756,7 +928,7 @@ def glob_listing(context: str) -> GlobListing | None:
     """The LATEST column-0 ``[globbed ...]`` block of ``context``, or
     ``None`` when there is none (#123). Same fenced grammar as classify's
     own reader: an indented lookalike inside a file body never counts."""
-    lines = context.splitlines()
+    lines = column_lines(context)
     start = -1
     for index, line in enumerate(lines):
         if line.startswith("assistant: [globbed "):
@@ -773,4 +945,43 @@ def glob_listing(context: str) -> GlobListing | None:
         paths=paths,
         truncated=head.endswith(" (truncated)]"),
         unusable=" (failed)]" in head and head != _EMPTY_GLOB_LINE,
+    )
+
+
+# The header stems of a complete listing: ``[globbed py]`` or the comma-joined
+# ``[globbed a,b]``. The serve issues ``**/*<stem>*``, or ``**/*{a,b}*`` for
+# several stems (``_glob_pattern`` and ``_GLOB_BRACE_PATTERN_RE`` in
+# serving_ensemble_caller.py), so a file is listed when its basename contains
+# some stem. A truncated or failed header does not match.
+_LISTING_STEMS_RE = re.compile(
+    r"^assistant: \[globbed ([A-Za-z_]\w*(?:,[A-Za-z_]\w*)*)\]$"
+)
+
+
+def _listing_could_show_an_init(context: str) -> bool:
+    """The latest listing's header stems could have matched ``__init__.py``
+    (some stem is a substring of that basename). Only then does a listing
+    that shows none prove its root is not inside a package."""
+    heads = [
+        line
+        for line in column_lines(context)
+        if line.startswith("assistant: [globbed ")
+    ]
+    match = _LISTING_STEMS_RE.match(heads[-1]) if heads else None
+    if match is None:
+        return False
+    return any(stem in "__init__.py" for stem in match.group(1).split(","))
+
+
+def listing_is_established(context: str) -> bool:
+    """The latest listing is complete, usable and could have shown an
+    ``__init__.py``: the only listing whose root may be stripped off
+    absolute paths (a root one level too deep looks the same otherwise).
+    Shared by classify's module map and accept_gather's path identity."""
+    listing = glob_listing(context)
+    return (
+        listing is not None
+        and not listing.truncated
+        and not listing.unusable
+        and _listing_could_show_an_init(context)
     )

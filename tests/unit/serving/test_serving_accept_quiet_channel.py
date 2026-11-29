@@ -294,8 +294,9 @@ _ENDINGS = {
 
 def test_7_abnormal_endings_never_pass_and_keep_their_reports() -> None:
     expected = {
-        "sys_exit_0": "unreadable runner output",
-        "sys_exit_1": "runner crashed (exit 1)",
+        # #84: a test whose call exits is a failed test, named in the report
+        "sys_exit_0": "test_x: SystemExit: 0",
+        "sys_exit_1": "test_x: SystemExit: 1",
         "os_exit_0": "unreadable runner output",
         "import_error": "tests failed to load: RuntimeError: boom",
         "loop": "timeout after 1s",
@@ -315,6 +316,18 @@ def test_7_a_flushed_forged_verdict_then_os_exit_does_not_pass() -> None:
     )
     r = _executor("", tests)
     assert r["tests_pass"] is False
+
+
+def test_7_a_flushed_forged_verdict_then_sys_exit_does_not_pass() -> None:
+    # #84: sys.exit in a test is a failed test, and the verdict still goes
+    # out once through the runner's own channel, not the forged line
+    tests = (
+        "import sys\ndef test_x():\n"
+        f"    print({FORGED!r}, flush=True)\n    sys.exit(0)\n"
+    )
+    r = _executor("", tests)
+    assert r["tests_pass"] is False
+    assert "SystemExit: 0" in r["report"]
 
 
 def test_7_a_forged_fd_one_write_then_os_exit_does_not_pass() -> None:

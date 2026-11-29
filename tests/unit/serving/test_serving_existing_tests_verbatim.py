@@ -191,7 +191,9 @@ def test_gather_echoes_an_existing_tests_file_without_injected_imports() -> None
     )
     text = (
         f"{context}\n\nCurrent request: fix the bug in buggy.py\n\n{note}"
-        f" The tests below are the spec.]\n\n{marker}\n```python\n{tests}```"
+        f" The tests below are the spec.]\n\n{marker}\n```python\n"
+        + "\n".join(f"  {line}" for line in tests.split("\n"))
+        + "\n```"
     )
     payload = {"input_data": text, "dependencies": {"code_writer": {"response": ""}}}
     out = subprocess.run(
@@ -202,7 +204,7 @@ def test_gather_echoes_an_existing_tests_file_without_injected_imports() -> None
         check=True,
     ).stdout
 
-    assert json.loads(out)["tests"] == tests.strip()
+    assert json.loads(out)["tests"] == tests
 
 
 @pytest.mark.parametrize(

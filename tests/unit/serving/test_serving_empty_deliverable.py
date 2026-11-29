@@ -154,7 +154,9 @@ _TESTS = (
 )
 
 
-def _build_gated_envelope(code_writer: str, requirement: str) -> dict[str, Any]:
+def _build_gated_envelope(
+    code_writer: str, requirement: str, prior: str = _HEALTHY
+) -> dict[str, Any]:
     """The real build-gated tail from the faulty node output down: gather ->
     executor -> judge -> accept_gate -> envelope.
 
@@ -166,7 +168,7 @@ def _build_gated_envelope(code_writer: str, requirement: str) -> dict[str, Any]:
     test never has to guess at it."""
     context = (
         "assistant: [read inventory.py]\n"
-        + "".join(f"  {line}\n" for line in _HEALTHY.splitlines())
+        + "".join(f"  {line}\n" for line in prior.splitlines())
         + f"\n\nCurrent request: {requirement}"
     )
     gather = _node(
@@ -302,15 +304,16 @@ class TestTheGuardDoesNotRefuseHealthyBuilds:
     """
 
     def test_a_healthy_build_still_writes(self) -> None:
-        """The stale workspace copy and the healthy new content are BYTE-
-        IDENTICAL here on purpose (#171 review F3): the ablation control
-        must empty the DESTINATION entirely, not fall back to whatever the
-        workspace already had there — so an identical resubmission still
-        proves necessity (a control's own empty file differs from ANY real
-        content, matching or not) and this pin does not depend on the
-        stale copy being wrong."""
+        """The workspace holds the stale copy (restock returns n) and the
+        healthy new content fixes it, so the suite fails on the file as it
+        was and passes on the edit: the deliverable is non-empty, the gate
+        accepts, and the write goes out. (This pin used to resubmit the
+        stale copy byte for byte, #171 review F3; #84 refuses that, since no
+        test can tell it from the file as it was.)"""
         envelope = _build_gated_envelope(
-            f"```python\n{_HEALTHY}```\n", "fix inventory.py so restock adds one"
+            f"```python\n{_HEALTHY}```\n",
+            "fix inventory.py so restock adds one",
+            prior="def restock(item, n):\n    return n\n",
         )
         assert envelope["artifacts"][0]["content"].strip()
 

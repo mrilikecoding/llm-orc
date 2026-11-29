@@ -434,3 +434,11 @@ def test_the_latest_of_two_blocks_of_the_target_is_the_one_parsed() -> None:
     ]
     context = "\n".join([_context(LISTING, {}, extra=newer), older])
     assert _workspace_import_reads(context, "todo/cli.py") == []
+
+
+def test_a_write_the_rendering_could_not_show_is_requested_as_an_import() -> None:
+    # #84 B1: the header says the file exists, not that it is in view
+    marked = "assistant: [wrote /w/todo/storage.py (over-budget)]"
+    context = _context(LISTING, {"todo/cli.py": CLI}, extra=marked)
+
+    assert "todo/storage.py" in _workspace_import_reads(context, "todo/cli.py")

@@ -111,7 +111,9 @@ def test_gather_reads_held_tests_when_test_writer_is_absent() -> None:
         "Write is_even(n) in even.py\n\n"
         "[Previous round rejected: tests did not pass."
         " Executor report: test_even: AssertionError().]\n\n"
-        f"{_HELD_MARKER}\n```python\n{TESTS}\n```"
+        f"{_HELD_MARKER}\n```python\n"
+        + "\n".join(f"  {line}" for line in TESTS.split("\n"))
+        + "\n```"
     )
     out = _gather_code_only(criteria, CODE)
     assert out["tests"] == TESTS
@@ -819,3 +821,222 @@ def test_a1_single_absolute_read_of_the_edit_target_keeps_its_directory() -> Non
     assert out["target_path"] == "todo/storage.py"
     assert out["prior_surface"] == ["TodoStore"]
     assert out["workspace_root_rule"] == "suffix-match"
+
+
+# --- prior_status: what the gate knows about the file as it was (#84) ------
+
+_TODO_PRIOR = "def add_todo(todos, item):\n    todos.append(item)\n"
+
+
+def _block(header: str, body: str) -> str:
+    return f"assistant: [{header}]\n" + "".join(
+        f"  {line}\n" for line in body.splitlines()
+    )
+
+
+def _status(context: str, request: str) -> str:
+    out = _gather(f"{context}\n\nCurrent request: {request}", TESTS, CODE)
+    status: str = out["prior_status"]
+    return status
+
+
+def test_prior_status_is_known_for_a_read_or_written_whole_prior() -> None:
+    for header in ("read todo.py", "wrote todo.py"):
+        context = _block(header, _TODO_PRIOR)
+        assert _status(context, "update todo.py to keep ids") == "known", header
+
+
+def test_prior_status_is_known_when_a_nested_target_has_a_whole_block() -> None:
+    context = _block("read todo/storage.py", _TODO_PRIOR)
+    assert _status(context, "update todo/storage.py to keep ids") == "known"
+
+
+def test_prior_status_is_known_when_a_later_whole_block_follows_a_cut_one() -> None:
+    context = _block("read todo.py (truncated)", "def add_todo(") + _block(
+        "wrote todo.py", _TODO_PRIOR
+    )
+    assert _status(context, "update todo.py to keep ids") == "known"
+
+
+def test_prior_status_is_new_for_a_file_never_listed_or_read() -> None:
+    context = _block("read other.py", _TODO_PRIOR)
+    assert _status(context, "write todo.py with an add_todo function") == "new"
+
+
+def test_prior_status_is_new_when_the_ask_names_no_file() -> None:
+    assert _status(_block("read todo.py", _TODO_PRIOR), "add a docstring") == "new"
+
+
+def test_prior_status_is_unknown_when_the_last_rendering_was_cut() -> None:
+    for variant in ("truncated", "oversize", "failed"):
+        context = _block("wrote todo.py", _TODO_PRIOR) + _block(
+            f"read todo.py ({variant})", "def add_todo("
+        )
+        got = _status(context, "update todo.py to keep ids")
+        assert got == "unknown", variant
+
+
+def test_prior_status_is_unknown_when_a_listing_names_it_but_none_was_read() -> None:
+    context = "assistant: [globbed **/*.py]\n  /work/proj/todo.py\n  /work/proj/x.py"
+    assert _status(context, "update todo.py to keep ids") == "unknown"
+
+
+def test_prior_status_is_unknown_for_a_bare_target_in_another_directory() -> None:
+    context = _block("read lib/todo.py", _TODO_PRIOR)
+    assert _status(context, "update todo.py to keep ids") == "unknown"
+
+
+def test_prior_status_is_unknown_when_a_bare_target_shares_a_basename() -> None:
+    context = _block("read todo.py", _TODO_PRIOR) + _block(
+        "read lib/todo.py", _TODO_PRIOR
+    )
+    assert _status(context, "update todo.py to keep ids") == "unknown"
+
+
+# --- a file the rendering could not show is not a new file (#84, B1) -------
+
+_CUT_LINE = "assistant: [more files not shown]"
+_LISTING_WITHOUT_TODO = "assistant: [globbed py]\n  /work/proj/a.py\n  /work/proj/b.py"
+
+
+def test_the_reviewers_rendering_classes_the_dropped_target_unknown() -> None:
+    sys.path.insert(0, str(REPO / "tests" / "unit" / "web" / "serving"))
+    from test_serving_context_render import (  # type: ignore[import-not-found]
+        _two_big_writes_then_questions,
+    )
+
+    from llm_orc.web.serving.serving_ensemble_caller import _render_context
+
+    context = _render_context(_two_big_writes_then_questions())
+
+    assert _status(context, "update todo.py to persist todos using storage.py") == (
+        "unknown"
+    )
+
+
+def test_a_marked_header_of_a_file_that_is_not_the_target_changes_nothing() -> None:
+    context = "assistant: [wrote big.py (over-budget)]\n" + _block(
+        "wrote todo.py", _TODO_PRIOR
+    )
+    assert _status(context, "update todo.py to keep ids") == "known"
+    assert _status(context, "write report.py with a summary") == "new"
+
+
+def _unknown_kind(context: str, request: str) -> str:
+    out = _gather(f"{context}\n\nCurrent request: {request}", TESTS, CODE)
+    assert out["prior_status"] == "unknown", out["prior_status"]
+    kind: str = out["prior_unknown_kind"]
+    return kind
+
+
+def test_a_cut_rendering_makes_a_target_not_in_view_unknown() -> None:
+    context = _block("wrote other.py", _TODO_PRIOR) + _CUT_LINE
+    assert _unknown_kind(context, "write todo.py with add_todo") == "unplaced"
+
+
+def test_a_cut_rendering_leaves_a_target_in_view_known() -> None:
+    context = _CUT_LINE + "\n" + _block("read todo.py", _TODO_PRIOR)
+    assert _status(context, "update todo.py to keep ids") == "known"
+
+
+def test_a_complete_listing_settles_a_new_target_despite_a_cut_rendering() -> None:
+    context = f"{_CUT_LINE}\n{_LISTING_WITHOUT_TODO}"
+    assert _status(context, "write todo.py with add_todo") == "new"
+
+
+def test_a_cut_or_dropped_target_refuses_with_a_true_path_free_reason() -> None:
+    cases = {
+        _block("wrote other.py", _TODO_PRIOR) + _CUT_LINE: (
+            "cannot tell whether todo.py is a file already in the workspace, "
+            "so the tests cannot be checked against it"
+        ),
+        "assistant: [wrote todo.py (over-budget)]": (
+            "todo.py exists but was not read whole, so the tests cannot be "
+            "checked against it"
+        ),
+    }
+    for context, reason in cases.items():
+        out = _executor_from_gather(
+            _gather(f"{context}\n\nCurrent request: update todo.py", TESTS, CODE)
+        )
+        assert out["participation_reason"] == reason, context
+        assert "/" not in out["participation_reason"]
+
+
+def test_the_cut_line_the_gate_reads_is_the_one_the_caller_renders() -> None:
+    from _helpers import RENDER_CUT_LINE  # type: ignore[import-not-found]
+
+    from llm_orc.web.serving.multi_write import RENDER_CUT_LINE as RENDERED
+
+    assert RENDER_CUT_LINE == RENDERED == _CUT_LINE
+
+
+# --- path identity: the same file only under a known root (#84, S1/R1) -----
+
+_UNPLACED = (
+    "cannot tell whether todo.py is a file already in the workspace, "
+    "so the tests cannot be checked against it"
+)
+_ESTABLISHED = (
+    "assistant: [globbed py]\n  /work/proj/main.py\n  /work/proj/lib/todo.py\n"
+)
+_NOT_ESTABLISHED = (
+    "assistant: [globbed py (truncated)]\n  /work/proj/main.py\n"
+    "  /work/proj/lib/todo.py\n"
+)
+_BARE_TESTS = (
+    "from solution import add_todo\n\n"
+    "def test_add():\n    todos = []\n    add_todo(todos, 'a')\n"
+    "    assert todos == ['a']\n"
+)
+
+
+def _reason(context: str, request: str) -> str:
+    gathered = _gather(f"{context}\n\nCurrent request: {request}", _BARE_TESTS, CODE)
+    gathered["code"] = _TODO_PRIOR + "\ndef count(todos):\n    return len(todos)\n"
+    reason: str = _executor_from_gather(gathered)["participation_reason"]
+    return reason
+
+
+def test_an_absolute_target_differently_spelled_from_its_key_is_unplaced() -> None:
+    context = _block("read /work/proj/todo.py", _TODO_PRIOR)
+    request = "update /work/proj/todo.py to count todos"
+
+    assert _unknown_kind(context, request) == "unplaced"
+    assert _reason(context, request) == _UNPLACED
+
+
+def test_a_target_with_a_directory_its_key_lacks_is_unplaced() -> None:
+    context = _block("read todo.py", _TODO_PRIOR)
+    request = "update proj/todo.py to count todos"
+
+    assert _unknown_kind(context, request) == "unplaced"
+    assert _reason(context, request) == _UNPLACED
+
+
+def test_a_same_named_file_deeper_in_an_established_listing_is_another_file() -> None:
+    assert _status(_ESTABLISHED, "write todo.py with add_todo") == "new"
+
+
+def test_a_same_named_listed_file_without_an_established_root_is_unplaced() -> None:
+    assert _unknown_kind(_NOT_ESTABLISHED, "write todo.py with add_todo") == (
+        "unplaced"
+    )
+
+
+def test_a_listing_root_one_level_too_deep_leaves_a_target_unplaced() -> None:
+    # every listed file sits under lib/, so the listing's root may be lib
+    # itself: its todo.py may be the target lib/todo.py
+    listing = "assistant: [globbed py]\n  /work/proj/lib/a.py\n  /work/proj/lib/todo.py"
+    assert _unknown_kind(listing, "update lib/todo.py to count todos") == "unplaced"
+
+
+def test_an_absolute_target_under_an_established_root_is_its_relative_key() -> None:
+    context = _ESTABLISHED + _block("read /work/proj/todo.py", _TODO_PRIOR)
+    out = _gather(
+        f"{context}\n\nCurrent request: update /work/proj/todo.py to count todos",
+        TESTS,
+        CODE,
+    )
+    assert out["prior_status"] == "known"
+    assert out["target_path"] == "todo.py"

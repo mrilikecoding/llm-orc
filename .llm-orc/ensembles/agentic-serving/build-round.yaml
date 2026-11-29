@@ -7,8 +7,9 @@ description: |
   round holds those tests as the spec and regenerates only the code.
   dispatch fills the chosen round; unwrap peels the dispatch wrapper so the
   loop's until/carry predicates keep reading the bare ADR-024 round
-  envelope. Deterministic control: the route is a substring check on a
-  sentinel only the envelope composes — no model judgment in the decision.
+  envelope. Deterministic control: the route checks for the sentinel as a
+  column-0 line, which only the envelope and the spec node compose (model
+  text is embedded indented) — no model judgment in the decision.
 
 # Not registry-facing — no topaz_skill (it must not register as a capability
 # part) and no serves (it is not a catalog shape); it is resolved only by

@@ -4762,3 +4762,20 @@ def test_ladder_battery_prompts_route_byte_identical_to_main() -> None:
                 assert after_converged == before_converged, prompt
             else:
                 assert after == before, prompt
+
+
+def test_a_write_the_rendering_could_not_show_is_read_before_an_edit() -> None:
+    # #84 B1: a bodyless "(over-budget)" write header says the file exists
+    # and its content is not in view. An edit reads it once, never refusing
+    # it as a failed client read.
+    decision = _classify(
+        {
+            "task": "update todo.py to persist todos using storage.py",
+            "context": "assistant: [wrote todo.py (over-budget)]\n"
+            "assistant: [wrote storage.py]\n  def save_todos(todos):\n    pass",
+        }
+    )
+    assert decision["target"] == "need-files"
+    assert decision["needs_files"][0] == "todo.py"
+    assert "storage.py" not in decision["needs_files"]
+    assert decision["read_failed"] == ""

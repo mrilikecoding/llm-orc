@@ -340,6 +340,12 @@ def test_a_round_with_an_ordinary_failure_and_an_unprovided_fixture_is_not_held(
     assert _route(retry) == "build-gated-round"
 
 
+def _indented(text: str) -> str:
+    """Held tests embedded two spaces in, every line, so no line of them is
+    column 0 and they come back byte for byte."""
+    return "\n".join(f"  {line}" for line in text.split("\n"))
+
+
 def test_an_ordinary_failure_with_adequate_tests_is_held_as_before() -> None:
     tail = _round_tail(WRONG_STORE, CAPTURED_TESTS)
     executor = tail["executor"]
@@ -350,7 +356,7 @@ def test_an_ordinary_failure_with_adequate_tests_is_held_as_before() -> None:
         f"[Previous round rejected: {diagnostics['accept_reason']}."
         f" Executor report: {executor['report']}."
         " The tests below are the spec; write code that passes them.]\n\n"
-        f"{_HELD}\n```python\n{executor['tests']}\n```"
+        f"{_HELD}\n```python\n{_indented(executor['tests'])}\n```"
     )
     assert diagnostics["retry_input"] == expected
     assert _route(diagnostics["retry_input"]) == "build-code-round"

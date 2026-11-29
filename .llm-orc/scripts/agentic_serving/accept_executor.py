@@ -92,6 +92,28 @@ _ABLATION_BUDGET_REASON = (
     "the runtime ablation control could not run within the aggregate budget"
 )
 
+# #84: the second control runs the round's tests against the file as it was.
+# Refusal reasons for an edit, each naming the target by basename only
+# (#168). The first is the verdict; the other two are the cases where the
+# control could not give one, and neither is ever counted as a failing test.
+_PRIOR_PASSES_REASON = (
+    "the tests pass on {name} as it was before this change, "
+    "so they do not test the change"
+)
+_CANDIDATE_UNCHANGED_REASON = (
+    "the build left {name} exactly as it was, so there is no change to accept"
+)
+_PRIOR_UNKNOWN_REASON = (
+    "{name} exists but was not read whole, so the tests cannot be checked against it"
+)
+_PRIOR_UNPLACED_REASON = (
+    "cannot tell whether {name} is a file already in the workspace, "
+    "so the tests cannot be checked against it"
+)
+_PRIOR_UNFINISHED_REASON = (
+    "the check of the tests against {name} as it was did not finish"
+)
+
 
 def _stmt_scope_names(node: ast.stmt) -> set[str]:
     """The public module-scope names ONE statement binds or recurses
@@ -799,6 +821,9 @@ def _materialize(
     return code_path, tests_path
 
 
+_ChildResult = tuple[bool, str, int, list[str], list[str]]
+
+
 def _run_one(
     code: str,
     tests: str,
@@ -807,7 +832,26 @@ def _run_one(
     only: str | None,
     timeout: float,
     target_path: str = "",
-) -> tuple[bool, str, int, list[str], list[str]]:
+) -> _ChildResult:
+    result, _finished = _run_child(
+        code, tests, workspace, target_file, only, timeout, target_path
+    )
+    return result
+
+
+def _run_child(
+    code: str,
+    tests: str,
+    workspace: dict[str, str] | None,
+    target_file: str,
+    only: str | None,
+    timeout: float,
+    target_path: str = "",
+) -> tuple[_ChildResult, bool]:
+    """(result, finished): ``finished`` is False when the child timed out,
+    crashed, or printed output that did not parse — the result then carries
+    only a path-free report. A caller that must tell a test that FAILED
+    from a run that never produced a verdict reads ``finished``."""
     with tempfile.TemporaryDirectory() as tmp:
         code_path, tests_path = _materialize(
             tmp, code, tests, workspace, target_file, target_path
@@ -826,28 +870,34 @@ def _run_one(
                 env=_CHILD_ENV,
             )
         except subprocess.TimeoutExpired:
-            return False, f"timeout after {timeout:g}s", 0, [], []
+            return (False, f"timeout after {timeout:g}s", 0, [], []), False
     if completed.returncode != 0:
         # #168 review round 1: the child's stderr is a TRACEBACK naming the
         # runner's absolute path, and refix_envelope binds this report
         # straight to accept_reason, which emit ships to the client. The
         # exit code is the actionable part and cannot carry a path.
-        return False, f"runner crashed (exit {completed.returncode})", 0, [], []
+        return (
+            (False, f"runner crashed (exit {completed.returncode})", 0, [], []),
+            False,
+        )
     try:
         verdict = json.loads(completed.stdout)
     except json.JSONDecodeError:
-        return False, "unreadable runner output", 0, [], []
+        return (False, "unreadable runner output", 0, [], []), False
     leaked = verdict.get("leaked_classes", [])
     unprovided = verdict.get("fixtures_unprovided", [])
     return (
-        bool(verdict.get("tests_pass", False)),
-        str(verdict.get("report", "")),
-        int(verdict.get("n_tests", 0)),
-        [str(name) for name in leaked] if isinstance(leaked, list) else [],
-        # parameter identifiers only: anything else is dropped, not shipped
-        [n for n in unprovided if isinstance(n, str) and n.isidentifier()]
-        if isinstance(unprovided, list)
-        else [],
+        (
+            bool(verdict.get("tests_pass", False)),
+            str(verdict.get("report", "")),
+            int(verdict.get("n_tests", 0)),
+            [str(name) for name in leaked] if isinstance(leaked, list) else [],
+            # parameter identifiers only: anything else is dropped, not shipped
+            [n for n in unprovided if isinstance(n, str) and n.isidentifier()]
+            if isinstance(unprovided, list)
+            else [],
+        ),
+        True,
     )
 
 
@@ -887,6 +937,122 @@ def _ablation_reason(
     return _NONPARTICIPATION_REASON if control_ok else ""
 
 
+def _prior_reason(
+    code: str,
+    tests: str,
+    workspace: dict[str, str] | None,
+    target_file: str,
+    timeout: float,
+    deadline: float,
+    target_path: str,
+    prior_status: str,
+    children: list[str | None] | None = None,
+) -> str:
+    """The #84 refusal reason for an edit whose tests pass on the file as it
+    was, or "" (participates). Only an edit with a known or unknown before
+    is checked; a new file, a round with no ``prior_status`` (re-fix,
+    tests-only) and an existing-tests round never reach here.
+
+    ``unknown`` and ``unplaced`` refuse without running anything, each on
+    its own reason: the file exists and was not read whole, or whether it
+    is a file already in the workspace cannot be told. ``known`` runs the same
+    repaired tests again with "the file as it was" at BOTH destinations
+    (the target's shadow and ``solution.py``), the way the real run ran
+    them: one isolated child per test (``children``), or one process when
+    the real run was one. "The file as it was" is the workspace's bytes
+    for the target, unchanged. Some test failing there participates; every
+    test passing refuses. The control starts only before ``deadline`` (F2,
+    fail closed); a budget that runs out before any test failed refuses on
+    the budget reason, and a child that did not finish (timeout, runner
+    crash, unreadable output) is inconclusive and refuses on its own
+    reason, never counted as a failing test. A prior that does not parse
+    or load fails every test that imports it, so an edit that fixes it
+    participates."""
+    name = _wire_name(target_file or target_path)
+    if prior_status == "unplaced":
+        return _PRIOR_UNPLACED_REASON.format(name=name)
+    if prior_status == "unknown":
+        return _PRIOR_UNKNOWN_REASON.format(name=name)
+    if prior_status != "known":
+        return ""
+    prior = (workspace or {}).get(target_path or target_file)
+    if prior is None:
+        return _PRIOR_UNKNOWN_REASON.format(name=name)
+    if code.rstrip() == prior.rstrip():
+        # no test can fail on a prior equal to the candidate, so the control
+        # could only say the same thing less exactly. Trailing whitespace is
+        # ignored: gather strips the prior's body.
+        return _CANDIDATE_UNCHANGED_REASON.format(name=name)
+    if time.monotonic() >= deadline:
+        return _ABLATION_BUDGET_REASON
+    # The file exactly as it was, byte for byte: nothing is appended or
+    # installed, so the control never changes how it behaves (#84: each
+    # stub placement reviewed was shown to change it). Recorded
+    # bound: a test counts when it fails here, so a test that only refers
+    # to a name the change adds (an import never called, ``callable``,
+    # ``hasattr``, a bare mention) counts without running the new code.
+    # A suite that does not refer to the change at all passes here and
+    # refuses.
+    incomplete: list[str] = []
+    failures, _total, _reason = _run_children(
+        prior,
+        tests,
+        workspace,
+        target_file,
+        timeout,
+        [None] if children is None else children,
+        target_path=target_path,
+        deadline=deadline,
+        incomplete=incomplete,
+        stop_at_failure=True,
+    )
+    return _prior_verdict(len(failures) > len(incomplete), incomplete, name)
+
+
+def _prior_verdict(some_test_failed: bool, incomplete: list[str], name: str) -> str:
+    """The prior control's reason: "" when some test failed on the file as
+    it was; else the budget or unfinished reason when the run did not
+    give a verdict for every test; else the tests pass there."""
+    if some_test_failed:
+        return ""
+    if "budget" in incomplete:
+        return _ABLATION_BUDGET_REASON
+    if incomplete:
+        return _PRIOR_UNFINISHED_REASON.format(name=name)
+    return _PRIOR_PASSES_REASON.format(name=name)
+
+
+def _participation_reason(
+    code: str,
+    tests: str,
+    workspace: dict[str, str] | None,
+    target_file: str,
+    timeout: float,
+    deadline: float,
+    target_path: str,
+    prior_status: str,
+    children: list[str | None] | None = None,
+) -> str:
+    """Both controls for a would-accept round, the empty one first (#171):
+    a prior that does not load in the sandbox fails every test, so tests
+    that never touch the target would pass the second control alone.
+    ``children`` are the real run's isolated children (None: the real run
+    was one process), and the prior control runs the same way."""
+    return _ablation_reason(
+        tests, workspace, target_file, timeout, deadline, target_path
+    ) or _prior_reason(
+        code,
+        tests,
+        workspace,
+        target_file,
+        timeout,
+        deadline,
+        target_path,
+        prior_status,
+        children,
+    )
+
+
 def _run_children(
     code: str,
     tests: str,
@@ -898,6 +1064,10 @@ def _run_children(
     control: bool = False,
     target_path: str = "",
     unprovided: list[str] | None = None,
+    prior_status: str = "new",
+    deadline: float | None = None,
+    incomplete: list[str] | None = None,
+    stop_at_failure: bool = False,
 ) -> tuple[list[str], int, str]:
     """Run each isolated child in turn, stopping early once the aggregate
     wall budget across the suite is spent — the per-child timeout bounds
@@ -926,21 +1096,31 @@ def _run_children(
     when the suite participates); never requested (``control=False``,
     e.g. an empty deliverable) or the real children already failed both
     also return "".
+
+    ``deadline`` is the monotonic time the suite's budget ends; None starts
+    a fresh budget now. ``incomplete``, when given, collects one entry per
+    failure that is not a test's verdict ("budget" when the budget ran out,
+    "unfinished" for a child that timed out, crashed or printed nothing
+    readable), so a caller can tell those from tests that failed.
+    ``stop_at_failure`` ends the run at the first test that failed (#84:
+    the prior control needs only one).
     """
     budget = _aggregate_budget()
-    start = time.monotonic()
+    end = time.monotonic() + budget if deadline is None else deadline
     n = len(children)
     failures: list[str] = []
     total = 0
     for i, only in enumerate(children):
-        if time.monotonic() - start >= budget:
+        if time.monotonic() >= end:
             remaining = n - i
             failures.append(
                 f"aggregate budget exhausted after {budget:g}s; "
                 f"{remaining} of {n} tests not run"
             )
+            if incomplete is not None:
+                incomplete.append("budget")
             break
-        ok, report, n_tests, leaked, child_unprovided = _run_one(
+        (ok, report, n_tests, leaked, child_unprovided), finished = _run_child(
             code, tests, workspace, target_file, only, timeout, target_path
         )
         if unprovided is not None:
@@ -949,11 +1129,23 @@ def _run_children(
         empty_cases_child = only == "__cases__" and n_tests == 0 and not leaked
         if not ok and not empty_cases_child:
             failures.append(report)
+            if not finished and incomplete is not None:
+                incomplete.append("unfinished")
+            elif stop_at_failure:
+                break
 
     participation_reason = ""
     if control and not failures:
-        participation_reason = _ablation_reason(
-            tests, workspace, target_file, timeout, start + budget, target_path
+        participation_reason = _participation_reason(
+            code,
+            tests,
+            workspace,
+            target_file,
+            timeout,
+            end,
+            target_path,
+            prior_status,
+            children,
         )
     return failures, total, participation_reason
 
@@ -965,6 +1157,7 @@ def _run_sandboxed(
     target_file: str = "",
     target_path: str = "",
     unprovided: list[str] | None = None,
+    prior_status: str = "new",
 ) -> tuple[bool, str, int, str]:
     """Returns (tests_pass, report, n_tests, participation_reason) —
     ``unprovided``, when given, collects the fixture names the runner
@@ -1000,8 +1193,15 @@ def _run_sandboxed(
             unprovided.extend(whole_unprovided)
         if not ok or not code.strip():
             return ok, report, n_tests, ""
-        reason = _ablation_reason(
-            tests, workspace, target_file, timeout, start + budget, target_path
+        reason = _participation_reason(
+            code,
+            tests,
+            workspace,
+            target_file,
+            timeout,
+            start + budget,
+            target_path,
+            prior_status,
         )
         return ok, report, n_tests, reason
 
@@ -1022,6 +1222,7 @@ def _run_sandboxed(
         control=run_control,
         target_path=target_path,
         unprovided=unprovided,
+        prior_status=prior_status,
     )
     if capped:
         failures.append(f"…capped at {_MAX_ISOLATED_TESTS} isolated tests")
@@ -1037,6 +1238,26 @@ def _run_sandboxed(
         # reason the legacy path already gives.
         return False, "no test_* functions or TestCase classes found", 0, ""
     return True, "all passed", total, participation_reason
+
+
+def _participation_kind(reason: str, name: str, prior_status: str) -> str:
+    """Which refusal ``reason`` is, for the retry note (#84): "" when the
+    round participates."""
+    if not reason:
+        return ""
+    if reason == _NONPARTICIPATION_REASON:
+        return "untouched_edit" if prior_status == "known" else "untouched"
+    kinds = {
+        _CANDIDATE_UNCHANGED_REASON: "unchanged",
+        _PRIOR_PASSES_REASON: "prior_passes",
+        _PRIOR_UNKNOWN_REASON: "prior_unknown",
+        _PRIOR_UNPLACED_REASON: "prior_unplaced",
+        _PRIOR_UNFINISHED_REASON: "prior_unfinished",
+    }
+    for template, kind in kinds.items():
+        if reason == template.format(name=name):
+            return kind
+    return "budget" if reason == _ABLATION_BUDGET_REASON else "other"
 
 
 def main() -> None:
@@ -1094,9 +1315,23 @@ def main() -> None:
         tests, tests_raises_rewritten = _rewrite_inverted_expectations(tests)
         tests, tests_imports_injected = _inject_test_imports(tests, code)
 
+    # #84: what gather knows of the target as it was ("known" / "unknown" /
+    # "new"). Absent on the re-fix and tests-only routes, and ignored for an
+    # existing-tests round: the user's tests are the spec, and a flake on
+    # the prior must not discard them.
+    prior_status = (
+        "new" if data.get("existing_tests") else str(data.get("prior_status", "new"))
+    )
+    if prior_status == "unknown" and data.get("prior_unknown_kind") == "unplaced":
+        # gather's unknown splits on which reason is true
+        prior_status = "unplaced"
+
     unprovided: list[str] = []
     tests_pass, report, n_tests, participation_reason = _run_sandboxed(
-        code, tests, workspace, target_file, target_path, unprovided
+        code, tests, workspace, target_file, target_path, unprovided, prior_status
+    )
+    kind = _participation_kind(
+        participation_reason, _wire_name(target_file or target_path), prior_status
     )
 
     print(
@@ -1115,6 +1350,12 @@ def main() -> None:
                 "report": report,
                 "participates": not participation_reason,
                 "participation_reason": participation_reason,
+                # #84: only when true, so every other output is unchanged;
+                # tells the retry note that the CODE has to move
+                **({"candidate_unchanged": True} if kind == "unchanged" else {}),
+                # #84: which refusal it was, only when there is one, so each
+                # retry note can be true of its case
+                **({"participation_kind": kind} if kind else {}),
                 "target_file": target_file,
                 "surface_missing": surface_missing,
                 "workspace_unplaced": workspace_unplaced,

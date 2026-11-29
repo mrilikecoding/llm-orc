@@ -18,6 +18,7 @@ import json
 import sys
 
 from _helpers import deps as _deps
+from _helpers import embed_lines as _embed_lines
 from _helpers import payload as _payload
 from _helpers import response as _response
 
@@ -46,10 +47,13 @@ def main() -> None:
         "tests_adequate": bool(verdict.get("tests_adequate", False)),
     }
     if not diagnostics["accept"]:
-        report = str(executor.get("report", ""))
+        # embedded so no line starts at column 0, where a reader would take
+        # it for a serve marker (#84 review B2)
+        report = _embed_lines(str(executor.get("report", "")))
+        reason = _embed_lines(str(diagnostics["accept_reason"]))
         diagnostics["retry_input"] = (
             f"{payload.get('input_data', '')}\n\n"
-            f"[Previous round rejected: {diagnostics['accept_reason']}."
+            f"[Previous round rejected: {reason}."
             f" Executor report against the workspace: {report}."
             f" Regenerate the tests to exercise the workspace code's real"
             f" behavior.]"

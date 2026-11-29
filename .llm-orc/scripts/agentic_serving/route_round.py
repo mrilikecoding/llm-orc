@@ -5,9 +5,10 @@ Head node of the retry loop's body (the ``spec`` node runs first). Round 1's
 input is the turn itself; a rejected round whose tests collected and were
 judged adequate carries them under the HELD TESTS sentinel (composed by
 build_gated_envelope). The route is deterministic: sentinel present -> the
-code-only held round (tests are the spec), else the full fresh TDD round. A
-sentinel in user-authored turn text worst-cases into a held round the gate
-rejects: degraded, never a wrong accept. The ``spec`` node (existing_spec.py)
+code-only held round (tests are the spec), else the full fresh TDD round.
+The sentinel counts only as a column-0 line; a sentinel in user-authored
+turn text worst-cases into a held round the gate rejects: degraded, never
+a wrong accept. The ``spec`` node (existing_spec.py)
 can also hand round 1 a held input of its own: on a fix-led turn the
 workspace's failing test file is the spec, and that input carries it under
 the same sentinel.
@@ -24,8 +25,8 @@ from __future__ import annotations
 import json
 import sys
 
-from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
 from _helpers import deps as _deps
+from _helpers import held_split as _held_split
 from _helpers import payload as _payload
 from _helpers import response as _response
 
@@ -50,9 +51,10 @@ def main() -> None:
             round_input = value
             break
     round_input = _spec_input(payload) or round_input
-    target = (
-        "build-code-round" if _HELD_MARKER in round_input else "build-gated-round"
-    )
+    # a column-0 marker line only (#84 review B2): a marker inside a file
+    # body in view, or inside embedded model text, is indented
+    held = _held_split(round_input) is not None
+    target = "build-code-round" if held else "build-gated-round"
     print(json.dumps({"target": target, "round_input": round_input}))
 
 

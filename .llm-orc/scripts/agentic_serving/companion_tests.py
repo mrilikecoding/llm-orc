@@ -49,16 +49,15 @@ import keyword
 import re
 import sys
 
-from _helpers import REQUEST_MARKER as _REQUEST_MARKER
 from _helpers import deps as _deps
 from _helpers import dotted_module_name as _dotted_module_name
 from _helpers import glob_listing as _glob_listing
 from _helpers import payload as _payload
 from _helpers import response as _response
+from _helpers import split_request as _split_request
 from _helpers import tests_companion_file as _tests_companion_file
 from accept_executor import _run_sandboxed
 
-_RETRY_NOTE = "\n\n[Previous round rejected:"
 _BUILTINS = frozenset(dir(builtins))
 _MODULE_DUNDERS = frozenset(
     {"__file__", "__name__", "__doc__", "__package__", "__spec__"}
@@ -515,8 +514,8 @@ def main() -> None:
     gather = _json(deps.get("gather"))
     # a retry round appends the rejection note (and the executor's report)
     # to the ask; the ask itself is what names the files
-    requirement = str(gather.get("requirement", "")).split(_RETRY_NOTE, 1)[0]
-    tests_file = _tests_companion_file(requirement)
+    request = _split_request(str(payload.get("input_data", "")))
+    tests_file = _tests_companion_file(request.ask)
     if not tests_file:
         print(_result("", companion=False))
         return
@@ -530,12 +529,7 @@ def main() -> None:
         if isinstance(raw_workspace, dict)
         else {}
     )
-    input_data = str(payload.get("input_data", ""))
-    context = (
-        input_data.rsplit(_REQUEST_MARKER, 1)[0]
-        if _REQUEST_MARKER in input_data
-        else ""
-    )
+    context = request.context
     try:
         content = _tests_file_content(
             str(executor.get("tests", "")),

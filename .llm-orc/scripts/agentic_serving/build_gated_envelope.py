@@ -22,6 +22,8 @@ import sys
 
 from _helpers import HELD_TESTS_MARKER as _HELD_MARKER
 from _helpers import deps as _deps
+from _helpers import embed_block as _embed_block
+from _helpers import embed_lines as _embed_lines
 from _helpers import extract_code as _extract_code
 from _helpers import payload as _payload
 from _helpers import response as _response
@@ -37,11 +39,6 @@ def _executor_result(deps: dict[str, object]) -> dict[str, object]:
     except (json.JSONDecodeError, TypeError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
-
-
-
-
-
 
 
 def _executed_code(deps: dict[str, object]) -> str | None:
@@ -74,15 +71,21 @@ def _verdict(deps: dict[str, object]) -> dict[str, object]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _held_round(deps: dict[str, object]) -> bool:
-    """Whether this round ran held (build-code-round wires gather in as an
-    envelope dep; the fresh round has no gather dep here) — the round's mode
-    is only knowable live from the envelope diagnostics."""
+def _gather_flag(deps: dict[str, object], name: str) -> bool:
+    """A boolean of gather's output (build-code-round wires gather in as an
+    envelope dep; the fresh round has no gather dep here), False when
+    absent or unreadable."""
     try:
         parsed = json.loads(_response(deps.get("gather", {})))
     except (json.JSONDecodeError, TypeError):
         return False
-    return bool(parsed.get("held", False)) if isinstance(parsed, dict) else False
+    return bool(parsed.get(name, False)) if isinstance(parsed, dict) else False
+
+
+def _held_round(deps: dict[str, object]) -> bool:
+    """Whether this round ran held — the round's mode is only knowable live
+    from the envelope diagnostics."""
+    return _gather_flag(deps, "held")
 
 
 _FIXTURE_NOTE_NAMES = 5
@@ -118,6 +121,42 @@ def _companion(deps: dict[str, object]) -> dict[str, object]:
     if not isinstance(parsed, dict) or not parsed.get("companion"):
         return {}
     return parsed
+
+
+def _participation_note(kind: str, name: str, unchanged: bool) -> str:
+    """The retry note's last sentence after a participation refusal (#84),
+    true of its case: only an edit speaks of the file as it was, an
+    unfinished control asks for new tests and makes no claim about the
+    file, and a refusal new tests cannot cure (the file not read whole, a
+    place that cannot be told, the budget) asks for nothing (N-4)."""
+    if unchanged or kind == "unchanged":
+        # the code is what has to move: both seats are told so
+        return (
+            f" The previous round left {name} unchanged."
+            f" Write code that changes {name} as requested, and tests"
+            f" that fail on {name} as it was and pass only once the"
+            f" change is made.]"
+        )
+    if kind == "untouched":
+        return (
+            f" Regenerate the tests: they never use {name}; write tests that"
+            f" use it and pass only once it does what was asked.]"
+        )
+    if kind == "untouched_edit":
+        return (
+            f" Regenerate the tests: they never use {name}; write tests that"
+            f" use it, fail on {name} as it was and pass only once the"
+            f" requested change is made.]"
+        )
+    if kind in ("prior_passes", ""):
+        return (
+            f" Regenerate the tests: they pass on {name} as it was. Write"
+            f" tests that call what the request adds or changes in {name}"
+            f" and check what it returns or does.]"
+        )
+    if kind == "prior_unfinished":
+        return " Regenerate the tests.]"
+    return "]"
 
 
 def main() -> None:
@@ -172,25 +211,58 @@ def main() -> None:
         # the bounded retry round's carry REPLACES the next iteration's
         # input (loop primitive semantics), so compose turn + evidence here
         executor = _executor_result(deps)
-        report = str(executor.get("report", ""))
+        # model-written text is embedded so no line of it starts at column 0,
+        # where a reader would take it for a serve marker (#84 review B2)
+        report = _embed_lines(str(executor.get("report", "")))
+        reason = _embed_lines(str(diagnostics["accept_reason"]))
         tests = str(executor.get("tests", ""))
         n_tests = int(executor.get("n_tests", 0) or 0)
         unprovided = _unprovided_fixtures(executor)
+        participates = bool(executor.get("participates", True))
         held = bool(
             diagnostics["tests_adequate"]
             and n_tests > 0
             and tests.strip()
             and not unprovided
         )
-        if unprovided:
+        if _gather_flag(deps, "existing_tests"):
+            # #182: the workspace's own tests, already in this input under
+            # the HELD marker with the existing-tests note right before it,
+            # stay the spec. No second HELD block (the marker read is the
+            # last one, and the note must stay right before it), and no
+            # seat is told to regenerate them.
+            diagnostics["retry_input"] = (
+                f"{payload.get('input_data', '')}\n\n"
+                f"[Previous round rejected: {reason}."
+                f" Executor report: {report}."
+                f" The workspace's own tests above are still the spec;"
+                f" write code that passes them.]"
+            )
+        elif unprovided:
             # no code can satisfy a test the gate will not call (#182): the
             # test-writer, not the code-writer, has to change
             diagnostics["retry_input"] = (
                 f"{payload.get('input_data', '')}\n\n"
-                f"[Previous round rejected: {diagnostics['accept_reason']}."
+                f"[Previous round rejected: {reason}."
                 f" Executor report: {report}."
                 f" {_fixture_note(unprovided)}"
                 f" Regenerate, fixing the failing tests or wrong expectations.]"
+            )
+        elif not participates:
+            # #84: the tests passed but did not need the deliverable (empty
+            # control) or did not need the edit (the file as it was). They
+            # are not a spec worth holding: holding them refused the same
+            # tests again in round 2. No HELD marker, so the router picks
+            # the fresh round and the test-writer runs again.
+            change = _participation_note(
+                str(executor.get("participation_kind", "")),
+                str(executor.get("target_file", "")) or "the file",
+                bool(executor.get("candidate_unchanged")),
+            )
+            diagnostics["retry_input"] = (
+                f"{payload.get('input_data', '')}\n\n"
+                f"[Previous round rejected: {reason}."
+                f" Executor report: {report}.{change}"
             )
         elif held:
             # TDD retry (issue #100): the round's tests collected, ran, and
@@ -199,15 +271,15 @@ def main() -> None:
             # marker to the held round)
             diagnostics["retry_input"] = (
                 f"{payload.get('input_data', '')}\n\n"
-                f"[Previous round rejected: {diagnostics['accept_reason']}."
+                f"[Previous round rejected: {reason}."
                 f" Executor report: {report}."
                 f" The tests below are the spec; write code that passes them.]\n\n"
-                f"{_HELD_MARKER}\n```python\n{tests}\n```"
+                f"{_HELD_MARKER}\n```python\n{_embed_block(tests)}\n```"
             )
         else:
             diagnostics["retry_input"] = (
                 f"{payload.get('input_data', '')}\n\n"
-                f"[Previous round rejected: {diagnostics['accept_reason']}."
+                f"[Previous round rejected: {reason}."
                 f" Executor report: {report}."
                 f" Regenerate, fixing the failing tests or wrong expectations.]"
             )

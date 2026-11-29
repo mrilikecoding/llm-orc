@@ -1,0 +1,53 @@
+{
+ "named-build": {
+  "turn": {
+   "task": "add a --verbose flag to todo/cli.py",
+   "context": "assistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n"
+  },
+  "target": "code-seat",
+  "dispatch_input": "Conversation so far:\nassistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n\nWorkspace modules and how to import each:\n  todo/cli.py (this task's file) -> from todo.cli import <the names you test>\n  setup.py -> from setup import <names>\n  todo/__init__.py -> from todo import <names>\n  todo/storage.py -> from todo.storage import <names>\n\nCurrent request: add a --verbose flag to todo/cli.py"
+ },
+ "routed-build": {
+  "turn": {
+   "task": "Add priority support to the todo app: the CLI add command accepts --priority, and the tests cover it.",
+   "context": "assistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n",
+   "read_paths": [
+    "/w/todo/cli.py"
+   ]
+  },
+  "target": "code-seat",
+  "dispatch_input": "Conversation so far:\nassistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n\nThe file for this request: /w/todo/cli.py\n\nWorkspace modules and how to import each:\n  todo/cli.py -> from todo.cli import <names>\n  setup.py -> from setup import <names>\n  todo/__init__.py -> from todo import <names>\n  todo/storage.py -> from todo.storage import <names>\n\nCurrent request: Add priority support to the todo app: the CLI add command accepts --priority, and the tests cover it."
+ },
+ "no-conversation": {
+  "turn": {
+   "task": "write a function add(a, b) in calc.py",
+   "context": ""
+  },
+  "target": "need-glob",
+  "dispatch_input": "write a function add(a, b) in calc.py"
+ },
+ "explain": {
+  "turn": {
+   "task": "explain what todo/cli.py does",
+   "context": "assistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n"
+  },
+  "target": "explainer",
+  "dispatch_input": "Conversation so far:\nassistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n\nThe actual current content of todo/cli.py:\ndef main(argv):\n    return 0\n\nCurrent request: explain what todo/cli.py does\n\nExplain todo/cli.py's ACTUAL content shown above \u2014 do not guess or invent behavior it does not have."
+ },
+ "recorded-edit": {
+  "turn": {
+   "task": "update todo.py to persist todos using storage.py",
+   "context": "user: add a todo list\nassistant: [wrote todo.py]\n  def add_todo(items, t):\n      items.append(t)\nassistant: [read storage.py]\n  def save_todos(items):\n      pass\n"
+  },
+  "target": "need-files",
+  "dispatch_input": "Conversation so far:\nuser: add a todo list\nassistant: [wrote todo.py]\n  def add_todo(items, t):\n      items.append(t)\nassistant: [read storage.py]\n  def save_todos(items):\n      pass\n\nCurrent request: update todo.py to persist todos using storage.py"
+ },
+ "write-tests": {
+  "turn": {
+   "task": "write tests for todo/storage.py",
+   "context": "assistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n"
+  },
+  "target": "need-files",
+  "dispatch_input": "Conversation so far:\nassistant: [globbed py]\n  /w/setup.py\n  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/todo/cli.py\nassistant: [read /w/todo/cli.py]\n  def main(argv):\n      return 0\n\nCurrent request: write tests for todo/storage.py"
+ }
+}

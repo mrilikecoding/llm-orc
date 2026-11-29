@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[3]
 ENVELOPE = REPO / ".llm-orc" / "scripts" / "agentic_serving" / "build_gated_envelope.py"
 
@@ -220,7 +222,8 @@ def test_reject_with_ran_adequate_tests_carries_them_held_in_retry_input() -> No
     retry = env["diagnostics"]["retry_input"]
     assert "Write f() in f.py" in retry
     assert "[HELD TESTS" in retry
-    assert "def test_f():\n    assert f() == 1" in retry
+    # embedded two spaces in, so no line of the model's tests is column 0
+    assert "  def test_f():\n      assert f() == 1" in retry
 
 
 def test_reject_with_uncollected_tests_regenerates_fresh() -> None:
@@ -257,6 +260,98 @@ def test_reject_with_inadequate_tests_regenerates_fresh() -> None:
         executor_extra={"n_tests": 2, "tests": "def test_f():\n    assert True"},
     )
     assert "[HELD TESTS" not in env["diagnostics"]["retry_input"]
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "the tests pass on todo.py as it was before this change, "
+        "so they do not test the change",
+    ],
+)
+def test_a_participation_refusal_regenerates_the_tests_not_only_the_code(
+    reason: str,
+) -> None:
+    """#84: tests that passed on the file as it was (or with the file
+    empty) are not a spec worth holding; holding them is how the round-2
+    retry refused the same tests twice. The carry names the fix, and has no
+    HELD marker, so the loop's router picks the fresh round again."""
+    env = _envelope_with_input(
+        "def f():\n    return 2",
+        {
+            "accept": False,
+            "tests_pass": True,
+            "tests_adequate": True,
+            "reason": reason,
+        },
+        base_input="update todo.py to keep ids",
+        executor_report="all passed",
+        executor_extra={
+            "tests_pass": True,
+            "participates": False,
+            "participation_reason": reason,
+            "participation_kind": "prior_passes",
+            "target_file": "todo.py",
+            "n_tests": 2,
+            "tests": "def test_f():\n    assert f() == 1",
+        },
+    )
+    assert env["diagnostics"]["retry_input"] == (
+        "update todo.py to keep ids\n\n"
+        f"[Previous round rejected: {reason}. Executor report: all passed."
+        " Regenerate the tests: they pass on todo.py as it was. Write tests"
+        " that call what the request adds or changes in todo.py and check"
+        " what it returns or does.]"
+    )
+
+
+def test_an_unchanged_candidate_tells_both_seats_nothing_changed() -> None:
+    reason = "the build left todo.py exactly as it was, so there is no change to accept"
+    env = _envelope_with_input(
+        "def f():\n    return 2",
+        {
+            "accept": False,
+            "tests_pass": True,
+            "tests_adequate": True,
+            "reason": reason,
+        },
+        base_input="update todo.py to keep ids",
+        executor_report="all passed",
+        executor_extra={
+            "tests_pass": True,
+            "participates": False,
+            "candidate_unchanged": True,
+            "target_file": "todo.py",
+            "n_tests": 2,
+            "tests": "def test_f():\n    assert f() == 1",
+        },
+    )
+    assert env["diagnostics"]["retry_input"] == (
+        "update todo.py to keep ids\n\n"
+        f"[Previous round rejected: {reason}. Executor report: all passed."
+        " The previous round left todo.py unchanged. Write code that changes"
+        " todo.py as requested, and tests that fail on todo.py as it was and"
+        " pass only once the change is made.]"
+    )
+
+
+def test_a_participating_round_with_adequate_tests_still_holds_them() -> None:
+    env = _envelope_with_input(
+        "def f():\n    return 2",
+        {
+            "accept": False,
+            "tests_pass": False,
+            "tests_adequate": True,
+            "reason": "tests did not pass",
+        },
+        base_input="Write f() in f.py",
+        executor_extra={
+            "participates": True,
+            "n_tests": 2,
+            "tests": "def test_f():\n    assert f() == 1",
+        },
+    )
+    assert "[HELD TESTS" in env["diagnostics"]["retry_input"]
 
 
 def test_envelope_marks_a_held_round_in_diagnostics() -> None:
@@ -367,3 +462,62 @@ def test_a_missing_or_non_companion_node_leaves_the_envelope_as_before() -> None
     assert len(plain["artifacts"]) == 1
     assert plain == other
     assert "companion_tests_file" not in plain["diagnostics"]
+
+
+def _participation_retry(kind: str, reason: str) -> str:
+    env = _envelope_with_input(
+        "def f():\n    return 2",
+        {"accept": False, "tests_pass": True, "tests_adequate": True, "reason": reason},
+        base_input="write helpers.py with f",
+        executor_report="all passed",
+        executor_extra={
+            "tests_pass": True,
+            "participates": False,
+            "participation_reason": reason,
+            "participation_kind": kind,
+            "target_file": "helpers.py",
+            "n_tests": 1,
+            "tests": "def test_f():\n    assert 1 == 1",
+        },
+    )
+    retry: str = env["diagnostics"]["retry_input"]
+    return retry
+
+
+def test_a_new_files_untouched_tests_note_never_speaks_of_the_file_as_it_was() -> None:
+    retry = _participation_retry(
+        "untouched", "the tests never exercise the deliverable"
+    )
+    assert retry.endswith(
+        " Regenerate the tests: they never use helpers.py; write tests that use"
+        " it and pass only once it does what was asked.]"
+    )
+    assert "as it was" not in retry
+    assert "[HELD TESTS" not in retry
+
+
+def test_an_edits_untouched_tests_note_says_they_never_touch_the_file() -> None:
+    retry = _participation_retry(
+        "untouched_edit", "the tests never exercise the deliverable"
+    )
+    assert retry.endswith(
+        " Regenerate the tests: they never use helpers.py; write tests that use"
+        " it, fail on helpers.py as it was and pass only once the requested"
+        " change is made.]"
+    )
+
+
+@pytest.mark.parametrize("kind", ["prior_unknown", "prior_unplaced", "budget"])
+def test_a_refusal_no_test_can_cure_asks_for_no_new_tests(kind: str) -> None:
+    """N-4: the file not read whole, a place that cannot be told, or a spent
+    budget: new tests change none of these, so the note asks for nothing."""
+    retry = _participation_retry(kind, "some reason")
+    assert retry.endswith(
+        "[Previous round rejected: some reason. Executor report: all passed.]"
+    )
+
+
+def test_an_unfinished_check_asks_for_new_tests_and_says_nothing_of_the_file() -> None:
+    retry = _participation_retry("prior_unfinished", "some reason")
+    assert retry.endswith("Executor report: all passed. Regenerate the tests.]")
+    assert "as it was" not in retry

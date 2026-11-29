@@ -1,0 +1,5 @@
+def complete_todo(todo_list, index):
+    """Marks the todo item at the given index as completed."""
+    if index < 0 or index >= len(todo_list):
+        raise IndexError("Index out of bounds")
+    todo_list[index] = "✅ " + todo_list[index]

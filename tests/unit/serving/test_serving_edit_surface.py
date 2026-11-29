@@ -278,12 +278,14 @@ def test_c_whole_file_edit_dropping_a_public_function_refuses() -> None:
     )
 
 
-# --- (d) byte-identical resubmission still accepts (#171's OK-9 shape) ----
+# --- (d) byte-identical resubmission keeps its surface, and now refuses ---
 
 
-def test_d_byte_identical_resubmission_still_accepts() -> None:
+def test_d_byte_identical_resubmission_keeps_its_surface_but_changes_nothing() -> None:
     """A whole-file resubmission identical to the prior keeps its surface
-    trivially (nothing changed) and must not be refused for that."""
+    trivially (nothing changed), so it is not refused for that. #171's
+    OK-9 shape accepted it; #84 refuses it for the other reason: the build
+    changed nothing, so there is no change to accept."""
     context = _context("storage.py", _STORAGE_PY_PRIOR, _REMOVE_REQUIREMENT)
     code_writer = f"```python\n{_STORAGE_PY_PRIOR}\n```\n"
     tests_writer = (
@@ -297,8 +299,12 @@ def test_d_byte_identical_resubmission_still_accepts() -> None:
     result = _build_gated_edit(context, code_writer, tests_writer)
 
     assert result["gather"]["prior_surface"] == ["TodoStore"]
+    assert result["executor"]["surface_missing"] == []
     assert result["executor"]["tests_pass"] is True, result["executor"]["report"]
-    assert result["accept_gate"]["accept"] is True, result["accept_gate"]["reason"]
+    assert result["accept_gate"]["accept"] is False
+    assert result["accept_gate"]["reason"] == (
+        "the build left storage.py exactly as it was, so there is no change to accept"
+    )
 
 
 # --- (e) no prior visible -> surface empty, main's behavior unaffected ----
@@ -504,7 +510,13 @@ def test_f2_moving_a_top_level_assignment_into_a_try_block_still_counts() -> Non
     assert result["gather"]["prior_surface"] == ["CONFIG", "get"]
     assert result["executor"]["surface_missing"] == []
     assert result["executor"]["tests_pass"] is True, result["executor"]["report"]
-    assert result["accept_gate"]["accept"] is True, result["accept_gate"]["reason"]
+    # the surface check no longer refuses it; the edit is behaviour-preserving,
+    # so no test can tell it from the prior and #84 refuses it on that
+    assert result["accept_gate"]["accept"] is False
+    assert result["accept_gate"]["reason"] == (
+        "the tests pass on conf.py as it was before this change, "
+        "so they do not test the change"
+    )
 
 
 def test_f2_fragment_over_the_config_prior_still_refuses() -> None:
@@ -601,7 +613,13 @@ def test_f7_deleting_a_private_helper_still_accepts() -> None:
     assert result["gather"]["prior_surface"] == ["clean"]
     assert result["executor"]["surface_missing"] == []
     assert result["executor"]["tests_pass"] is True, result["executor"]["report"]
-    assert result["accept_gate"]["accept"] is True, result["accept_gate"]["reason"]
+    # inlining a helper is behaviour-preserving: the surface check lets it
+    # through, and #84 refuses it because no test can tell it from the prior
+    assert result["accept_gate"]["accept"] is False
+    assert result["accept_gate"]["reason"] == (
+        "the tests pass on helper.py as it was before this change, "
+        "so they do not test the change"
+    )
 
 
 def test_the_coder_prompt_asks_for_the_whole_file_on_a_visible_edit() -> None:

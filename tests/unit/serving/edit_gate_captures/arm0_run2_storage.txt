@@ -1,0 +1,14 @@
+import json
+
+def save_todos(todos, filename="todos.json"):
+    """Saves a list of todos to a JSON file."""
+    with open(filename, "w") as file:
+        json.dump(todos, file)
+
+def load_todos(filename="todos.json"):
+    """Loads todos from a JSON file, returning an empty list if the file doesn't exist."""
+    try:
+        with open(filename, "r") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        return []

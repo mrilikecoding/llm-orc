@@ -283,13 +283,17 @@ def _run_test_fns(
                 # an async test returns a coroutine that raised nothing yet —
                 # uncollected it would count as a silent pass (wrong accept)
                 asyncio.run(result)
-        except (KeyboardInterrupt, SystemExit, GeneratorExit):
+        except (KeyboardInterrupt, GeneratorExit):
             raise
         except BaseException as error:  # noqa: BLE001
             # BaseException, not Exception: pytest's Failed (the
             # pytest.raises DID-NOT-RAISE outcome) derives from
             # BaseException and must report as a clean per-test failure,
-            # not crash the runner child (validation replay 2026-07-10)
+            # not crash the runner child (validation replay 2026-07-10).
+            # SystemExit too (#84): a test whose call exits (argparse on a
+            # command the file does not know yet, sys.exit(0)) is a failed
+            # test under pytest. Only the CALL is covered; a module that
+            # exits while it loads still ends the run.
             line = _failing_line(error, tests)
             # #168 review round 2: `{error!r}` here was the FOURTH wire
             # channel and the most reachable — a failing test is the ordinary

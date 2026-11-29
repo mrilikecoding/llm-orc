@@ -1,0 +1,24 @@
+import json
+import os
+import tempfile
+
+def save_todos(todos, filename):
+    """Save a list of todos to a JSON file."""
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if not isinstance(filename, str):
+        raise TypeError("Filename must be a string")
+    with open(filename, 'w') as f:
+        json.dump(todos, f)
+
+def load_todos(filename):
+    """Load a list of todos from a JSON file."""
+    if not isinstance(filename, str):
+        raise TypeError("Filename must be a string")
+    if not os.path.exists(filename):
+        return []
+    try:
+        with open(filename, 'r') as f:
+            return json.load(f)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return []

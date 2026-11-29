@@ -631,7 +631,7 @@ def test_a_re_fix_decision_carries_the_block_before_the_prior_code() -> None:
         "\n\n[PRIOR CODE: this turn's write, before the re-fix]\n"
     )
     assert head.count(HEADER) == 1
-    assert rest == f"x = 1\n\nCurrent request: {task}"
+    assert rest == f"  x = 1\n\nCurrent request: {task}"
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,37 @@
+# todo.py
+from storage import save_todos, load_todos
+
+def add_todo(todos, item):
+    """
+    Adds a todo item to the provided list.
+
+    Args:
+        todos (list): The list to which the todo item will be added.
+        item (str or None): The todo item to add. Can be a string, empty string, or None.
+    """
+    todos.append(item)
+
+def save_todos(todos, filename):
+    """
+    Saves a list of todos to a JSON file using the storage module.
+
+    Args:
+        todos (list): List of todo items (strings or None)
+        filename (str): Path to the file where todos will be saved
+    """
+    save_todos(todos, filename)
+
+def load_todos(filename):
+    """
+    Loads a list of todos from a JSON file using the storage module.
+
+    Args:
+        filename (str): Path to the file from which todos will be loaded
+
+    Returns:
+        list: List of todo items (strings or None)
+
+    Raises:
+        FileNotFoundError: If the file does not exist
+    """
+    return load_todos(filename)

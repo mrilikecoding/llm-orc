@@ -46,12 +46,17 @@ from _helpers import BUILD_RE as _BUILD_RE
 from _helpers import FILE_RE as _FILE_RE
 from _helpers import FIX_VERB_RE as _FIX_VERB_RE
 from _helpers import PRIOR_CODE_MARKER as _PRIOR_CODE_MARKER
+from _helpers import ROUTED_FILE_PREFIX as _ROUTED_FILE_PREFIX
 from _helpers import TESTS_PRIMARY_RE as _TESTS_PRIMARY_RE
 from _helpers import accepted_test_places as _accepted_test_places
 from _helpers import child_input_value as _child_input_value
+from _helpers import column_lines as _column_lines
 from _helpers import dotted_module_name as _dotted_module_name
+from _helpers import embed_ask as _embed_ask
+from _helpers import embed_block as _embed_block
 from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
+from _helpers import listing_is_established as _listing_is_established
 from _helpers import named_test_files as _named_test_files
 from _helpers import raw_workspace_entries as _raw_workspace_entries
 from _helpers import resolve_workspace_entries as _resolve_workspace_entries
@@ -487,7 +492,7 @@ def _visible_target_body(context: str, basename: str) -> str:
     reads), so a forged header inside another block's indented body can
     never be selected; "last wins" mirrors ``_globbed_candidates``.
     """
-    lines = context.splitlines()
+    lines = _column_lines(context)
     start = -1
     for index, line in enumerate(lines):
         match = _VISIBLE_HEADER_RE.match(line)
@@ -903,7 +908,7 @@ def _latest_glob_listing(context: str) -> _GlobListing | None:
     for diagnostics), but ``truncated=True`` tells every caller a grounding
     decision must not be made over them — see ``_GlobListing``.
     """
-    lines = context.splitlines()
+    lines = _column_lines(context)
     start = -1
     for index, line in enumerate(lines):
         if line.startswith("assistant: [globbed "):
@@ -1126,7 +1131,7 @@ def _visible_path_body(context: str, path: str) -> str:
     full-path sibling of ``_visible_target_body`` for self-read grounding
     (pre-flight finding 2): a later workspace basename twin must never win
     the last-wins scan and get quoted under the serve-owned header."""
-    lines = context.splitlines()
+    lines = _column_lines(context)
     start = -1
     for index, line in enumerate(lines):
         match = _VISIBLE_HEADER_RE.match(line)
@@ -1183,7 +1188,7 @@ def _latest_grep_block(context: str) -> _GrepBlock | None:
     """The turn's LATEST ``[grepped ...]`` block, or ``None`` when no grep
     round has run yet. Column-0 anchored header scan (fenced block
     grammar), last wins — mirrors ``_latest_glob_listing``."""
-    lines = context.splitlines()
+    lines = _column_lines(context)
     start = -1
     for index, line in enumerate(lines):
         if line.startswith(_GREP_HEADER_PREFIX):
@@ -1323,7 +1328,7 @@ def _empty_glob_listing(context: str) -> bool:
     zero-match form — complete knowledge (nothing matched), not a client
     error, so the grep round may fire (review round 1 finding 3)."""
     last = ""
-    for line in context.splitlines():
+    for line in _column_lines(context):
         if line.startswith("assistant: [globbed "):
             last = line
     return last.endswith("(failed)] empty glob result")
@@ -1904,7 +1909,9 @@ def _listing_is_unusable(context: str) -> bool:
     """The latest ``[globbed ...]`` block is a failed one that did not just
     find nothing (a pattern echo the serve never issued): not a listing."""
     heads = [
-        line for line in context.splitlines() if line.startswith("assistant: [globbed ")
+        line
+        for line in _column_lines(context)
+        if line.startswith("assistant: [globbed ")
     ]
     return bool(heads) and " (failed)]" in heads[-1] and heads[-1] != _GLOB_EMPTY_LINE
 
@@ -2718,42 +2725,6 @@ def _import_is_known(path: str, known: set[str]) -> bool:
     return f"{path[: -len('.py')]}/__init__.py" not in known
 
 
-# The header stems of a complete listing: ``[globbed py]`` or the comma-joined
-# ``[globbed a,b]``. The serve issues ``**/*<stem>*``, or ``**/*{a,b}*`` for
-# several stems (``_glob_pattern`` and ``_GLOB_BRACE_PATTERN_RE`` in
-# serving_ensemble_caller.py), so a file is listed when its basename contains
-# some stem. A truncated or failed header does not match.
-_LISTING_STEMS_RE = re.compile(
-    r"^assistant: \[globbed ([A-Za-z_]\w*(?:,[A-Za-z_]\w*)*)\]$"
-)
-
-
-def _listing_could_show_an_init(context: str) -> bool:
-    """The latest listing's header stems could have matched ``__init__.py``
-    (some stem is a substring of that basename). Only then does a listing
-    that shows none prove its root is not inside a package."""
-    heads = [
-        line for line in context.splitlines() if line.startswith("assistant: [globbed ")
-    ]
-    match = _LISTING_STEMS_RE.match(heads[-1]) if heads else None
-    if match is None:
-        return False
-    return any(stem in "__init__.py" for stem in match.group(1).split(","))
-
-
-def _listing_is_established(context: str) -> bool:
-    """The latest listing is complete, usable and could have shown an
-    ``__init__.py``: the only listing whose root the map may strip off
-    absolute paths (a root one level too deep looks the same otherwise)."""
-    listing = _latest_glob_listing(context)
-    return (
-        listing is not None
-        and not listing.truncated
-        and not _listing_is_unusable(context)
-        and _listing_could_show_an_init(context)
-    )
-
-
 def _paths_in_view(context: str, target: str) -> list[str]:
     """Root-relative paths of the files the conversation read or wrote, as
     the gate's sandbox places them. A path that was relative on the wire is
@@ -2968,9 +2939,12 @@ def _workspace_import_reads(context: str, target: str) -> list[str]:
         for path in _statement_files(module, names, shown):
             if path != wanted and path not in candidates:
                 candidates.append(path)
-    seen = [path for path, _ in _VISIBLE_HEADER_RE.findall(context)] + [
-        path for path, _, _ in _READ_ATTEMPT_RE.findall(context)
-    ]
+    # a write the rendering could not show (#84) exists but is not in view
+    seen = [
+        path
+        for path, variant in _VISIBLE_HEADER_RE.findall(context)
+        if variant != " (over-budget)"
+    ] + [path for path, _, _ in _READ_ATTEMPT_RE.findall(context)]
     return [
         path
         for path in candidates[:_IMPORT_READ_LIMIT]
@@ -3093,7 +3067,7 @@ def _strip_truncated_glob_block(conversation: str) -> str:
     heuristic. A complete (non-truncated) listing — a genuine no-match — is
     left untouched; only the truncated marker triggers a strip.
     """
-    lines = conversation.splitlines()
+    lines = _column_lines(conversation)
     index = 0
     while index < len(lines):
         header = lines[index]
@@ -3465,7 +3439,11 @@ def main() -> None:
     # the deterministic marker (generation seats resolve referents; verifier
     # seats strip back to the clean turn at the marker). Routing above reads
     # the task ALONE — a past build request must not re-trigger a build.
-    dispatch_input = task or str(turn.get("dispatch_input", ""))
+    # The ask is the user's text: its later lines are embedded two spaces in
+    # so none of it sits at column 0, where readers find serve lines (#84
+    # second review B-B); a one-line ask is unchanged.
+    asked = _embed_ask(task)
+    dispatch_input = asked or str(turn.get("dispatch_input", ""))
     conversation = str(turn.get("context", "")).strip()
     if target == _EXPLAIN_SEAT and not named_file:
         # issue #148 BLOCKER 2: the bare-symbol explain-discovery fall-
@@ -3486,6 +3464,11 @@ def main() -> None:
     # for a body or a listing and the requirement after the marker is
     # unchanged. No conversation means no marker to sit before.
     map_section = _module_map_section(target, file, conversation, conversation_raw)
+    # #84: a build routed to a file the ask does not name (discovery) tells
+    # the gate which file it writes, in one serve-authored column-0 line
+    if target == "code-seat" and file not in ("", "solution.py"):
+        if file != _extract_file(task):
+            map_section = f"{_ROUTED_FILE_PREFIX}{file}\n\n{map_section}"
     if conversation:
         dispatch_input = (
             f"Conversation so far:\n{conversation}\n\n{map_section}"
@@ -3503,12 +3486,13 @@ def main() -> None:
         # carries the failure report and, when rung 1.5 fired, the visible
         # test) — composed under the shared PRIOR_CODE_MARKER sentinel
         # (mirrors the existing HELD_TESTS_MARKER convention) so
-        # refix_gather can split it back out deterministically.
+        # refix_gather can split it back out deterministically. The write is
+        # model text, embedded like every other (B-B).
         wrote_content = str(turn.get("wrote_content", ""))
         dispatch_input = (
             f"Conversation so far:\n{conversation}\n\n{map_section}"
-            f"{_PRIOR_CODE_MARKER}\n{wrote_content}\n\n"
-            f"Current request: {task}"
+            f"{_PRIOR_CODE_MARKER}\n{_embed_block(wrote_content)}\n\n"
+            f"Current request: {asked}"
         )
     elif target == _EXPLAIN_SEAT and named_file:
         # grounded-explain design: named_file present here always means
@@ -3525,7 +3509,7 @@ def main() -> None:
         dispatch_input = (
             f"Conversation so far:\n{conversation}\n\n"
             f"The actual current content of {named_file}:\n{block_body}\n\n"
-            f"Current request: {task}\n\n"
+            f"Current request: {asked}\n\n"
             f"Explain {named_file}'s ACTUAL content shown above — do not "
             "guess or invent behavior it does not have."
         )

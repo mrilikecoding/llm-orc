@@ -1,0 +1,9 @@
+def add_todo(todos, item):
+    """
+    Adds a todo item to the provided list.
+
+    Args:
+        todos (list): The list to which the todo item will be added.
+        item (str or None): The todo item to add. Can be a string, empty string, or None.
+    """
+    todos.append(item)

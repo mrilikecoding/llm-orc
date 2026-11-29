@@ -162,9 +162,15 @@ def test_a_root_test_file_of_another_project_is_not_the_spec(
         "def scale(values, factor):\n"
         "    return [v * factor for v in values]\n"
     )
+    # the prior raises on empty input, so the stand-in test-writer's
+    # scale([], 2) == [] fails on it and passes on the fix (#84)
+    prior = code.replace(
+        "    return [v",
+        "    if not values:\n        raise ValueError('no values')\n    return [v",
+    )
     files = {
         "a/__init__.py": INIT,
-        "a/x.py": code,
+        "a/x.py": prior,
         "b/x.py": "def other():\n    return 1\n",
         "tests/test_x.py": "def test_f():\n    assert 1 == 2\n",
     }

@@ -36,9 +36,11 @@ def _gather(dispatch_input: str) -> dict[str, Any]:
 def _dispatch_input(
     *, conversation: str, prior_code: str, task: str = "fix the divide bug in calc.py"
 ) -> str:
+    # the prior code is model text, embedded two spaces in as classify does
+    embedded = "\n".join(f"  {line}" for line in prior_code.split("\n"))
     return (
         f"Conversation so far:\n{conversation}\n\n"
-        f"{PRIOR_CODE_MARKER}\n{prior_code}\n\n"
+        f"{PRIOR_CODE_MARKER}\n{embedded}\n\n"
         f"Current request: {task}"
     )
 

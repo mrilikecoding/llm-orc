@@ -1,0 +1,31 @@
+# storage.py
+import json
+import os
+import tempfile
+
+def save_todos(todos, filename):
+    """
+    Saves a list of todos to a JSON file.
+    
+    Args:
+        todos (list): List of todo items (strings or None)
+        filename (str): Path to the file where todos will be saved
+    """
+    with open(filename, 'w') as f:
+        json.dump(todos, f)
+
+def load_todos(filename):
+    """
+    Loads a list of todos from a JSON file.
+    
+    Args:
+        filename (str): Path to the file from which todos will be loaded
+        
+    Returns:
+        list: List of todo items (strings or None)
+        
+    Raises:
+        FileNotFoundError: If the file does not exist
+    """
+    with open(filename, 'r') as f:
+        return json.load(f)

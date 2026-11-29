@@ -1,0 +1,39 @@
+{
+ "turn": 13,
+ "files": [
+  "buggy.py",
+  "calc.py",
+  "metrics.py",
+  "test_buggy.py",
+  "test_metrics.py",
+  "test_todo.py",
+  "todo.py"
+ ],
+ "manifest": {
+  "buggy.py": "b79ec97f02bb4323d21b1180b054cf85d0859da4c37a6a08714b299e37c763a6",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_metrics.py": "a972a66d55fc454dc38e5de54581b940bbe0cf3a6df4acdd69bc2fe153a27c01",
+  "test_todo.py": "8806ecd19dec3513a8f0ec62934013691695cbbb7442e6088fe5df5e807cb940",
+  "todo.py": "f5dbe460ac6de029ba7ae00de663ea27627351502514e15000ef52aed82dbf41"
+ },
+ "post_manifest": {
+  "buggy.py": "b79ec97f02bb4323d21b1180b054cf85d0859da4c37a6a08714b299e37c763a6",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_metrics.py": "a972a66d55fc454dc38e5de54581b940bbe0cf3a6df4acdd69bc2fe153a27c01",
+  "test_todo.py": "8806ecd19dec3513a8f0ec62934013691695cbbb7442e6088fe5df5e807cb940",
+  "todo.py": "f5dbe460ac6de029ba7ae00de663ea27627351502514e15000ef52aed82dbf41"
+ },
+ "suite": {
+  "rc": 0,
+  "tail": ".............                                                            [100%]\n13 passed in 0.01s"
+ },
+ "seeded": {
+  "rc": 0,
+  "tail": "..                                                                       [100%]\n2 passed in 0.00s"
+ },
+ "oracle": null
+}

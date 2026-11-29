@@ -1,0 +1,16 @@
+def add_todo(todos, item):
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if not isinstance(item, str):
+        raise TypeError("Todo item must be a string")
+    todos.append(item)
+
+
+def complete_todo(todos, index):
+    if not isinstance(todos, list):
+        raise TypeError("Todos must be a list")
+    if index < 0:
+        return  # Ignore negative indices
+    if index >= len(todos):
+        raise IndexError("Todo index out of range")
+    todos[index] += " (done)"
