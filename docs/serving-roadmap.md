@@ -139,6 +139,15 @@ work better is a matter of different ensemble shapes that compose model
 types and cognitive architectures. Research (academic journals and
 elsewhere) informs which architectures to test as shapes.
 
+**Many shapes (practitioner, 2026-11-29).** The engine has to provide
+the means for ensemble architectures that work, but one cognitive
+architecture may suit one task over another, so there may not be one
+optimum. Research and search tasks are multifaceted and need agentic
+serving complexity just as long-running coding tasks or brute-forcing
+toward a goal do. Running long toward a goal effectively could take
+many shapes, and it may be possible to switch between them in a
+meta-orchestration.
+
 Where the code stands against it (2026-11-28): the seat axis composes
 (the test-writer's tier is one line of YAML); the flow within a turn
 does not. The module map and the re-fix evidence rule both landed as
@@ -181,10 +190,13 @@ What it learned:
   context text for the reused rules.
 Not established: routing into a shape on the first request, streaming
 and cancellation under replay, effects under a loop, a client that
-edits history. The next spike, if the direction holds: a memo for
-model nodes plus demand-driven skipping, measured with the real gated
-build seat, and suspension carried through one child ensemble. Nothing
-is planned past that.
+edits history. The next spike (agreed 2026-11-29, after ladder turn 7):
+a memo for model nodes plus demand-driven skipping, measured with the
+real gated build seat, and suspension carried through one child
+ensemble. Its second flow should come from another task class (the
+search ensemble's plan, search and expand loop is the candidate), so
+the primitives are tested against more than the coding fix chain.
+Nothing is planned past that.
 
 ### Next tranche: the daily driver on existing repos
 
