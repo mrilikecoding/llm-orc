@@ -121,6 +121,24 @@ review to cheaper subagents. The remote host runs releases, never a
 checkout, and deploys on the practitioner's go. This repo names no
 machine and no vendor tooling.
 
+**Architectural principle (practitioner, 2026-11-28).** Improvements
+are built into ensembles that are declarative, so that making the serve
+work better is a matter of different ensemble shapes that compose model
+types and cognitive architectures. Research (academic journals and
+elsewhere) informs which architectures to test as shapes.
+
+Where the code stands against it (2026-11-28): the seat axis composes
+(the test-writer's tier is one line of YAML); the flow within a turn
+does not. The module map and the re-fix evidence rule both landed as
+Python in `classify.py`. Three things sit outside the shapes: a client
+round trip is not an engine node, so every multi-step flow is a state
+machine in `chain_plan.py` plus inference in `classify.py`; seats read
+one rendered text block that each consumer parses again; the spec
+source and the verifier are wired into routes. First step, after the
+release: a spike that re-expresses the fix chain as a shape with a
+client-effect node, to learn what the engine primitive has to be.
+Nothing is planned past the spike.
+
 ### Next tranche: the daily driver on existing repos
 
 Confirmed by the practitioner 2026-11-25. The last
