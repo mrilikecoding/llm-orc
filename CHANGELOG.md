@@ -5,6 +5,99 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-11-29
+
+Agentic serving on existing repositories. Measured through a real
+coding client on local seats: the single greenfield build turn went
+from 0 correct of 5 to 15 of 15, and the 13-turn ladder lands at 10 to
+13 of 13 per run and the seven-turn existing-repo probe at 3 to 5 of
+7 (it was 3). Misses are refusals with nothing written.
+
+### Added
+- A build ask that names a test file ships the code and its tests in
+  one turn. "Add `remove()` to `todo/storage.py` and tests for it in
+  `tests/test_storage.py`" used to be refused. The accepted round's own
+  tests ship as a second file in the same message, merged into the
+  existing test file when there is one, and run on their own in the
+  gate's sandbox first (#123).
+- On a fix, a failing test the workspace already has is the spec. When
+  the target's own test file is in view and has a test that fails
+  against the current code, no tests are generated and the gate runs
+  that file as written (#182).
+- A fix reads the target's test file where the workspace listing shows
+  it (`tests/test_storage.py` for `todo/storage.py`), not only a bare
+  `test_<stem>.py` beside the target (#182).
+- A turn reads the workspace modules its target imports before the
+  gate runs: one level, at most eight, in one batch, only under a
+  complete workspace listing (#182).
+- The build seats are told how each workspace file is imported. The
+  round input carries a block of `<path> -> from <module> import
+  <names>` lines the serve knows to be true, so the test-writer no
+  longer guesses `todo.storage` for a flat `storage.py` (#119).
+- The accept gate provides `tmp_path`. A test that needs any other
+  fixture is not called and fails with a line that names it (#182).
+- A streaming turn sends an SSE comment every 15 s while it has
+  nothing to send. A client that aborts a silent stream after 300 s
+  and re-sends the request used to restart any turn over five minutes
+  until the user gave up (#183).
+- `node-times.jsonl` in the serve trace: one line per node start and
+  end, written as it happens, so a cancelled or failed turn still
+  shows where its time went (#183).
+- A run's record keeps every loop iteration's node results
+  (`loop_iterations` in `execution.json`): for a gated build, each
+  round's generated tests, candidate, executor report and verdicts,
+  accepted or refused. Nothing reads it back, and the serve's client
+  never sees it (#183).
+
+### Changed
+- The test-writer seat runs on the 14B tier
+  (`agentic-tier-escalated-general`). On the llama-server backend the
+  8B seat returned placeholder tests in 9 of 10 calls. A machine that
+  has not used the 14B model downloads it (about 8.4 GB) on its first
+  build turn (#119).
+
+### Fixed
+- A write counts as shipped only when the client's own result for
+  that call confirms it. The serve answered "Wrote todo.py." after the
+  client had refused the write. An unconfirmed write is now answered
+  "Write not confirmed for <path>", is left out of history and the
+  recall ledger, and does not chain into a run (#155).
+- A re-fix needs a failing test that exercises the target. After a
+  fix-led write, a red test run with a few failures always led to one
+  more rewrite of the target, even when the only failing test belonged
+  to another module; that rewrite could remove what the turn had just
+  added. The serve now reads the failing test's file when it has not
+  seen it, re-fixes only when that test imports the target or the
+  failure output names the target, and otherwise reports the red run
+  as it is (#182).
+- On an edit, the round's tests must fail against the file as it was.
+  The gate checked that tests exercise the deliverable by running them
+  against an empty file; on an edit the deliverable is the whole file,
+  so tests of what the file already did passed that check, and an edit
+  whose new code nobody ran could ship (a `todo.py` whose new
+  `save_todos` called itself shipped three times). Such a round is now
+  refused, and the retry regenerates the tests with the reason. A
+  candidate identical to the file is refused as unchanged. A file the
+  serve cannot see whole is read first, or the turn is refused with
+  that reason. Known limit: a test that only refers to something new
+  without calling it (an import, `callable`, `hasattr`) still counts
+  (#84).
+- A build that names no file is checked against the file the turn
+  will write. The gate took its target from the wording of the ask, so
+  when the serve chose an existing file itself, no edit check ran and
+  the file was overwritten on tests of what it already did (#84).
+- A test that calls `sys.exit` is a failed test, as under pytest. It
+  was reported as "runner crashed", which told the retry nothing (#84).
+- A file block the conversation rendering cannot afford leaves a
+  marked header in place of vanishing, so a file that dropped out of
+  view is not taken for a file that does not exist (#84).
+- No gate decision reads a marker that text the serve did not write
+  can produce: model-written tests and reports, and the continuation
+  lines of a multi-line ask, are indented in the round input, and the
+  serve's own markers count only at the start of a line (#84).
+- Code or tests that print no longer fail the accept gate as
+  "unreadable runner output" (#84).
+
 ## [0.25.5] - 2026-11-25
 
 ### Security
