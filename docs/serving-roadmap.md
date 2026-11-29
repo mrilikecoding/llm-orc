@@ -298,8 +298,9 @@ self-contradicting expectations). Neither has been run since.
    main is pushed and released as v0.26.0. The first push failed CI in
    one job of seven on a timing bound in a keep-alive test (0.52 s
    against 0.5 s on a loaded runner); the bound was widened and the
-   release went out on a green run. Next: the adequacy check (below),
-   then the spike under the architectural principle.
+   release went out on a green run. The adequacy check fix is merged
+   locally since (below) and waits on a go to push. Next: the spike
+   under the architectural principle.
 
    - **A re-fix needs evidence, on main (`af23b5c7`).** After a
      fix-led write and a red run, the target is rewritten again only
@@ -350,17 +351,34 @@ self-contradicting expectations). Neither has been run since.
        with positional rules; the typed turn state in the architectural
        principle above is the lasting fix, and this gate is its first
        consumer.
-   - **Next task after the release: the adequacy check refuses adequate
-     tests.** Ladder turn 6 (`storage.py`, a new file) was refused in
-     all three ladders of the last check, both rounds each, as "no
-     value-bearing asserts", on tests of the form
-     `loaded = load_todos(path)` then `assert loaded == [...]`; turn 7
-     then has no file to read. The check wants a call inside the
-     compared expression (`adequacy_check.py`,
-     `_compare_is_value_bearing`; read, not yet run on those tests).
-     Across the checks since the module map the turn has passed 14 of
-     27. On #84. Fixing it is likely the largest single gain on the
-     ladder now.
+   - **The adequacy check counts a value through a name, on main
+     (`37c8f947`), NOT PUSHED** (the release go covered v0.26.0; this
+     push, and a v0.26.1 if wanted, need the practitioner's go). The
+     check counted a comparison only with a call inside it, so
+     `loaded = load_todos(path)` then `assert loaded == [...]` was
+     refused: 23 of 25 "inadequate" verdicts across five recorded runs
+     were of that kind. A name now carries a call's result until it is
+     rebound or the test writes through such a name. Three review
+     rounds, the first two blocking on wrong accepts now fixed. Design,
+     limits and records: `docs/plans/2026-11-29-adequacy-derived-values/`.
+     Live, independently scored: turn 6 passes 3 of 3 where v0.26.0
+     passed 0 of 3; no gated round of 36 is refused as inadequate; the
+     ladder is 11, 11, 12 (v0.26.0: 11, 10, 11); the probe 3 of 7.
+   - **What the rows point at now:**
+     1. **Turn 7** ("update todo.py to persist todos using storage.py")
+        gets a build in every run and was refused in all three: twice
+        the generated tests did not pass, once they saved and loaded
+        through `storage` themselves and never ran the change. Nothing
+        ships; it is the next miss on the ladder, and a test-writer
+        problem (it does not test the edit it was asked for).
+     2. **The gate's runner is not pytest.** A test file shipped on
+        turn 4 whose five tests each pass alone and two fail together:
+        they share a module-level list in the `todo.py` turn 1 wrote.
+        The gate runs each test in its own process. This is the
+        practitioner's open question about running test files under
+        real pytest in the sandbox, now with a captured case. On #84.
+     3. Turn 2 is refused about one run in three because the candidate
+        drops the file's existing functions.
    - **Turn 6 fell from 5 of 6 to 2 of 6** across the two re-fix
      checks. The requests and candidates match the passing runs; every
      miss is on the test side (tests judged inadequate, a generated
