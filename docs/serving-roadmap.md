@@ -282,10 +282,49 @@ self-contradicting expectations). Neither has been run since.
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
 
-   **In flight, and the next task (2026-11-28, evening).** Nothing is
-   running; main is `35d58d21` plus this note, 39 commits ahead of
-   origin, nothing pushed.
+   **In flight, and the next task (2026-11-28, night).** Nothing is
+   running; main is `af23b5c7` plus this note, 42 commits ahead of
+   origin, nothing pushed. The practitioner gave the go to release
+   (2026-11-28) with the shipped-broken turn 7 fixed first; one of its
+   two causes is fixed and the other is open (below), so nothing has
+   been pushed yet.
 
+   - **A re-fix needs evidence, on main (`af23b5c7`).** After a
+     fix-led write and a red run, the target is rewritten again only
+     when a failing test exercises it; an unseen failing test file is
+     read first; otherwise the red run is the reply. Design, both
+     review rounds and the live records:
+     `docs/plans/2026-11-28-refix-needs-evidence/`. Live, two exit
+     checks: the ladder 10, 10, 11 and 12, 10, 10; the probe 4 and 3
+     of 7; no re-fix write and no reply contradicting the workspace in
+     any run. The rule fired once (ladder turn 7: no second write, 143
+     s where the re-fix took 248 to 478 s). The last small fix to it
+     (an absolute target placed only under an established listing) was
+     written by the lead and pinned under mutants; it had no
+     independent round of its own.
+   - **Open, and the next task: the build gate accepts an edit whose
+     tests cover only what the file already had.** Captured twice on
+     ladder turn 7: `todo.py` gains `save_todos` and `load_todos` that
+     shadow the imports and call themselves, `add_todo` does not
+     persist, the round's tests pass and are judged adequate, the file
+     ships. The gate's ablation empties the whole deliverable, so tests
+     that only call the old functions prove "participation". That was
+     chosen on purpose (#184 mechanism 2: ablating against the
+     workspace's prior copy refused two correct additive edits whose
+     tests covered only the unchanged half). The decision it forces:
+     on an edit, must the tests fail against the file as it was? With
+     the practitioner. On #84.
+   - **Turn 6 fell from 5 of 6 to 2 of 6** across the two re-fix
+     checks. The requests and candidates match the passing runs; every
+     miss is on the test side (tests judged inadequate, a generated
+     test that writes bytes to a text file, tests and code that
+     disagree about a missing file). Replaying the first check's 93
+     requests through `classify.py` on main and on the branch gives
+     the same decisions, so the change did not cause it. Not
+     explained; n is 3 per check.
+   - **The serve's records do not keep a round's generated tests**
+     unless they are held. Twice today that blocked a diagnosis, and
+     it blocks replaying a recorded turn against a different shape.
    - **The module map, on main (`35d58d21`).** Both build seats get a
      block that lists the workspace's Python files and the import line
      for each. Design, wording measurement, live records and the review
