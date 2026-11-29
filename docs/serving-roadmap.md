@@ -73,17 +73,21 @@ each remote-delegation arc's reviews deferred.
 
 ### Where things stand
 
-- **Released:** v0.26.0 (2026-11-29; PyPI, GitHub release, tap formula
-  updated by its workflow; verified by a clean install from PyPI: the
-  version, the serving project's scripts with the edit control, and
-  the loop records module are in the wheel). It carries everything
+- **Released:** v0.26.1 (2026-11-29; PyPI, GitHub release, tap formula
+  updated by its workflow; verified by a clean install from PyPI). It
+  adds the adequacy check fix to v0.26.0, released the same day
+  (verified the same way: the version, the serving project's scripts
+  with the edit control, and the loop records module are in the wheel).
+  v0.26.0 carries everything
   under "Next tranche" below: the unconfirmed-write fix, the 14B
   test-writer, per-node times, the keep-alive, code and tests in one
   turn, existing tests as the spec, workspace imports, the module map,
   the re-fix evidence rule, loop records and the edit gate. **Not
-  deployed:** the remote host still runs v0.25.5, and its first build
-  turn on v0.26.0 will download the 14B model (about 8.4 GB), a seat it
-  has not run. Deploying is the practitioner's go.
+  deployed:** the remote host still runs v0.25.5 (checked 2026-11-29).
+  The practitioner gave the go to deploy; the session's command guard
+  refused the deploy script over ssh, so running it is the
+  practitioner's step. Its first build turn on the new version will
+  download the 14B model (about 8.4 GB), a seat it has not run.
 - **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
   GitHub release, tap formula; verified by a clean install). The
   remote host runs it:
@@ -345,9 +349,9 @@ self-contradicting expectations). Neither has been run since.
    main is pushed and released as v0.26.0. The first push failed CI in
    one job of seven on a timing bound in a keep-alive test (0.52 s
    against 0.5 s on a loaded runner); the bound was widened and the
-   release went out on a green run. The adequacy check fix is merged
-   locally since (below) and waits on a go to push. Next: the spike
-   under the architectural principle.
+   release went out on a green run. The adequacy check fix followed as
+   v0.26.1 the same day. Next, agreed 2026-11-29: ladder turn 7
+   (below), then the second spike under the architectural principle.
 
    - **A re-fix needs evidence, on main (`af23b5c7`).** After a
      fix-led write and a red run, the target is rewritten again only
@@ -399,8 +403,7 @@ self-contradicting expectations). Neither has been run since.
        principle above is the lasting fix, and this gate is its first
        consumer.
    - **The adequacy check counts a value through a name, on main
-     (`37c8f947`), NOT PUSHED** (the release go covered v0.26.0; this
-     push, and a v0.26.1 if wanted, need the practitioner's go). The
+     (`37c8f947`), released in v0.26.1.** The
      check counted a comparison only with a call inside it, so
      `loaded = load_todos(path)` then `assert loaded == [...]` was
      refused: 23 of 25 "inadequate" verdicts across five recorded runs
