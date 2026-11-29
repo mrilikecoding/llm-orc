@@ -2131,14 +2131,171 @@ def _failshape_count(pattern: str, summary: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def _failure_shape(context: str) -> str:
-    """"structural" or "localized" for the LATEST ``[ran ...]`` block.
+# Evidence that a failing test exercises the turn's target (#182): a
+# pytest traceback location (``path/to/file.py:LINE: ErrorName``, column 0
+# of the de-indented block body) or a short-summary id
+# (``FAILED path/to/test_file.py::test_name - message``).
+_TRACEBACK_LOCATION_RE = re.compile(r"^([^\s:]+\.py):\d+: ", re.MULTILINE)
+_FAILED_TEST_ID_RE = re.compile(r"^FAILED ([^\s:]+\.py)::", re.MULTILINE)
+
+
+def _same_workspace_path(left: str, right: str) -> bool:
+    """One file, as pytest and the serve both print it: relative to the
+    client's working directory, so equal after a leading ``./``. A suffix is
+    not a match: ``todo/storage.py`` is not ``storage.py``."""
+    return left.removeprefix("./") == right.removeprefix("./")
+
+
+def _target_in_workspace(context: str, target: str) -> str:
+    """``target`` as a root-relative path, or "" when it cannot be placed.
+    A relative target is already that. An absolute one has to have a root
+    stripped off it, and only an established listing's root is known (the
+    suffix match, the common directory of several headers and the bare
+    basename are guesses that can sit one level too deep): it then takes
+    the form the workspace reader gives the block that names it."""
+    if not target.startswith("/"):
+        return target.removeprefix("./")
+    raw = _raw_workspace_entries(context)
+    placed, rule = _resolve_workspace_entries(context, target)
+    if rule != "glob" or not _listing_is_established(context):
+        return ""
+    for (raw_path, _), (path, _) in zip(raw, placed, strict=True):
+        if raw_path == target and not path.startswith("/"):
+            return path
+    return ""
+
+
+def _relative_import_base(path: str, level: int) -> list[str] | None:
+    """The package parts a ``level``-dot relative import in the file at
+    ``path`` starts from: level 1 is the file's own directory, each further
+    level one directory up. ``None`` when it climbs above the root."""
+    directory = path.split("/")[:-1]
+    if level - 1 > len(directory):
+        return None
+    return directory[: len(directory) - (level - 1)]
+
+
+def _imported_module_names(source: str, path: str) -> set[str] | None:
+    """Every dotted module name the file ``path`` (root-relative) imports,
+    with relative imports resolved against ``path`` (a package's parents
+    included, ``from pkg import name`` also as ``pkg.name``); ``None`` when
+    the source does not parse."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base: list[str] | None = []
+            if node.level:
+                base = _relative_import_base(path, node.level)
+            if base is None:
+                continue
+            prefix = ".".join(base + (node.module.split(".") if node.module else []))
+            modules = [prefix] if prefix else []
+            modules += [f"{prefix}.{a.name}".lstrip(".") for a in node.names]
+        else:
+            continue
+        for module in modules:
+            parts = module.split(".")
+            names.update(".".join(parts[: i + 1]) for i in range(len(parts)))
+    return names
+
+
+def _failing_test_files(body: str) -> list[str]:
+    """The distinct file paths of the ``FAILED <file>::<test>`` ids in a run
+    block body, in output order."""
+    return list(dict.fromkeys(_FAILED_TEST_ID_RE.findall(body)))
+
+
+def _requestable_test_path(path: str) -> bool:
+    """A relative ``.py`` path that stays inside the workspace root: never
+    absolute, never ``~``-rooted, never a backslash or a ``..`` component."""
+    return (
+        path.endswith(".py")
+        and not path.startswith(("/", "~"))
+        and "\\" not in path
+        and ".." not in path.split("/")
+    )
+
+
+def _refix_reads(context: str, target: str) -> list[str]:
+    """The failing test files of the latest run to READ before deciding on a
+    re-fix (#182): at most ``_LOCALIZED_MAX_FAILED``, each only when it is
+    neither in view nor already attempted (a failed, truncated or oversize
+    read is attempted and never requested again, so the round cannot loop).
+    """
+    run = _latest_ran_block(context)
+    if run is None:
+        return []
+    in_view = [path for path, _ in _resolve_workspace_entries(context, target)[0]]
+    attempted = [path for path, _, _ in _READ_ATTEMPT_RE.findall(context)]
+    seen = in_view + attempted
+    reads = [
+        path
+        for path in _failing_test_files(run[3])
+        if _requestable_test_path(path)
+        and not any(_same_workspace_path(path, known) for known in seen)
+    ]
+    return reads[:_LOCALIZED_MAX_FAILED]
+
+
+def _imports_target(imported: set[str], target: str) -> bool:
+    """Whether one of the ``imported`` dotted names is ``target``'s module.
+    ``a.b`` names the files ``a/b.py`` and ``a/b/__init__.py``; one is the
+    target when it equals ``target`` or is a suffix of it under a ``/``
+    boundary, which covers a ``src`` layout (``todo/storage.py`` for
+    ``src/todo/storage.py``). ``target`` is root-relative when the serve
+    could place it, else the client's absolute spelling."""
+    target = target.removeprefix("./")
+    for name in imported:
+        stem = name.replace(".", "/")
+        for candidate in (f"{stem}.py", f"{stem}/__init__.py"):
+            if target == candidate or target.endswith("/" + candidate):
+                return True
+    return False
+
+
+def _refix_evidence(context: str, target: str) -> bool:
+    """True when a failing test in the LATEST ``[ran ...]`` block exercises
+    ``target``: the failure output names ``target`` in a traceback location,
+    or a failing test id belongs to a test file in view that imports the
+    target's module. Anything unknown (a test file not in view, one that does
+    not parse) is not evidence, so the red verdict stays terminal."""
+    run = _latest_ran_block(context)
+    if run is None or not target:
+        return False
+    body = run[3]
+    placed = _target_in_workspace(context, target)
+    if placed and any(
+        _same_workspace_path(path, placed)
+        for path in _TRACEBACK_LOCATION_RE.findall(body)
+    ):
+        return True
+    in_view = _resolve_workspace_entries(context, target)[0]
+    for failing in _failing_test_files(body):
+        for path, source in in_view:
+            if _same_workspace_path(path, failing):
+                imported = _imported_module_names(source, path)
+                if imported and _imports_target(imported, placed or target):
+                    return True
+    return False
+
+
+def _failure_shape(context: str, target: str = "") -> str:
+    """ "structural", "localized" or "unevidenced" for the LATEST
+    ``[ran ...]`` block.
 
     Fails CLOSED to structural: a collection ERROR, a NameError/ImportError/
     SyntaxError in the traceback, zero tests collected, every test failing,
     more than the small threshold failing, or an unparseable summary all
     stay structural — only a summary with at least one pass and a small,
-    non-error failure count is localized.
+    non-error failure count is localized. A localized run with no failing
+    test shown to exercise ``target`` is "unevidenced" (#182): the re-fix
+    does not fire and the red verdict is reported as it is.
     """
     run = _latest_ran_block(context)
     if run is None:
@@ -2163,7 +2320,7 @@ def _failure_shape(context: str) -> str:
         return "structural"
     if not (1 <= failed <= _LOCALIZED_MAX_FAILED):
         return "structural"
-    return "localized"
+    return "localized" if _refix_evidence(context, target) else "unevidenced"
 
 
 def _outcome_clause(kind: str, reason: str) -> str:
@@ -3138,9 +3295,17 @@ def main() -> None:
     needs_another_run = fix_chain and run_count < write_count
     has_refixed = write_count >= 2
     failure_shape = (
-        _failure_shape(conversation_raw)
+        _failure_shape(conversation_raw, wrote_path)
         if fix_chain and not needs_another_run and run_count >= 1
         else ""
+    )
+
+    # #182: an unevidenced localized red run first reads the failing test
+    # files the conversation never showed (one round, each file once)
+    refix_reads = (
+        _refix_reads(conversation_raw, wrote_path)
+        if failure_shape == "unevidenced" and not has_refixed
+        else []
     )
 
     # glob->read grounded-explain (WS-3 slice 1): a bare-symbol explain turn
@@ -3239,6 +3404,9 @@ def main() -> None:
             named_basename = named_file.rsplit("/", 1)[-1]
             grep_names = phase.grounded_names
             grep_hedge = phase.hedge
+
+    if refix_reads:
+        needs_files = refix_reads
 
     bundle = _SignalBundle(
         is_explain=is_explain,

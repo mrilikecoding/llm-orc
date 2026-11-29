@@ -37,6 +37,7 @@ from classify import _READ_TOKEN_BUDGET as _CLASSIFY_READ_TOKEN_BUDGET  # noqa: 
 from llm_orc.web.serving.serving_ensemble_caller import (  # noqa: E402
     _READ_FILE_CAP,
     _render_glob_block,
+    _render_read_block,
 )
 from llm_orc.web.serving.serving_ensemble_caller import (  # noqa: E402
     _READ_TOKEN_BUDGET as _CALLER_READ_TOKEN_BUDGET,
@@ -1288,10 +1289,392 @@ def _refix_turn(run_body: str, write_count: int = 1) -> dict[str, object]:
     }
 
 
+# a localized red run that names the target in a traceback location (#182)
+_EVIDENCED_RED = "calc.py:2: ZeroDivisionError\n1 failed, 4 passed in 0.02s"
+
+
 def test_localized_red_verdict_routes_to_re_fix() -> None:
-    decision = _classify(_refix_turn("1 failed, 4 passed in 0.02s"))
+    decision = _classify(_refix_turn(_EVIDENCED_RED))
     assert decision["target"] == "re-fix"
     assert decision["build"] is True
+
+
+# --- a re-fix needs a failing test that exercises the target (#182) ---
+# docs/plans/2026-11-28-refix-needs-evidence/README.md
+
+RECORDED = REPO / "tests" / "fixtures" / "serving_recorded"
+
+
+def _recorded(name: str) -> dict[str, Any]:
+    turn: dict[str, Any] = json.loads((RECORDED / f"{name}.json").read_text())
+    return turn
+
+
+def test_recorded_unrelated_red_test_does_not_re_fix_the_target() -> None:
+    # the captured harm: only test_buggy.py::test_scale_empty_raises fails
+    # (a seeded red test for buggy.py), the turn's target is todo.py, and
+    # test_buggy.py is not in view. The re-fix rewrote todo.py and dropped
+    # the persistence the turn had just added.
+    # (the read round that follows is pinned further down)
+    decision = _classify(_recorded("refix-harm-todo-unrelated-red"))
+    assert decision["target"] == "need-files"
+    assert decision["build"] is False
+
+
+def test_recorded_failing_test_of_the_target_still_re_fixes() -> None:
+    # the recorded justified case: test_buggy.py is in view and imports
+    # buggy, the turn's target
+    decision = _classify(_recorded("refix-justified-buggy-own-test"))
+    assert decision["target"] == "re-fix"
+
+
+_RED_SUMMARY = (
+    "=== short test summary info ===\nFAILED {ids}\n1 failed, 4 passed in 0.02s"
+)
+
+
+def _evidence_turn(
+    run_body: str,
+    *,
+    view: dict[str, str] | None = None,
+    target: str = "calc.py",
+) -> dict[str, object]:
+    # a fix turn on ``target``; ``view`` is the files read into the context
+    reads = "".join(
+        f"assistant: [read {name}]\n"
+        + "".join(f"  {line}\n" for line in body.splitlines())
+        for name, body in (view or {}).items()
+    )
+    indented = "\n".join(f"  {line}" for line in run_body.splitlines())
+    return {
+        "task": f"fix the divide bug in {target}",
+        "context": f"{reads}assistant: [ran pytest -q]\n{indented}",
+        "wrote_path": target,
+        "wrote_content": "def divide(a, b): return a / b",
+        "write_count": 1,
+    }
+
+
+_TEST_IMPORTS_CALC = (
+    "from calc import divide\n\ndef test_div():\n    assert divide(1, 1)"
+)
+_TEST_IMPORTS_OTHER = "from other import f\n\ndef test_f():\n    assert f()"
+
+
+def test_failing_test_in_view_importing_the_target_re_fixes() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _evidence_turn(body, view={"test_calc.py": _TEST_IMPORTS_CALC})
+    assert _classify(turn)["target"] == "re-fix"
+
+
+def test_traceback_frame_naming_the_target_re_fixes_without_the_test_in_view() -> None:
+    body = "calc.py:3: ZeroDivisionError\n" + _RED_SUMMARY.format(
+        ids="test_calc.py::test_div - ZeroDivisionError"
+    )
+    assert _classify(_evidence_turn(body))["target"] == "re-fix"
+
+
+def test_failing_test_in_view_not_importing_the_target_is_terminal() -> None:
+    body = _RED_SUMMARY.format(ids="test_other.py::test_f - assert 0")
+    turn = _evidence_turn(body, view={"test_other.py": _TEST_IMPORTS_OTHER})
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_failing_test_not_in_view_and_target_not_named_is_read_then_terminal() -> None:
+    body = _RED_SUMMARY.format(ids="test_other.py::test_f - assert 0")
+    turn = _evidence_turn(body)
+    assert _classify(turn)["target"] == "need-files"
+    turn = _with_read(turn, "test_other.py", _TEST_IMPORTS_OTHER)
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_lookalike_mentions_of_the_target_are_not_evidence() -> None:
+    bodies = (
+        # a longer filename ending in the target's name
+        "mycalc.py:3: TypeError\n"
+        + _RED_SUMMARY.format(ids="test_x.py::test_a - TypeError"),
+        # a suffix the target is only a prefix of
+        "calc.py.bak:3: TypeError\n"
+        + _RED_SUMMARY.format(ids="test_x.py::test_a - TypeError"),
+        # the target's name only inside an assertion message and a test name
+        "E   AssertionError: calc.py:3: wrong\n"
+        + _RED_SUMMARY.format(ids="test_x.py::test_calc.py_name - calc.py:3: no"),
+    )
+    for body in bodies:
+        turn = _evidence_turn(body, view={"test_x.py": "def test_a():\n    pass"})
+        assert _classify(turn)["target"] == "run-verdict", body
+
+
+# --- the read round: failing test files the conversation never showed ---
+
+_SEEDED_TEST_BUGGY = (
+    "import pytest\n\nfrom buggy import scale\n\n\n"
+    "def test_scale_basic():\n    assert scale([1, 2], 2) == [2, 4]\n\n\n"
+    "def test_scale_empty_raises():\n"
+    '    with pytest.raises(ValueError, match="no values"):\n'
+    "        scale([], 2)\n"
+)
+
+
+def _with_read(turn: dict[str, Any], path: str, raw: str) -> dict[str, Any]:
+    # the read result rendered the way the serve renders it
+    block, _ = _render_read_block(path, raw)
+    return {**turn, "context": f"{turn['context']}\n{block}"}
+
+
+def test_recorded_harm_first_asks_for_the_failing_test_file() -> None:
+    decision = _classify(_recorded("refix-harm-todo-unrelated-red"))
+    assert decision["target"] == "need-files"
+    assert decision["needs_files"] == ["test_buggy.py"]
+    assert decision["build"] is False
+
+
+def test_recorded_harm_after_the_read_is_the_terminal_red_verdict() -> None:
+    turn = _with_read(
+        _recorded("refix-harm-todo-unrelated-red"),
+        "test_buggy.py",
+        _SEEDED_TEST_BUGGY,
+    )
+    decision = _classify(turn)
+    assert decision["target"] == "run-verdict"
+    assert not decision["needs_files"]
+
+
+def test_read_failing_test_file_importing_the_target_re_fixes() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _evidence_turn(body)
+    first = _classify(turn)
+    assert first["target"] == "need-files"
+    assert first["needs_files"] == ["test_calc.py"]
+    turn = _with_read(turn, "test_calc.py", _TEST_IMPORTS_CALC)
+    assert _classify(turn)["target"] == "re-fix"
+
+
+def test_failed_read_is_terminal_and_never_requested_twice() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _with_read(_evidence_turn(body), "test_calc.py", "File not found: x")
+    decision = _classify(turn)
+    assert decision["target"] == "run-verdict"
+    assert not decision["needs_files"]
+
+
+def test_unparseable_read_failing_test_file_is_terminal() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _with_read(_evidence_turn(body), "test_calc.py", "from calc import (\n")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_one_in_view_test_with_evidence_re_fixes_without_a_read() -> None:
+    body = (
+        "=== short test summary info ===\n"
+        "FAILED test_other.py::test_f - assert 0\n"
+        "FAILED test_calc.py::test_div - assert 0\n"
+        "2 failed, 4 passed in 0.02s"
+    )
+    turn = _evidence_turn(body, view={"test_calc.py": _TEST_IMPORTS_CALC})
+    assert _classify(turn)["target"] == "re-fix"
+
+
+def test_in_view_test_without_evidence_still_reads_the_other_failing_file() -> None:
+    body = (
+        "=== short test summary info ===\n"
+        "FAILED test_other.py::test_f - assert 0\n"
+        "FAILED test_calc.py::test_div - assert 0\n"
+        "2 failed, 4 passed in 0.02s"
+    )
+    turn = _evidence_turn(body, view={"test_other.py": _TEST_IMPORTS_OTHER})
+    decision = _classify(turn)
+    assert decision["target"] == "need-files"
+    assert decision["needs_files"] == ["test_calc.py"]
+
+
+def test_no_failing_test_id_and_no_target_frame_is_terminal() -> None:
+    turn = _evidence_turn("E   assert 0\n1 failed, 4 passed in 0.02s")
+    decision = _classify(turn)
+    assert decision["target"] == "run-verdict"
+    assert not decision["needs_files"]
+
+
+def test_out_of_root_failing_ids_are_never_requested() -> None:
+    for failing in (
+        "../x.py",
+        "/etc/x.py",
+        "sub/../../x.py",
+        "..\\x.py",
+        "~/x.py",
+    ):
+        body = _RED_SUMMARY.format(ids=f"{failing}::t - assert 0")
+        decision = _classify(_evidence_turn(body))
+        assert decision["target"] == "run-verdict", failing
+        assert not decision["needs_files"], failing
+
+
+def test_read_round_never_follows_a_structural_shape() -> None:
+    body = "FAILED test_calc.py::test_div - assert 0\n5 failed in 0.02s"
+    assert _classify(_evidence_turn(body))["target"] == "run-verdict"
+
+
+def test_read_round_is_skipped_once_the_re_fix_has_run() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _evidence_turn(body)
+    first_run = "assistant: [ran pytest -q]\n  5 failed in 0.02s\n"
+    turn["context"] = first_run + str(turn["context"])
+    turn["write_count"] = 2
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_package_target_matched_through_its_dotted_module_name() -> None:
+    view = {"tests/test_storage.py": "from todo.storage import save\n"}
+    body = _RED_SUMMARY.format(ids="tests/test_storage.py::test_save - assert 0")
+    turn = _evidence_turn(body, view=view, target="todo/storage.py")
+    assert _classify(turn)["target"] == "re-fix"
+
+
+def test_package_import_of_a_sibling_module_is_not_evidence() -> None:
+    view = {"tests/test_other.py": "from todo.other import save\n"}
+    body = _RED_SUMMARY.format(ids="tests/test_other.py::test_save - assert 0")
+    turn = _evidence_turn(body, view=view, target="todo/storage.py")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_unparseable_failing_test_file_is_unknown_not_evidence() -> None:
+    body = _RED_SUMMARY.format(ids="test_calc.py::test_div - assert 0")
+    turn = _evidence_turn(body, view={"test_calc.py": "from calc import (\n"})
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+_TEST_NOTHING = "def test_a():\n    pass"
+
+
+def _frame_turn(frame: str, target: str) -> dict[str, object]:
+    # a red run whose only failing test is in view and never imports the
+    # target, so only the traceback frame can be evidence
+    body = f"{frame}\n" + _RED_SUMMARY.format(ids="test_x.py::test_a - TypeError")
+    return _evidence_turn(body, view={"test_x.py": _TEST_NOTHING}, target=target)
+
+
+def test_a_frame_that_only_ends_like_the_target_is_not_evidence() -> None:
+    cases = (
+        ("utils.py", ".venv/lib/python3.12/site-packages/requests/utils.py:12: in f"),
+        ("storage.py", "todo/storage.py:12: in foo"),
+        ("todo.py", "tests/todo.py:12: in foo"),
+        ("__init__.py", "pkg/__init__.py:12: in foo"),
+        ("/w/todo/storage.py", "storage.py:12: TypeError"),
+    )
+    for target, frame in cases:
+        decision = _classify(_frame_turn(frame, target))
+        assert decision["target"] == "run-verdict", (target, frame)
+
+
+def test_an_exact_relative_frame_is_evidence_with_or_without_dot_slash() -> None:
+    for target, frame in (
+        ("todo/storage.py", "todo/storage.py:12: TypeError"),
+        ("todo/storage.py", "./todo/storage.py:12: TypeError"),
+        ("./todo/storage.py", "todo/storage.py:12: TypeError"),
+    ):
+        decision = _classify(_frame_turn(frame, target))
+        assert decision["target"] == "re-fix", (target, frame)
+
+
+def _with_blocks(turn: dict[str, object], *blocks: str) -> dict[str, object]:
+    # the same turn with earlier conversation blocks ahead of its context
+    return {**turn, "context": "".join(f"{b}\n" for b in blocks) + str(turn["context"])}
+
+
+_WROTE_ABSOLUTE = "assistant: [wrote /w/todo/storage.py]\n  def f(): pass"
+_PY_LISTING = (
+    "assistant: [globbed py]\n"
+    "  /w/todo/__init__.py\n  /w/todo/storage.py\n  /w/tests/test_x.py"
+)
+
+
+def test_an_absolute_target_placed_by_a_guessed_root_is_not_evidence() -> None:
+    # one absolute header places the target by its bare name; a frame in a
+    # root-level storage.py is another file
+    turn = _frame_turn("storage.py:5: TypeError", "/w/todo/storage.py")
+    decision = _classify(_with_blocks(turn, _WROTE_ABSOLUTE))
+    assert decision["target"] == "run-verdict"
+
+
+def test_an_absolute_target_under_an_established_listing_matches_its_frame() -> None:
+    turn = _frame_turn("todo/storage.py:5: TypeError", "/w/todo/storage.py")
+    decision = _classify(_with_blocks(turn, _PY_LISTING, _WROTE_ABSOLUTE))
+    assert decision["target"] == "re-fix"
+
+
+def test_a_relative_import_resolves_in_the_test_files_own_directory() -> None:
+    # a/test_s.py's ``.storage`` is a/storage.py, never b/storage.py
+    turn = _import_turn("a/test_s.py", "from .storage import x\n", "b/storage.py")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_importing_a_package_is_evidence_for_its_init_file() -> None:
+    turn = _import_turn("test_pkg.py", "import pkg\n", "pkg/__init__.py")
+    assert _classify(turn)["target"] == "re-fix"
+
+
+def _import_turn(test_path: str, source: str, target: str) -> dict[str, object]:
+    body = _RED_SUMMARY.format(ids=f"{test_path}::test_a - assert 0")
+    return _evidence_turn(body, view={test_path: source}, target=target)
+
+
+def test_relative_and_src_layout_imports_of_the_target_re_fix() -> None:
+    cases = (
+        ("pkg/tests/test_storage.py", "from ..storage import x\n", "pkg/storage.py"),
+        ("pkg/tests/test_storage.py", "from .. import storage\n", "pkg/storage.py"),
+        ("pkg/test_storage.py", "from .storage import x\n", "pkg/storage.py"),
+        ("pkg/test_storage.py", "from . import storage\n", "pkg/storage.py"),
+        ("tests/test_s.py", "from todo.storage import x\n", "src/todo/storage.py"),
+    )
+    for test_path, source, target in cases:
+        decision = _classify(_import_turn(test_path, source, target))
+        assert decision["target"] == "re-fix", (test_path, source, target)
+
+
+def test_relative_import_that_climbs_above_the_root_is_not_evidence() -> None:
+    turn = _import_turn("test_s.py", "from .. import storage\n", "storage.py")
+    assert _classify(turn)["target"] == "run-verdict"
+    turn = _import_turn("pkg/test_s.py", "from ... import pkg\n", "pkg/__init__.py")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_relative_import_of_a_sibling_that_is_not_the_target_is_not_evidence() -> None:
+    turn = _import_turn("pkg/test_s.py", "from .other import x\n", "pkg/storage.py")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_module_with_the_target_name_as_a_suffix_is_not_the_target() -> None:
+    turn = _import_turn("test_s.py", "from storage import x\n", "mystorage.py")
+    assert _classify(turn)["target"] == "run-verdict"
+
+
+def test_function_local_and_try_imports_in_the_failing_test_are_evidence() -> None:
+    for source in (
+        "def test_a():\n    from calc import divide\n",
+        "try:\n    from calc import divide\nexcept ImportError:\n    divide = None\n",
+    ):
+        body = _RED_SUMMARY.format(ids="test_calc.py::test_a - assert 0")
+        turn = _evidence_turn(body, view={"test_calc.py": source})
+        assert _classify(turn)["target"] == "re-fix", source
+
+
+def test_more_failing_ids_than_the_bound_request_at_most_the_bound() -> None:
+    ids = "\n".join(f"FAILED test_{n}.py::t - assert 0" for n in "abcde")
+    body = f"{ids}\n1 failed, 4 passed in 0.02s"
+    decision = _classify(_evidence_turn(body))
+    assert decision["target"] == "need-files"
+    assert decision["needs_files"] == ["test_a.py", "test_b.py", "test_c.py"]
+
+
+def test_a_failing_test_file_the_serve_wrote_is_not_requested_again() -> None:
+    body = _RED_SUMMARY.format(ids="test_x.py::test_a - assert 0")
+    turn = _evidence_turn(body, view={"test_x.py": _TEST_NOTHING})
+    turn["context"] = str(turn["context"]).replace(
+        "[read test_x.py]", "[wrote test_x.py]"
+    )
+    decision = _classify(turn)
+    assert decision["target"] == "run-verdict"
+    assert not decision["needs_files"]
 
 
 def test_structural_all_failing_stays_on_the_honest_red_terminal() -> None:
@@ -1417,7 +1800,7 @@ def test_write_outruns_run_requests_another_run() -> None:
 
 
 def test_re_fix_dispatch_input_carries_the_prior_code_and_failure() -> None:
-    decision = _classify(_refix_turn("1 failed, 4 passed in 0.02s"))
+    decision = _classify(_refix_turn(_EVIDENCED_RED))
     dispatch_input = decision["dispatch_input"]
     assert decision["target"] == "re-fix"
     assert "def divide(a, b): return a / b" in dispatch_input

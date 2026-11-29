@@ -253,7 +253,7 @@ def test_a_fix_chain_resumed_after_the_write_carries_one_block(
         {
             "role": "tool",
             "tool_call_id": call["id"],
-            "content": "F....\n1 failed, 4 passed in 0.01s",
+            "content": ("F....\ntodo/cli.py:2: TypeError\n1 failed, 4 passed in 0.01s"),
         },
     ]
 

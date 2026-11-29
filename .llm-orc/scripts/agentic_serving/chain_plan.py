@@ -143,6 +143,14 @@ def _fix_cont_need_run(bundle: SignalBundle) -> bool:
     return bundle.fix_chain and bundle.needs_another_run
 
 
+def _fix_cont_need_test_files(bundle: SignalBundle) -> bool:
+    """#182: a localized red run that shows no failing test exercising the
+    target, with failing test files the conversation never showed — read
+    them (``needs_files``, set by classify only for that case) before
+    deciding on the re-fix. Each file is requested once."""
+    return bundle.fix_chain and not bundle.has_refixed and bool(bundle.needs_files)
+
+
 def _fix_cont_re_fix(bundle: SignalBundle) -> bool:
     """rung 2, convergent-fix design: a red, localized verdict on a
     fix-led turn routes to the bounded one-round re-fix instead of today's
@@ -291,6 +299,13 @@ CHAIN_FIX_CONT = Chain(
             kind="need_run",
             build=False,
             guard=_fix_cont_need_run,
+        ),
+        Step(
+            chain_label="fix-cont",
+            target="need-files",
+            kind="need_files",
+            build=False,
+            guard=_fix_cont_need_test_files,
         ),
         Step(
             chain_label="fix-cont",

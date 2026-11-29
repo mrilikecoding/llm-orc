@@ -612,7 +612,12 @@ def refix_decision(task: str, context: str) -> dict[str, Any]:
     )
 
 
-RAN = "assistant: [ran pytest -q]\n  F....\n  1 failed, 4 passed in 0.02s"
+# an exception raised inside the target (pytest's frame shape): the failing
+# run exercises todo.py, so the re-fix stands (#182)
+RAN = (
+    "assistant: [ran pytest -q]\n  F....\n"
+    "  todo.py:2: TypeError\n  1 failed, 4 passed in 0.02s"
+)
 
 
 def test_a_re_fix_decision_carries_the_block_before_the_prior_code() -> None:

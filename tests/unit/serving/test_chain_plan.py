@@ -70,6 +70,28 @@ def test_row2_fix_cont_localized_re_fixes() -> None:
     )
 
 
+def test_fix_cont_unevidenced_with_test_files_to_read_reads_them() -> None:
+    # #182: the read round sits between the run leg and the re-fix
+    decision = _decide(
+        fix_chain=True, failure_shape="unevidenced", needs_files=["test_x.py"]
+    )
+    assert decision == ("need-files", "need_files", False, False)
+
+
+def test_fix_cont_unevidenced_with_nothing_to_read_is_terminal() -> None:
+    assert _decide(fix_chain=True, failure_shape="unevidenced")[0] == "run-verdict"
+
+
+def test_fix_cont_never_reads_once_the_re_fix_has_run() -> None:
+    decision = _decide(
+        fix_chain=True,
+        has_refixed=True,
+        failure_shape="unevidenced",
+        needs_files=["test_x.py"],
+    )
+    assert decision[0] == "run-verdict"
+
+
 def test_row3_fix_cont_falls_through_to_run_verdict() -> None:
     assert _decide(fix_chain=True, failure_shape="structural") == (
         "run-verdict",

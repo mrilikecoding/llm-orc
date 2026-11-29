@@ -1617,6 +1617,11 @@ _SCALE_LOCALIZED_FAILURE = (
     "E       AssertionError: Regex pattern did not match.\n"
     "E         Expected regex: 'no values'\n"
     "E         Actual message: 'scale of empty sequence'\n"
+    "\n"
+    "test_scale.py:5: AssertionError\n"
+    "=========== short test summary info ===========\n"
+    "FAILED test_scale.py::test_scale_empty_raises_no_values - "
+    "AssertionError: Regex pattern did not match.\n"
     "1 failed, 1 passed in 0.02s"
 )
 
@@ -1791,8 +1796,85 @@ _ADDER_UNPINNABLE_FAILURE = (
     "    def test_add():\n"
     ">       assert add(2, 3) == 5\n"
     "E       assert -1 == 5\n"
+    "\n"
+    "test_adder.py:5: AssertionError\n"
+    "=========== short test summary info ===========\n"
+    "FAILED test_adder.py::test_add - assert -1 == 5\n"
     "1 failed, 1 passed in 0.02s"
 )
+# the client's wider suite fails; its test file was never read (#182)
+_WIDER_SUITE_FAILURE = (
+    "F.\n"
+    "=================== FAILURES ===================\n"
+    "____________ test_add_totals ____________\n"
+    "    def test_add_totals():\n"
+    ">       assert add(2, 3) == 5\n"
+    "E       assert -1 == 5\n"
+    "\n"
+    "test_wider.py:5: AssertionError\n"
+    "=========== short test summary info ===========\n"
+    "FAILED test_wider.py::test_add_totals - assert -1 == 5\n"
+    "1 failed, 2 passed in 0.02s"
+)
+_TEST_WIDER = (
+    "from adder import add\n\ndef test_add_totals():\n    assert add(2, 3) == 5\n"
+)
+
+
+def _wider_suite_messages() -> list[dict[str, object]]:
+    return [
+        {"role": "user", "content": "fix the sum bug in adder.py"},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [_read_tool_call("r1", "test_adder.py")],
+        },
+        {
+            "role": "tool",
+            "tool_call_id": "r1",
+            "content": "File not found: test_adder.py",
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                _write_tool_call("w1", "adder.py", "def add(a, b): return a - b\n")
+            ],
+        },
+        {"role": "tool", "tool_call_id": "w1", "content": "Wrote file successfully."},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [_bash_tool_call("b1")],
+        },
+        {"role": "tool", "tool_call_id": "b1", "content": _WIDER_SUITE_FAILURE},
+    ]
+
+
+def _post_after_the_wider_suite_read(
+    serving_client: TestClient, source: str
+) -> dict[str, Any]:
+    """The red run names a failing test file the conversation never showed,
+    so the chain first asks the client to read it (#182); the fake client
+    answers with ``source``. Returns the next choice."""
+    messages = _wider_suite_messages()
+    tools = [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF]
+    body = {"model": "ensemble-agent", "messages": messages, "tools": tools}
+    first = serving_client.post("/v1/chat/completions", json=body)
+    assert first.status_code == 200
+    choice = first.json()["choices"][0]
+    assert choice["finish_reason"] == "tool_calls"
+    call = choice["message"]["tool_calls"][0]
+    assert call["function"]["name"] == "read"
+    assert json.loads(call["function"]["arguments"])["filePath"] == "test_wider.py"
+    messages.append({"role": "assistant", "content": None, "tool_calls": [call]})
+    messages.append({"role": "tool", "tool_call_id": call["id"], "content": source})
+    second = serving_client.post("/v1/chat/completions", json=body)
+    assert second.status_code == 200
+    result: dict[str, Any] = second.json()["choices"][0]
+    return result
+
+
 _ECHO_ADDER_FIX = (
     "name: code-generator\n"
     "description: deterministic echo flow for the re-fix model-edit test\n"
@@ -1905,53 +1987,7 @@ def test_no_visible_test_unloadable_candidate_does_not_clobber_the_original(
     (serving_project / "ensembles" / "code-generator.yaml").write_text(
         _ECHO_BAD_IMPORT_FIX
     )
-    resp = serving_client.post(
-        "/v1/chat/completions",
-        json={
-            "model": "ensemble-agent",
-            "messages": [
-                {"role": "user", "content": "fix the sum bug in adder.py"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [_read_tool_call("r1", "test_adder.py")],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "r1",
-                    "content": "File not found: test_adder.py",
-                },
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        _write_tool_call(
-                            "w1", "adder.py", "def add(a, b): return a - b\n"
-                        )
-                    ],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "w1",
-                    "content": "Wrote file successfully.",
-                },
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [_bash_tool_call("b1")],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "b1",
-                    "content": "F.\nE   assert -1 == 5\n1 failed, 2 passed in 0.02s",
-                },
-            ],
-            "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
-        },
-    )
-
-    assert resp.status_code == 200
-    choice = resp.json()["choices"][0]
+    choice = _post_after_the_wider_suite_read(serving_client, _TEST_WIDER)
     # honest-red terminal, NO write tool_call — the original is never touched
     assert choice["finish_reason"] == "stop"
     assert not choice["message"].get("tool_calls")
@@ -1965,59 +2001,83 @@ def test_no_visible_test_loadable_candidate_still_ships(
     candidate through, so a genuine fix still ships when rung 1.5 found no
     test — the client's own re-run remains the semantic verifier."""
     (serving_project / "ensembles" / "code-generator.yaml").write_text(_ECHO_ADDER_FIX)
-    resp = serving_client.post(
-        "/v1/chat/completions",
-        json={
-            "model": "ensemble-agent",
-            "messages": [
-                {"role": "user", "content": "fix the sum bug in adder.py"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [_read_tool_call("r1", "test_adder.py")],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "r1",
-                    "content": "File not found: test_adder.py",
-                },
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        _write_tool_call(
-                            "w1", "adder.py", "def add(a, b): return a - b\n"
-                        )
-                    ],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "w1",
-                    "content": "Wrote file successfully.",
-                },
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [_bash_tool_call("b1")],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "b1",
-                    "content": "F.\nE   assert -1 == 5\n1 failed, 2 passed in 0.02s",
-                },
-            ],
-            "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
-        },
-    )
-
-    assert resp.status_code == 200
-    choice = resp.json()["choices"][0]
+    choice = _post_after_the_wider_suite_read(serving_client, _TEST_WIDER)
     assert choice["finish_reason"] == "tool_calls"
     call = choice["message"]["tool_calls"][0]
     assert call["function"]["name"] == "write"
     args = json.loads(call["function"]["arguments"])
     assert args["filePath"] == "adder.py"
     assert "return a + b" in args["content"]
+
+
+def test_unread_failing_test_chain_reads_re_fixes_and_reports_green(
+    serving_project: Path, serving_client: TestClient
+) -> None:
+    """#182 end to end: write, a red run whose failing test file was never
+    read, the read request, the re-fix write, the green run, the verdict."""
+    (serving_project / "ensembles" / "code-generator.yaml").write_text(_ECHO_ADDER_FIX)
+    messages = _wider_suite_messages()
+    body = {
+        "model": "ensemble-agent",
+        "messages": messages,
+        "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
+    }
+
+    read = serving_client.post("/v1/chat/completions", json=body)
+    read_call = read.json()["choices"][0]["message"]["tool_calls"][0]
+    assert read_call["function"]["name"] == "read"
+    messages.append({"role": "assistant", "content": None, "tool_calls": [read_call]})
+    messages.append(
+        {"role": "tool", "tool_call_id": read_call["id"], "content": _TEST_WIDER}
+    )
+
+    rewrite = serving_client.post("/v1/chat/completions", json=body)
+    choice = rewrite.json()["choices"][0]
+    assert choice["finish_reason"] == "tool_calls"
+    write_call = choice["message"]["tool_calls"][0]
+    assert write_call["function"]["name"] == "write"
+    args = json.loads(write_call["function"]["arguments"])
+    assert args["filePath"] == "adder.py"
+    assert "return a + b" in args["content"]
+    messages.append({"role": "assistant", "content": None, "tool_calls": [write_call]})
+    messages.append(
+        {
+            "role": "tool",
+            "tool_call_id": write_call["id"],
+            "content": "Wrote file successfully.",
+        }
+    )
+
+    run = serving_client.post("/v1/chat/completions", json=body)
+    run_call = run.json()["choices"][0]["message"]["tool_calls"][0]
+    assert run_call["function"]["name"] == "bash"
+    messages.append({"role": "assistant", "content": None, "tool_calls": [run_call]})
+    messages.append(
+        {
+            "role": "tool",
+            "tool_call_id": run_call["id"],
+            "content": "..\n3 passed in 0.02s",
+        }
+    )
+
+    verdict = serving_client.post("/v1/chat/completions", json=body)
+    final = verdict.json()["choices"][0]
+    assert final["finish_reason"] == "stop"
+    assert not final["message"].get("tool_calls")
+    assert "3 passed" in final["message"]["content"]
+
+
+def test_unread_failing_test_not_importing_the_target_ends_at_the_red_verdict(
+    serving_client: TestClient,
+) -> None:
+    """The harm shape at endpoint level: the failing test file belongs to
+    another module, so after the read there is no write at all (#182)."""
+    choice = _post_after_the_wider_suite_read(
+        serving_client, "from elsewhere import f\n\ndef test_add_totals():\n    f()\n"
+    )
+    assert choice["finish_reason"] == "stop"
+    assert not choice["message"].get("tool_calls")
+    assert "1 failed" in choice["message"]["content"]
 
 
 def test_one_round_bound_reports_a_still_red_re_fix_honestly(
