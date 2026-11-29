@@ -1,0 +1,14 @@
+def test_remove_deletes_todo(tmp_path):
+    store = TodoStore(tmp_path / "t.json")
+    store.add("a")
+    store.add("b")
+    store.remove(1)
+    assert [t["text"] for t in store.list()] == ["b"]
+
+def test_remove_raises_key_error(tmp_path):
+    store = TodoStore(tmp_path / "t.json")
+    try:
+        store.remove(1)
+        assert False, "expected KeyError"
+    except KeyError:
+        pass

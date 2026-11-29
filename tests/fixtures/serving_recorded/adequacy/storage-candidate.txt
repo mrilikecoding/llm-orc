@@ -1,0 +1,14 @@
+import json
+import os
+
+def save_todos(todos, path):
+    """Save a list of todos to a JSON file."""
+    with open(path, 'w') as f:
+        json.dump(todos, f)
+
+def load_todos(path):
+    """Load a list of todos from a JSON file, returning empty list if file doesn't exist."""
+    if not os.path.exists(path):
+        return []
+    with open(path, 'r') as f:
+        return json.load(f)

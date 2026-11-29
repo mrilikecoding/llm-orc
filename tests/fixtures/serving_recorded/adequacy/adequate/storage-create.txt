@@ -1,0 +1,43 @@
+from storage import save_todos, load_todos
+import json
+import tempfile
+import os
+
+def test_save_todos_writes_to_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        save_todos(todos, tmpfile.name)
+        tmpfile.seek(0)
+        data = json.load(tmpfile)
+        assert data == ["Buy milk", "Walk dog"]
+
+def test_load_todos_reads_from_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        json.dump(todos, tmpfile)
+        tmpfile.seek(0)
+        loaded = load_todos(tmpfile.name)
+        assert loaded == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_empty_list_for_empty_file():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        tmpfile.write("")
+        tmpfile.seek(0)
+        loaded = load_todos(tmpfile.name)
+        assert loaded == []
+
+def test_load_todos_handles_invalid_json():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        tmpfile.write("invalid json")
+        tmpfile.seek(0)
+        try:
+            load_todos(tmpfile.name)
+            assert False, "expected ValueError"
+        except ValueError:
+            pass
+
+def test_save_todos_creates_file_if_not_exists():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        os.remove(tmpfile.name)
+        save_todos(["Buy milk"], tmpfile.name)
+        assert os.path.exists(tmpfile.name)

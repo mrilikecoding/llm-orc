@@ -1,0 +1,19 @@
+def test_complete_todo_marks_item_done():
+    todos = ["Buy groceries", "Walk the dog"]
+    complete_todo(todos, 0)
+    assert todos[0] == "Buy groceries (done)"
+
+def test_complete_todo_raises_index_error_for_invalid_index():
+    todos = ["Buy groceries"]
+    try:
+        complete_todo(todos, 1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass
+
+def test_complete_todo_does_not_modify_other_items():
+    todos = ["Buy groceries", "Walk the dog", "Do laundry"]
+    complete_todo(todos, 1)
+    assert todos[0] == "Buy groceries"
+    assert todos[1] == "Walk the dog (done)"
+    assert todos[2] == "Do laundry"

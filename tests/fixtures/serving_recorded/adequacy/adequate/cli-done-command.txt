@@ -1,0 +1,83 @@
+def test_cli_done_command_with_valid_id():
+    from todo.cli import main
+    from todo.storage import TodoStore
+    import tempfile
+    import os
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        store_path = os.path.join(tmpdir, "todos.json")
+        store = TodoStore(store_path)
+        store.add("First task")
+        store.add("Second task")
+
+        # Ensure the file exists and has data
+        assert os.path.exists(store_path)
+        assert os.path.getsize(store_path) > 0
+
+        # Run the CLI with the 'done' command
+        main(["--store", store_path, "done", "1"])
+
+        # Reload the store and check if the first task is marked as done
+        store = TodoStore(store_path)
+        todos = store.list()
+        assert todos[0]["done"] is True
+        assert todos[1]["done"] is False
+
+
+def test_cli_done_command_with_invalid_id():
+    from todo.cli import main
+    from todo.storage import TodoStore
+    import tempfile
+    import os
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        store_path = os.path.join(tmpdir, "todos.json")
+        store = TodoStore(store_path)
+        store.add("First task")
+
+        # Ensure the file exists and has data
+        assert os.path.exists(store_path)
+        assert os.path.getsize(store_path) > 0
+
+        # Run the CLI with the 'done' command with an invalid ID
+        try:
+            main(["--store", store_path, "done", "999"])
+            assert False, "Expected KeyError"
+        except KeyError:
+            pass
+
+
+def test_cli_done_command_with_missing_store_file():
+    from todo.cli import main
+    import tempfile
+    import os
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        store_path = os.path.join(tmpdir, "todos.json")
+        # Ensure the store file does not exist
+        assert not os.path.exists(store_path)
+
+        # Run the CLI with the 'done' command
+        try:
+            main(["--store", store_path, "done", "1"])
+            assert False, "Expected KeyError"
+        except KeyError:
+            pass
+
+
+def test_cli_done_command_with_no_arguments():
+    from todo.cli import main
+    import sys
+    import pytest
+
+    with pytest.raises(SystemExit):
+        main(["--store", "todos.json", "done"])
+
+
+def test_cli_done_command_with_extra_arguments():
+    from todo.cli import main
+    import sys
+    import pytest
+
+    with pytest.raises(SystemExit):
+        main(["--store", "todos.json", "done", "1", "extra"])

@@ -1,0 +1,21 @@
+def test_add_todo_item():
+    todos = []
+    add_todo(todos, "Buy groceries")
+    assert todos == ["Buy groceries"]
+
+def test_add_multiple_todo_items():
+    todos = []
+    add_todo(todos, "Buy groceries")
+    add_todo(todos, "Walk the dog")
+    add_todo(todos, "Do laundry")
+    assert todos == ["Buy groceries", "Walk the dog", "Do laundry"]
+
+def test_add_empty_string():
+    todos = []
+    add_todo(todos, "")
+    assert todos == [""]
+
+def test_add_none():
+    todos = []
+    add_todo(todos, None)
+    assert todos == [None]

@@ -1,0 +1,676 @@
+{"turn": "0369bac9eeff", "t": 0.013, "path": [], "event": "turn_start", "ts": "2026-11-29T14:57:02Z"}
+{"turn": "0369bac9eeff", "t": 0.032, "path": ["classify"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 0.202, "path": ["classify"], "event": "end", "elapsed_s": 0.17, "status": "success"}
+{"turn": "0369bac9eeff", "t": 0.303, "path": ["resolve"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 0.722, "path": ["resolve"], "event": "end", "elapsed_s": 0.418, "status": "success"}
+{"turn": "0369bac9eeff", "t": 0.722, "path": ["seat"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 0.736, "path": ["seat", "echo"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 0.756, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.02, "status": "success"}
+{"turn": "0369bac9eeff", "t": 0.838, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "0369bac9eeff", "t": 0.838, "path": ["seat_contract"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 1.063, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.225, "status": "success"}
+{"turn": "0369bac9eeff", "t": 1.064, "path": ["shape"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 1.092, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "0369bac9eeff", "t": 1.166, "path": ["form_gate"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 1.194, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "0369bac9eeff", "t": 1.268, "path": ["emit"], "event": "start"}
+{"turn": "0369bac9eeff", "t": 1.298, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "0369bac9eeff", "t": 1.372, "path": [], "event": "turn_end", "elapsed_s": 1.372, "status": "completed"}
+{"turn": "ce831ce5386a", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T14:57:03Z"}
+{"turn": "ce831ce5386a", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.068, "path": ["classify"], "event": "end", "elapsed_s": 0.05, "status": "success"}
+{"turn": "ce831ce5386a", "t": 0.222, "path": ["resolve"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.414, "path": ["resolve"], "event": "end", "elapsed_s": 0.192, "status": "success"}
+{"turn": "ce831ce5386a", "t": 0.415, "path": ["seat"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.43, "path": ["seat", "round"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.448, "path": ["seat", "round", 1, "spec"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.546, "path": ["seat", "round", 1, "spec"], "event": "end", "elapsed_s": 0.098, "status": "success"}
+{"turn": "ce831ce5386a", "t": 0.549, "path": ["seat", "round", 1, "route"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.584, "path": ["seat", "round", 1, "route"], "event": "end", "elapsed_s": 0.035, "status": "success"}
+{"turn": "ce831ce5386a", "t": 0.651, "path": ["seat", "round", 1, "dispatch"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.672, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 0.688, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 16.777, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "end", "elapsed_s": 16.089, "status": "success"}
+{"turn": "ce831ce5386a", "t": 16.778, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "end", "elapsed_s": 16.106, "status": "success"}
+{"turn": "ce831ce5386a", "t": 16.778, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 16.797, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 51.68, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 34.883, "status": "success"}
+{"turn": "ce831ce5386a", "t": 51.681, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 60.179, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 8.499, "status": "success"}
+{"turn": "ce831ce5386a", "t": 60.181, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 74.193, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 14.013, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.194, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "end", "elapsed_s": 57.415, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.194, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 74.236, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "end", "elapsed_s": 0.042, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.297, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 74.776, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "end", "elapsed_s": 0.48, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.777, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 74.82, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "end", "elapsed_s": 0.043, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.88, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 74.918, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.039, "status": "success"}
+{"turn": "ce831ce5386a", "t": 74.982, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.027, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.084, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.117, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.187, "path": ["seat", "round", 1, "dispatch"], "event": "end", "elapsed_s": 74.537, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.188, "path": ["seat", "round", 1, "unwrap"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.219, "path": ["seat", "round", 1, "unwrap"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.289, "path": ["seat", "round"], "event": "end", "elapsed_s": 74.859, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.29, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.314, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.024, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.39, "path": ["seat"], "event": "end", "elapsed_s": 74.975, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.391, "path": ["seat_contract"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.579, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.188, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.579, "path": ["shape"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.609, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.681, "path": ["form_gate"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.709, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.781, "path": ["emit"], "event": "start"}
+{"turn": "ce831ce5386a", "t": 75.811, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "ce831ce5386a", "t": 75.884, "path": [], "event": "turn_end", "elapsed_s": 75.884, "status": "completed"}
+{"turn": "6c949ae6c50c", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T14:58:22Z"}
+{"turn": "6c949ae6c50c", "t": 0.019, "path": ["classify"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.072, "path": ["classify"], "event": "end", "elapsed_s": 0.053, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.416, "path": ["resolve"], "event": "end", "elapsed_s": 0.192, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 0.416, "path": ["seat"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.431, "path": ["seat", "round"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.445, "path": ["seat", "round", 1, "spec"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.494, "path": ["seat", "round", 1, "spec"], "event": "end", "elapsed_s": 0.049, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 0.547, "path": ["seat", "round", 1, "route"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.575, "path": ["seat", "round", 1, "route"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 0.648, "path": ["seat", "round", 1, "dispatch"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.668, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 0.684, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 18.805, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "end", "elapsed_s": 18.121, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 18.806, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "end", "elapsed_s": 18.138, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 18.807, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 18.826, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 86.75, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 67.924, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 86.751, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 94.579, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 7.827, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 94.579, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 111.756, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 17.176, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 111.757, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "end", "elapsed_s": 92.95, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 111.757, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 111.803, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "end", "elapsed_s": 0.046, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 111.858, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.28, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "end", "elapsed_s": 0.422, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.281, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.314, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "end", "elapsed_s": 0.034, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.383, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.413, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.485, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.531, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.587, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.617, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.69, "path": ["seat", "round", 1, "dispatch"], "event": "end", "elapsed_s": 112.043, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.691, "path": ["seat", "round", 1, "unwrap"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.724, "path": ["seat", "round", 1, "unwrap"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.794, "path": ["seat", "round"], "event": "end", "elapsed_s": 112.363, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.796, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 112.824, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.898, "path": ["seat"], "event": "end", "elapsed_s": 112.482, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 112.9, "path": ["seat_contract"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 113.134, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.234, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 113.135, "path": ["shape"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 113.167, "path": ["shape"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 113.237, "path": ["form_gate"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 113.265, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 113.338, "path": ["emit"], "event": "start"}
+{"turn": "6c949ae6c50c", "t": 113.366, "path": ["emit"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "6c949ae6c50c", "t": 113.444, "path": [], "event": "turn_end", "elapsed_s": 113.444, "status": "completed"}
+{"turn": "e2fe3b09648e", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:00:19Z"}
+{"turn": "e2fe3b09648e", "t": 0.019, "path": ["classify"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 0.073, "path": ["classify"], "event": "end", "elapsed_s": 0.054, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 0.224, "path": ["resolve"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 0.401, "path": ["resolve"], "event": "end", "elapsed_s": 0.177, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 0.402, "path": ["seat"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 0.417, "path": ["seat", "explainer"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 4.535, "path": ["seat", "explainer"], "event": "end", "elapsed_s": 4.119, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.536, "path": ["seat"], "event": "end", "elapsed_s": 4.134, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.536, "path": ["seat_contract"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 4.677, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.141, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.677, "path": ["shape"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 4.705, "path": ["shape"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.78, "path": ["form_gate"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 4.808, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.882, "path": ["emit"], "event": "start"}
+{"turn": "e2fe3b09648e", "t": 4.913, "path": ["emit"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "e2fe3b09648e", "t": 4.986, "path": [], "event": "turn_end", "elapsed_s": 4.986, "status": "completed"}
+{"turn": "98d577643d68", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:00:26Z"}
+{"turn": "98d577643d68", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "98d577643d68", "t": 0.069, "path": ["classify"], "event": "end", "elapsed_s": 0.051, "status": "success"}
+{"turn": "98d577643d68", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "98d577643d68", "t": 0.404, "path": ["resolve"], "event": "end", "elapsed_s": 0.181, "status": "success"}
+{"turn": "98d577643d68", "t": 0.404, "path": ["seat"], "event": "start"}
+{"turn": "98d577643d68", "t": 0.419, "path": ["seat", "round"], "event": "start"}
+{"turn": "98d577643d68", "t": 0.433, "path": ["seat", "round", 1, "test_writer"], "event": "start"}
+{"turn": "98d577643d68", "t": 0.448, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "start"}
+{"turn": "98d577643d68", "t": 22.31, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "end", "elapsed_s": 21.862, "status": "success"}
+{"turn": "98d577643d68", "t": 22.311, "path": ["seat", "round", 1, "test_writer"], "event": "end", "elapsed_s": 21.878, "status": "success"}
+{"turn": "98d577643d68", "t": 22.312, "path": ["seat", "round", 1, "gather"], "event": "start"}
+{"turn": "98d577643d68", "t": 22.362, "path": ["seat", "round", 1, "gather"], "event": "end", "elapsed_s": 0.051, "status": "success"}
+{"turn": "98d577643d68", "t": 22.414, "path": ["seat", "round", 1, "executor"], "event": "start"}
+{"turn": "98d577643d68", "t": 22.844, "path": ["seat", "round", 1, "executor"], "event": "end", "elapsed_s": 0.43, "status": "success"}
+{"turn": "98d577643d68", "t": 22.844, "path": ["seat", "round", 1, "judge"], "event": "start"}
+{"turn": "98d577643d68", "t": 22.878, "path": ["seat", "round", 1, "judge"], "event": "end", "elapsed_s": 0.034, "status": "success"}
+{"turn": "98d577643d68", "t": 22.947, "path": ["seat", "round", 1, "accept_gate"], "event": "start"}
+{"turn": "98d577643d68", "t": 22.98, "path": ["seat", "round", 1, "accept_gate"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "98d577643d68", "t": 23.048, "path": ["seat", "round", 1, "envelope"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.078, "path": ["seat", "round", 1, "envelope"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "98d577643d68", "t": 23.15, "path": ["seat", "round"], "event": "end", "elapsed_s": 22.731, "status": "success"}
+{"turn": "98d577643d68", "t": 23.151, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.176, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.026, "status": "success"}
+{"turn": "98d577643d68", "t": 23.251, "path": ["seat"], "event": "end", "elapsed_s": 22.847, "status": "success"}
+{"turn": "98d577643d68", "t": 23.252, "path": ["seat_contract"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.426, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.174, "status": "success"}
+{"turn": "98d577643d68", "t": 23.426, "path": ["shape"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.455, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "98d577643d68", "t": 23.527, "path": ["form_gate"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.558, "path": ["form_gate"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "98d577643d68", "t": 23.629, "path": ["emit"], "event": "start"}
+{"turn": "98d577643d68", "t": 23.691, "path": ["emit"], "event": "end", "elapsed_s": 0.063, "status": "success"}
+{"turn": "98d577643d68", "t": 23.735, "path": [], "event": "turn_end", "elapsed_s": 23.735, "status": "completed"}
+{"turn": "83a83bc66a5a", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:00:53Z"}
+{"turn": "83a83bc66a5a", "t": 0.019, "path": ["classify"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.08, "path": ["classify"], "event": "end", "elapsed_s": 0.06, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.224, "path": ["resolve"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.414, "path": ["resolve"], "event": "end", "elapsed_s": 0.191, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.415, "path": ["seat"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.429, "path": ["seat", "echo"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.45, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.021, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.531, "path": ["seat"], "event": "end", "elapsed_s": 0.117, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.532, "path": ["seat_contract"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.675, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.143, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.675, "path": ["shape"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.704, "path": ["shape"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.777, "path": ["form_gate"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.805, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.88, "path": ["emit"], "event": "start"}
+{"turn": "83a83bc66a5a", "t": 0.91, "path": ["emit"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "83a83bc66a5a", "t": 0.983, "path": [], "event": "turn_end", "elapsed_s": 0.983, "status": "completed"}
+{"turn": "b8581ed57b47", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:00:57Z"}
+{"turn": "b8581ed57b47", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.072, "path": ["classify"], "event": "end", "elapsed_s": 0.054, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.221, "path": ["resolve"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.403, "path": ["resolve"], "event": "end", "elapsed_s": 0.182, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.404, "path": ["seat"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.418, "path": ["seat", "echo"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.44, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.023, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.52, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.52, "path": ["seat_contract"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.672, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.152, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.673, "path": ["shape"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.702, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.775, "path": ["form_gate"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.803, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.878, "path": ["emit"], "event": "start"}
+{"turn": "b8581ed57b47", "t": 0.907, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "b8581ed57b47", "t": 0.981, "path": [], "event": "turn_end", "elapsed_s": 0.981, "status": "completed"}
+{"turn": "f942aee13368", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:00:58Z"}
+{"turn": "f942aee13368", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.069, "path": ["classify"], "event": "end", "elapsed_s": 0.051, "status": "success"}
+{"turn": "f942aee13368", "t": 0.222, "path": ["resolve"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.407, "path": ["resolve"], "event": "end", "elapsed_s": 0.184, "status": "success"}
+{"turn": "f942aee13368", "t": 0.407, "path": ["seat"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.425, "path": ["seat", "round"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.44, "path": ["seat", "round", 1, "spec"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.497, "path": ["seat", "round", 1, "spec"], "event": "end", "elapsed_s": 0.057, "status": "success"}
+{"turn": "f942aee13368", "t": 0.543, "path": ["seat", "round", 1, "route"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.573, "path": ["seat", "round", 1, "route"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "f942aee13368", "t": 0.644, "path": ["seat", "round", 1, "dispatch"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.664, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "start"}
+{"turn": "f942aee13368", "t": 0.68, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "start"}
+{"turn": "f942aee13368", "t": 22.126, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "end", "elapsed_s": 21.447, "status": "success"}
+{"turn": "f942aee13368", "t": 22.127, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "end", "elapsed_s": 21.463, "status": "success"}
+{"turn": "f942aee13368", "t": 22.128, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "start"}
+{"turn": "f942aee13368", "t": 22.145, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "f942aee13368", "t": 72.031, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 49.886, "status": "success"}
+{"turn": "f942aee13368", "t": 72.032, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "f942aee13368", "t": 86.224, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 14.192, "status": "success"}
+{"turn": "f942aee13368", "t": 86.226, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "f942aee13368", "t": 116.356, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 30.131, "status": "success"}
+{"turn": "f942aee13368", "t": 116.357, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "end", "elapsed_s": 94.23, "status": "success"}
+{"turn": "f942aee13368", "t": 116.358, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "start"}
+{"turn": "f942aee13368", "t": 116.403, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "f942aee13368", "t": 116.461, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "start"}
+{"turn": "f942aee13368", "t": 116.923, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "end", "elapsed_s": 0.462, "status": "success"}
+{"turn": "f942aee13368", "t": 116.923, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "start"}
+{"turn": "f942aee13368", "t": 116.958, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "end", "elapsed_s": 0.035, "status": "success"}
+{"turn": "f942aee13368", "t": 117.025, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.055, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "f942aee13368", "t": 117.127, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.172, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "f942aee13368", "t": 117.229, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.26, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "f942aee13368", "t": 117.332, "path": ["seat", "round", 1, "dispatch"], "event": "end", "elapsed_s": 116.688, "status": "success"}
+{"turn": "f942aee13368", "t": 117.333, "path": ["seat", "round", 1, "unwrap"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.363, "path": ["seat", "round", 1, "unwrap"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "f942aee13368", "t": 117.434, "path": ["seat", "round"], "event": "end", "elapsed_s": 117.009, "status": "success"}
+{"turn": "f942aee13368", "t": 117.435, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.457, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.022, "status": "success"}
+{"turn": "f942aee13368", "t": 117.535, "path": ["seat"], "event": "end", "elapsed_s": 117.128, "status": "success"}
+{"turn": "f942aee13368", "t": 117.537, "path": ["seat_contract"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.716, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.179, "status": "success"}
+{"turn": "f942aee13368", "t": 117.717, "path": ["shape"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.748, "path": ["shape"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "f942aee13368", "t": 117.819, "path": ["form_gate"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.848, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "f942aee13368", "t": 117.921, "path": ["emit"], "event": "start"}
+{"turn": "f942aee13368", "t": 117.947, "path": ["emit"], "event": "end", "elapsed_s": 0.026, "status": "success"}
+{"turn": "f942aee13368", "t": 118.026, "path": [], "event": "turn_end", "elapsed_s": 118.026, "status": "completed"}
+{"turn": "9a14508f84a9", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:02:59Z"}
+{"turn": "9a14508f84a9", "t": 0.019, "path": ["classify"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.071, "path": ["classify"], "event": "end", "elapsed_s": 0.052, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.42, "path": ["resolve"], "event": "end", "elapsed_s": 0.197, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.421, "path": ["seat"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.435, "path": ["seat", "echo"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.46, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.024, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.537, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.537, "path": ["seat_contract"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.673, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.135, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.673, "path": ["shape"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.704, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.775, "path": ["form_gate"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.802, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.875, "path": ["emit"], "event": "start"}
+{"turn": "9a14508f84a9", "t": 0.905, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "9a14508f84a9", "t": 0.979, "path": [], "event": "turn_end", "elapsed_s": 0.979, "status": "completed"}
+{"turn": "4711025b867c", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:03:00Z"}
+{"turn": "4711025b867c", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.069, "path": ["classify"], "event": "end", "elapsed_s": 0.051, "status": "success"}
+{"turn": "4711025b867c", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.408, "path": ["resolve"], "event": "end", "elapsed_s": 0.186, "status": "success"}
+{"turn": "4711025b867c", "t": 0.409, "path": ["seat"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.426, "path": ["seat", "round"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.441, "path": ["seat", "round", 1, "spec"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.816, "path": ["seat", "round", 1, "spec"], "event": "end", "elapsed_s": 0.376, "status": "success"}
+{"turn": "4711025b867c", "t": 0.817, "path": ["seat", "round", 1, "route"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.845, "path": ["seat", "round", 1, "route"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "4711025b867c", "t": 0.918, "path": ["seat", "round", 1, "dispatch"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.939, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 0.954, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 25.51, "path": ["seat", "round", 1, "dispatch", "test_writer", "test_writer"], "event": "end", "elapsed_s": 24.556, "status": "success"}
+{"turn": "4711025b867c", "t": 25.512, "path": ["seat", "round", 1, "dispatch", "test_writer"], "event": "end", "elapsed_s": 24.574, "status": "success"}
+{"turn": "4711025b867c", "t": 25.513, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 25.555, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "4711025b867c", "t": 141.655, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 116.1, "status": "success"}
+{"turn": "4711025b867c", "t": 141.656, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "4711025b867c", "t": 153.957, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 12.301, "status": "success"}
+{"turn": "4711025b867c", "t": 153.958, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "4711025b867c", "t": 173.971, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 20.013, "status": "success"}
+{"turn": "4711025b867c", "t": 173.972, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "end", "elapsed_s": 148.459, "status": "success"}
+{"turn": "4711025b867c", "t": 173.973, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.016, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "end", "elapsed_s": 0.044, "status": "success"}
+{"turn": "4711025b867c", "t": 174.075, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.519, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "end", "elapsed_s": 0.444, "status": "success"}
+{"turn": "4711025b867c", "t": 174.52, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.554, "path": ["seat", "round", 1, "dispatch", "judge"], "event": "end", "elapsed_s": 0.034, "status": "success"}
+{"turn": "4711025b867c", "t": 174.621, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.654, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "4711025b867c", "t": 174.723, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.768, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "4711025b867c", "t": 174.825, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.856, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "4711025b867c", "t": 174.928, "path": ["seat", "round", 1, "dispatch"], "event": "end", "elapsed_s": 174.01, "status": "success"}
+{"turn": "4711025b867c", "t": 174.929, "path": ["seat", "round", 1, "unwrap"], "event": "start"}
+{"turn": "4711025b867c", "t": 174.961, "path": ["seat", "round", 1, "unwrap"], "event": "end", "elapsed_s": 0.032, "status": "success"}
+{"turn": "4711025b867c", "t": 175.051, "path": ["seat", "round", 2, "spec"], "event": "start"}
+{"turn": "4711025b867c", "t": 175.103, "path": ["seat", "round", 2, "spec"], "event": "end", "elapsed_s": 0.052, "status": "success"}
+{"turn": "4711025b867c", "t": 175.154, "path": ["seat", "round", 2, "route"], "event": "start"}
+{"turn": "4711025b867c", "t": 175.182, "path": ["seat", "round", 2, "route"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "4711025b867c", "t": 175.254, "path": ["seat", "round", 2, "dispatch"], "event": "start"}
+{"turn": "4711025b867c", "t": 175.275, "path": ["seat", "round", 2, "dispatch", "test_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 175.29, "path": ["seat", "round", 2, "dispatch", "test_writer", "test_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 203.648, "path": ["seat", "round", 2, "dispatch", "test_writer", "test_writer"], "event": "end", "elapsed_s": 28.357, "status": "success"}
+{"turn": "4711025b867c", "t": 203.649, "path": ["seat", "round", 2, "dispatch", "test_writer"], "event": "end", "elapsed_s": 28.374, "status": "success"}
+{"turn": "4711025b867c", "t": 203.65, "path": ["seat", "round", 2, "dispatch", "code_writer"], "event": "start"}
+{"turn": "4711025b867c", "t": 203.67, "path": ["seat", "round", 2, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "4711025b867c", "t": 312.441, "path": ["seat", "round", 2, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 108.771, "status": "success"}
+{"turn": "4711025b867c", "t": 312.443, "path": ["seat", "round", 2, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "4711025b867c", "t": 328.393, "path": ["seat", "round", 2, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 15.951, "status": "success"}
+{"turn": "4711025b867c", "t": 328.394, "path": ["seat", "round", 2, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "4711025b867c", "t": 352.646, "path": ["seat", "round", 2, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 24.252, "status": "success"}
+{"turn": "4711025b867c", "t": 352.647, "path": ["seat", "round", 2, "dispatch", "code_writer"], "event": "end", "elapsed_s": 148.997, "status": "success"}
+{"turn": "4711025b867c", "t": 352.647, "path": ["seat", "round", 2, "dispatch", "gather"], "event": "start"}
+{"turn": "4711025b867c", "t": 352.691, "path": ["seat", "round", 2, "dispatch", "gather"], "event": "end", "elapsed_s": 0.043, "status": "success"}
+{"turn": "4711025b867c", "t": 352.75, "path": ["seat", "round", 2, "dispatch", "executor"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.451, "path": ["seat", "round", 2, "dispatch", "executor"], "event": "end", "elapsed_s": 0.701, "status": "success"}
+{"turn": "4711025b867c", "t": 353.452, "path": ["seat", "round", 2, "dispatch", "judge"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.487, "path": ["seat", "round", 2, "dispatch", "judge"], "event": "end", "elapsed_s": 0.035, "status": "success"}
+{"turn": "4711025b867c", "t": 353.554, "path": ["seat", "round", 2, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.586, "path": ["seat", "round", 2, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "4711025b867c", "t": 353.656, "path": ["seat", "round", 2, "dispatch", "companion"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.7, "path": ["seat", "round", 2, "dispatch", "companion"], "event": "end", "elapsed_s": 0.044, "status": "success"}
+{"turn": "4711025b867c", "t": 353.759, "path": ["seat", "round", 2, "dispatch", "envelope"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.788, "path": ["seat", "round", 2, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "4711025b867c", "t": 353.861, "path": ["seat", "round", 2, "dispatch"], "event": "end", "elapsed_s": 178.607, "status": "success"}
+{"turn": "4711025b867c", "t": 353.863, "path": ["seat", "round", 2, "unwrap"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.893, "path": ["seat", "round", 2, "unwrap"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "4711025b867c", "t": 353.966, "path": ["seat", "round"], "event": "end", "elapsed_s": 353.54, "status": "success"}
+{"turn": "4711025b867c", "t": 353.968, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "4711025b867c", "t": 353.992, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.024, "status": "success"}
+{"turn": "4711025b867c", "t": 354.07, "path": ["seat"], "event": "end", "elapsed_s": 353.661, "status": "success"}
+{"turn": "4711025b867c", "t": 354.072, "path": ["seat_contract"], "event": "start"}
+{"turn": "4711025b867c", "t": 354.267, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.195, "status": "success"}
+{"turn": "4711025b867c", "t": 354.268, "path": ["shape"], "event": "start"}
+{"turn": "4711025b867c", "t": 354.297, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "4711025b867c", "t": 354.37, "path": ["form_gate"], "event": "start"}
+{"turn": "4711025b867c", "t": 354.399, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "4711025b867c", "t": 354.473, "path": ["emit"], "event": "start"}
+{"turn": "4711025b867c", "t": 354.505, "path": ["emit"], "event": "end", "elapsed_s": 0.032, "status": "success"}
+{"turn": "4711025b867c", "t": 354.578, "path": [], "event": "turn_end", "elapsed_s": 354.578, "status": "completed"}
+{"turn": "8893b83b5abc", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:08:58Z"}
+{"turn": "8893b83b5abc", "t": 0.02, "path": ["classify"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.075, "path": ["classify"], "event": "end", "elapsed_s": 0.054, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.225, "path": ["resolve"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.408, "path": ["resolve"], "event": "end", "elapsed_s": 0.183, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.409, "path": ["seat"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.423, "path": ["seat", "echo"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.443, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.021, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.525, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.526, "path": ["seat_contract"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.658, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.132, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.658, "path": ["shape"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.686, "path": ["shape"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.761, "path": ["form_gate"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.791, "path": ["form_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.863, "path": ["emit"], "event": "start"}
+{"turn": "8893b83b5abc", "t": 0.891, "path": ["emit"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "8893b83b5abc", "t": 0.967, "path": [], "event": "turn_end", "elapsed_s": 0.967, "status": "completed"}
+{"turn": "741235751abf", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:08:59Z"}
+{"turn": "741235751abf", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "741235751abf", "t": 0.068, "path": ["classify"], "event": "end", "elapsed_s": 0.05, "status": "success"}
+{"turn": "741235751abf", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "741235751abf", "t": 0.408, "path": ["resolve"], "event": "end", "elapsed_s": 0.185, "status": "success"}
+{"turn": "741235751abf", "t": 0.408, "path": ["seat"], "event": "start"}
+{"turn": "741235751abf", "t": 0.424, "path": ["seat", "round"], "event": "start"}
+{"turn": "741235751abf", "t": 0.438, "path": ["seat", "round", 1, "test_writer"], "event": "start"}
+{"turn": "741235751abf", "t": 0.453, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "start"}
+{"turn": "741235751abf", "t": 24.414, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "end", "elapsed_s": 23.961, "status": "success"}
+{"turn": "741235751abf", "t": 24.417, "path": ["seat", "round", 1, "test_writer"], "event": "end", "elapsed_s": 23.979, "status": "success"}
+{"turn": "741235751abf", "t": 24.418, "path": ["seat", "round", 1, "gather"], "event": "start"}
+{"turn": "741235751abf", "t": 24.459, "path": ["seat", "round", 1, "gather"], "event": "end", "elapsed_s": 0.041, "status": "success"}
+{"turn": "741235751abf", "t": 24.52, "path": ["seat", "round", 1, "executor"], "event": "start"}
+{"turn": "741235751abf", "t": 25.162, "path": ["seat", "round", 1, "executor"], "event": "end", "elapsed_s": 0.642, "status": "success"}
+{"turn": "741235751abf", "t": 25.163, "path": ["seat", "round", 1, "judge"], "event": "start"}
+{"turn": "741235751abf", "t": 25.222, "path": ["seat", "round", 1, "judge"], "event": "end", "elapsed_s": 0.059, "status": "success"}
+{"turn": "741235751abf", "t": 25.265, "path": ["seat", "round", 1, "accept_gate"], "event": "start"}
+{"turn": "741235751abf", "t": 25.325, "path": ["seat", "round", 1, "accept_gate"], "event": "end", "elapsed_s": 0.06, "status": "success"}
+{"turn": "741235751abf", "t": 25.368, "path": ["seat", "round", 1, "envelope"], "event": "start"}
+{"turn": "741235751abf", "t": 25.413, "path": ["seat", "round", 1, "envelope"], "event": "end", "elapsed_s": 0.045, "status": "success"}
+{"turn": "741235751abf", "t": 25.472, "path": ["seat", "round"], "event": "end", "elapsed_s": 25.048, "status": "success"}
+{"turn": "741235751abf", "t": 25.473, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "741235751abf", "t": 25.519, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.046, "status": "success"}
+{"turn": "741235751abf", "t": 25.575, "path": ["seat"], "event": "end", "elapsed_s": 25.167, "status": "success"}
+{"turn": "741235751abf", "t": 25.576, "path": ["seat_contract"], "event": "start"}
+{"turn": "741235751abf", "t": 25.772, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.196, "status": "success"}
+{"turn": "741235751abf", "t": 25.773, "path": ["shape"], "event": "start"}
+{"turn": "741235751abf", "t": 25.808, "path": ["shape"], "event": "end", "elapsed_s": 0.035, "status": "success"}
+{"turn": "741235751abf", "t": 25.876, "path": ["form_gate"], "event": "start"}
+{"turn": "741235751abf", "t": 25.906, "path": ["form_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "741235751abf", "t": 25.978, "path": ["emit"], "event": "start"}
+{"turn": "741235751abf", "t": 26.008, "path": ["emit"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "741235751abf", "t": 26.083, "path": [], "event": "turn_end", "elapsed_s": 26.083, "status": "completed"}
+{"turn": "c618dcfa2285", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:28Z"}
+{"turn": "c618dcfa2285", "t": 0.019, "path": ["classify"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.077, "path": ["classify"], "event": "end", "elapsed_s": 0.058, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.224, "path": ["resolve"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.407, "path": ["resolve"], "event": "end", "elapsed_s": 0.183, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.408, "path": ["seat"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.422, "path": ["seat", "echo"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.444, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.022, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.524, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.525, "path": ["seat_contract"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.667, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.142, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.667, "path": ["shape"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.696, "path": ["shape"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.768, "path": ["form_gate"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.796, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.868, "path": ["emit"], "event": "start"}
+{"turn": "c618dcfa2285", "t": 0.905, "path": ["emit"], "event": "end", "elapsed_s": 0.037, "status": "success"}
+{"turn": "c618dcfa2285", "t": 0.972, "path": [], "event": "turn_end", "elapsed_s": 0.972, "status": "completed"}
+{"turn": "3573e23d54f9", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:29Z"}
+{"turn": "3573e23d54f9", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.068, "path": ["classify"], "event": "end", "elapsed_s": 0.05, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.418, "path": ["resolve"], "event": "end", "elapsed_s": 0.196, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.419, "path": ["seat"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.433, "path": ["seat", "echo"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.458, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.025, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.536, "path": ["seat"], "event": "end", "elapsed_s": 0.117, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.536, "path": ["seat_contract"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.673, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.136, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.673, "path": ["shape"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.702, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.775, "path": ["form_gate"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.804, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.878, "path": ["emit"], "event": "start"}
+{"turn": "3573e23d54f9", "t": 0.908, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "3573e23d54f9", "t": 0.981, "path": [], "event": "turn_end", "elapsed_s": 0.981, "status": "completed"}
+{"turn": "6c6ec7ca46a9", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:33Z"}
+{"turn": "6c6ec7ca46a9", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 0.074, "path": ["classify"], "event": "end", "elapsed_s": 0.056, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 0.41, "path": ["resolve"], "event": "end", "elapsed_s": 0.187, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 0.411, "path": ["seat"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 0.425, "path": ["seat", "explainer"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 11.411, "path": ["seat", "explainer"], "event": "end", "elapsed_s": 10.986, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.412, "path": ["seat"], "event": "end", "elapsed_s": 11.001, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.412, "path": ["seat_contract"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 11.579, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.167, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.579, "path": ["shape"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 11.608, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.681, "path": ["form_gate"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 11.711, "path": ["form_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.783, "path": ["emit"], "event": "start"}
+{"turn": "6c6ec7ca46a9", "t": 11.811, "path": ["emit"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "6c6ec7ca46a9", "t": 11.888, "path": [], "event": "turn_end", "elapsed_s": 11.888, "status": "completed"}
+{"turn": "14e11009f1d0", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:48Z"}
+{"turn": "14e11009f1d0", "t": 0.02, "path": ["classify"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.078, "path": ["classify"], "event": "end", "elapsed_s": 0.058, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.224, "path": ["resolve"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.411, "path": ["resolve"], "event": "end", "elapsed_s": 0.187, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.411, "path": ["seat"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.425, "path": ["seat", "echo"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.446, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.02, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.528, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.528, "path": ["seat_contract"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.665, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.137, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.666, "path": ["shape"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.696, "path": ["shape"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.768, "path": ["form_gate"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.794, "path": ["form_gate"], "event": "end", "elapsed_s": 0.026, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.87, "path": ["emit"], "event": "start"}
+{"turn": "14e11009f1d0", "t": 0.899, "path": ["emit"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "14e11009f1d0", "t": 0.971, "path": [], "event": "turn_end", "elapsed_s": 0.971, "status": "completed"}
+{"turn": "b294ace923eb", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:49Z"}
+{"turn": "b294ace923eb", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.07, "path": ["classify"], "event": "end", "elapsed_s": 0.052, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.222, "path": ["resolve"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.411, "path": ["resolve"], "event": "end", "elapsed_s": 0.189, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.412, "path": ["seat"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.427, "path": ["seat", "verdict"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.454, "path": ["seat", "verdict"], "event": "end", "elapsed_s": 0.027, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.529, "path": ["seat"], "event": "end", "elapsed_s": 0.117, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.53, "path": ["seat_contract"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.68, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.15, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.681, "path": ["shape"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.711, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.783, "path": ["form_gate"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.81, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.885, "path": ["emit"], "event": "start"}
+{"turn": "b294ace923eb", "t": 0.915, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "b294ace923eb", "t": 0.989, "path": [], "event": "turn_end", "elapsed_s": 0.989, "status": "completed"}
+{"turn": "96119cda3c34", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:53Z"}
+{"turn": "96119cda3c34", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.072, "path": ["classify"], "event": "end", "elapsed_s": 0.053, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.41, "path": ["resolve"], "event": "end", "elapsed_s": 0.188, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.411, "path": ["seat"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.426, "path": ["seat", "echo"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.448, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.022, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.526, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.527, "path": ["seat_contract"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.659, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.132, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.66, "path": ["shape"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.688, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.762, "path": ["form_gate"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.79, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.864, "path": ["emit"], "event": "start"}
+{"turn": "96119cda3c34", "t": 0.897, "path": ["emit"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "96119cda3c34", "t": 0.969, "path": [], "event": "turn_end", "elapsed_s": 0.969, "status": "completed"}
+{"turn": "3f1a23d6fbb5", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:54Z"}
+{"turn": "3f1a23d6fbb5", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.068, "path": ["classify"], "event": "end", "elapsed_s": 0.051, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.412, "path": ["resolve"], "event": "end", "elapsed_s": 0.189, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.413, "path": ["seat"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.427, "path": ["seat", "echo"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.447, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.021, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.529, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.529, "path": ["seat_contract"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.664, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.135, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.664, "path": ["shape"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.694, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.767, "path": ["form_gate"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.796, "path": ["form_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.869, "path": ["emit"], "event": "start"}
+{"turn": "3f1a23d6fbb5", "t": 0.899, "path": ["emit"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "3f1a23d6fbb5", "t": 0.972, "path": [], "event": "turn_end", "elapsed_s": 0.972, "status": "completed"}
+{"turn": "ec458e7a11b6", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:09:55Z"}
+{"turn": "ec458e7a11b6", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 0.068, "path": ["classify"], "event": "end", "elapsed_s": 0.05, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 0.221, "path": ["resolve"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 0.404, "path": ["resolve"], "event": "end", "elapsed_s": 0.183, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 0.405, "path": ["seat"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 0.419, "path": ["seat", "round"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 0.434, "path": ["seat", "round", 1, "test_writer"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 0.448, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 23.931, "path": ["seat", "round", 1, "test_writer", "test_writer"], "event": "end", "elapsed_s": 23.483, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 23.934, "path": ["seat", "round", 1, "test_writer"], "event": "end", "elapsed_s": 23.5, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 23.935, "path": ["seat", "round", 1, "gather"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 23.973, "path": ["seat", "round", 1, "gather"], "event": "end", "elapsed_s": 0.039, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.035, "path": ["seat", "round", 1, "executor"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 24.456, "path": ["seat", "round", 1, "executor"], "event": "end", "elapsed_s": 0.421, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.457, "path": ["seat", "round", 1, "judge"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 24.491, "path": ["seat", "round", 1, "judge"], "event": "end", "elapsed_s": 0.034, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.559, "path": ["seat", "round", 1, "accept_gate"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 24.601, "path": ["seat", "round", 1, "accept_gate"], "event": "end", "elapsed_s": 0.042, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.661, "path": ["seat", "round", 1, "envelope"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 24.693, "path": ["seat", "round", 1, "envelope"], "event": "end", "elapsed_s": 0.032, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.764, "path": ["seat", "round"], "event": "end", "elapsed_s": 24.345, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.765, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 24.794, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.867, "path": ["seat"], "event": "end", "elapsed_s": 24.463, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 24.868, "path": ["seat_contract"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 25.048, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.18, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 25.049, "path": ["shape"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 25.078, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 25.151, "path": ["form_gate"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 25.18, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 25.253, "path": ["emit"], "event": "start"}
+{"turn": "ec458e7a11b6", "t": 25.284, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "ec458e7a11b6", "t": 25.359, "path": [], "event": "turn_end", "elapsed_s": 25.359, "status": "completed"}
+{"turn": "2c38722dc420", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:10:23Z"}
+{"turn": "2c38722dc420", "t": 0.022, "path": ["classify"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.081, "path": ["classify"], "event": "end", "elapsed_s": 0.059, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.227, "path": ["resolve"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.408, "path": ["resolve"], "event": "end", "elapsed_s": 0.181, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.408, "path": ["seat"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.422, "path": ["seat", "echo"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.443, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.021, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.524, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.525, "path": ["seat_contract"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.665, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.14, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.666, "path": ["shape"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.696, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.768, "path": ["form_gate"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.796, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.87, "path": ["emit"], "event": "start"}
+{"turn": "2c38722dc420", "t": 0.9, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "2c38722dc420", "t": 0.974, "path": [], "event": "turn_end", "elapsed_s": 0.974, "status": "completed"}
+{"turn": "47dbaba89be7", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:10:25Z"}
+{"turn": "47dbaba89be7", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.076, "path": ["classify"], "event": "end", "elapsed_s": 0.057, "status": "success"}
+{"turn": "47dbaba89be7", "t": 0.222, "path": ["resolve"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.416, "path": ["resolve"], "event": "end", "elapsed_s": 0.193, "status": "success"}
+{"turn": "47dbaba89be7", "t": 0.416, "path": ["seat"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.432, "path": ["seat", "round"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.446, "path": ["seat", "round", 1, "spec"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.745, "path": ["seat", "round", 1, "spec"], "event": "end", "elapsed_s": 0.299, "status": "success"}
+{"turn": "47dbaba89be7", "t": 0.746, "path": ["seat", "round", 1, "route"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.773, "path": ["seat", "round", 1, "route"], "event": "end", "elapsed_s": 0.027, "status": "success"}
+{"turn": "47dbaba89be7", "t": 0.847, "path": ["seat", "round", 1, "dispatch"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.867, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 0.883, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 27.957, "path": ["seat", "round", 1, "dispatch", "code_writer", "coder"], "event": "end", "elapsed_s": 27.074, "status": "success"}
+{"turn": "47dbaba89be7", "t": 27.959, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 35.915, "path": ["seat", "round", 1, "dispatch", "code_writer", "critic"], "event": "end", "elapsed_s": 7.957, "status": "success"}
+{"turn": "47dbaba89be7", "t": 35.916, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 46.429, "path": ["seat", "round", 1, "dispatch", "code_writer", "synthesizer"], "event": "end", "elapsed_s": 10.513, "status": "success"}
+{"turn": "47dbaba89be7", "t": 46.43, "path": ["seat", "round", 1, "dispatch", "code_writer"], "event": "end", "elapsed_s": 45.563, "status": "success"}
+{"turn": "47dbaba89be7", "t": 46.43, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 46.473, "path": ["seat", "round", 1, "dispatch", "gather"], "event": "end", "elapsed_s": 0.043, "status": "success"}
+{"turn": "47dbaba89be7", "t": 46.533, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 46.964, "path": ["seat", "round", 1, "dispatch", "executor"], "event": "end", "elapsed_s": 0.43, "status": "success"}
+{"turn": "47dbaba89be7", "t": 46.964, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 46.992, "path": ["seat", "round", 1, "dispatch", "accept_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.067, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.115, "path": ["seat", "round", 1, "dispatch", "companion"], "event": "end", "elapsed_s": 0.049, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.169, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.2, "path": ["seat", "round", 1, "dispatch", "envelope"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.272, "path": ["seat", "round", 1, "dispatch"], "event": "end", "elapsed_s": 46.425, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.272, "path": ["seat", "round", 1, "unwrap"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.304, "path": ["seat", "round", 1, "unwrap"], "event": "end", "elapsed_s": 0.031, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.375, "path": ["seat", "round"], "event": "end", "elapsed_s": 46.943, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.376, "path": ["seat", "unwrap"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.401, "path": ["seat", "unwrap"], "event": "end", "elapsed_s": 0.026, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.478, "path": ["seat"], "event": "end", "elapsed_s": 47.062, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.479, "path": ["seat_contract"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.658, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.18, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.659, "path": ["shape"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.688, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.761, "path": ["form_gate"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.79, "path": ["form_gate"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.863, "path": ["emit"], "event": "start"}
+{"turn": "47dbaba89be7", "t": 47.893, "path": ["emit"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "47dbaba89be7", "t": 47.967, "path": [], "event": "turn_end", "elapsed_s": 47.967, "status": "completed"}
+{"turn": "0d38e08da47d", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:11:13Z"}
+{"turn": "0d38e08da47d", "t": 0.021, "path": ["classify"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.075, "path": ["classify"], "event": "end", "elapsed_s": 0.054, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.225, "path": ["resolve"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.414, "path": ["resolve"], "event": "end", "elapsed_s": 0.19, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.415, "path": ["seat"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.429, "path": ["seat", "echo"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.45, "path": ["seat", "echo"], "event": "end", "elapsed_s": 0.021, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.531, "path": ["seat"], "event": "end", "elapsed_s": 0.116, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.532, "path": ["seat_contract"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.67, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.138, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.67, "path": ["shape"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.699, "path": ["shape"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.772, "path": ["form_gate"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.8, "path": ["form_gate"], "event": "end", "elapsed_s": 0.028, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.873, "path": ["emit"], "event": "start"}
+{"turn": "0d38e08da47d", "t": 0.9, "path": ["emit"], "event": "end", "elapsed_s": 0.027, "status": "success"}
+{"turn": "0d38e08da47d", "t": 0.976, "path": [], "event": "turn_end", "elapsed_s": 0.976, "status": "completed"}
+{"turn": "f9adc87f50f9", "t": 0.0, "path": [], "event": "turn_start", "ts": "2026-11-29T15:11:14Z"}
+{"turn": "f9adc87f50f9", "t": 0.018, "path": ["classify"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.07, "path": ["classify"], "event": "end", "elapsed_s": 0.052, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.223, "path": ["resolve"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.414, "path": ["resolve"], "event": "end", "elapsed_s": 0.191, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.415, "path": ["seat"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.43, "path": ["seat", "verdict"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.463, "path": ["seat", "verdict"], "event": "end", "elapsed_s": 0.033, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.532, "path": ["seat"], "event": "end", "elapsed_s": 0.117, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.532, "path": ["seat_contract"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.671, "path": ["seat_contract"], "event": "end", "elapsed_s": 0.138, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.671, "path": ["shape"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.701, "path": ["shape"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.772, "path": ["form_gate"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.802, "path": ["form_gate"], "event": "end", "elapsed_s": 0.03, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.875, "path": ["emit"], "event": "start"}
+{"turn": "f9adc87f50f9", "t": 0.904, "path": ["emit"], "event": "end", "elapsed_s": 0.029, "status": "success"}
+{"turn": "f9adc87f50f9", "t": 0.977, "path": [], "event": "turn_end", "elapsed_s": 0.977, "status": "completed"}

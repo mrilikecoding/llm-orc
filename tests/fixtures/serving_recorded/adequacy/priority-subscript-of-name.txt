@@ -1,0 +1,38 @@
+def test_add_todo_with_priority():
+    from todo.storage import TodoStore
+    store = TodoStore(":memory:")
+    todo = store.add("Buy milk", priority="high")
+    assert todo["priority"] == "high"
+
+def test_add_todo_with_default_priority():
+    from todo.storage import TodoStore
+    store = TodoStore(":memory:")
+    todo = store.add("Buy milk")
+    assert todo["priority"] == "medium"
+
+def test_list_todos_shows_priority():
+    from todo.storage import TodoStore
+    store = TodoStore(":memory:")
+    store.add("Buy milk", priority="low")
+    store.add("Pay bills", priority="high")
+    todos = store.list()
+    assert todos[0]["priority"] == "low"
+    assert todos[1]["priority"] == "high"
+
+def test_cli_add_with_priority():
+    import sys
+    from todo.cli import main
+    sys.argv = ["todo", "add", "Buy milk", "--priority", "medium"]
+    main()
+    # This test would require mocking the TodoStore to verify the priority was set
+    # However, the actual implementation details are not provided here
+
+def test_cli_list_shows_priority():
+    import sys
+    from todo.cli import main
+    sys.argv = ["todo", "add", "Buy milk", "--priority", "high"]
+    main()
+    sys.argv = ["todo", "list"]
+    main()
+    # This test would require capturing output to verify the priority is displayed
+    # However, the actual implementation details are not provided here

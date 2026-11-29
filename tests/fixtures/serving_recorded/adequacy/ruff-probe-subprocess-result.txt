@@ -1,0 +1,12 @@
+def test_ruff_check_runs_without_error():
+    import subprocess
+    result = subprocess.run(["ruff", "check", "."], capture_output=True, text=True)
+    assert result.returncode == 0, f"Ruff check failed with output: {result.stderr}"
+
+def test_ruff_check_reports_issues():
+    import subprocess
+    # Create a temporary file with a known linting issue
+    with open("test_bad_code.py", "w") as f:
+        f.write("print('Hello, world!')\n")
+    result = subprocess.run(["ruff", "check", "test_bad_code.py"], capture_output=True, text=True)
+    assert result.returncode == 1, f"Ruff check did not report issues: {result.stdout}"

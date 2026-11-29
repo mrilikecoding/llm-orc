@@ -1,0 +1,45 @@
+{
+ "turn": 13,
+ "files": [
+  "buggy.py",
+  "calc.py",
+  "metrics.py",
+  "storage.py",
+  "test_buggy.py",
+  "test_calc.py",
+  "test_metrics.py",
+  "test_todo.py",
+  "todo.py"
+ ],
+ "manifest": {
+  "buggy.py": "b79ec97f02bb4323d21b1180b054cf85d0859da4c37a6a08714b299e37c763a6",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "storage.py": "615709aff77074dd4c8cbc373b625cc58fd519be92fc3421fd74f2e96b5501c3",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_calc.py": "ad41b997042f49bd1633145587b312d697398a11e60cd8469b84cd7b6cab5807",
+  "test_metrics.py": "1f7ce7e62ad97fe5dc3fccb6e9b3c119eaba476c494b12a195dbc30e2da81883",
+  "test_todo.py": "c4cfa9ae2b65986c005add7e25f807885bfd1a87347e3677c5558e7fa2ece6ec",
+  "todo.py": "21310319a550fdf39ecd14720a0b5298cbcce997f99f1654ee613f3fd7a5821e"
+ },
+ "post_manifest": {
+  "buggy.py": "b79ec97f02bb4323d21b1180b054cf85d0859da4c37a6a08714b299e37c763a6",
+  "calc.py": "9b4886a7d55129066d955cc4d606da83bdcea42c883d1c3e4305711f9bedb7a4",
+  "metrics.py": "b1c829eadce845cd99f644c1a9c042053d04ac88c3a40e204e75fde59a713050",
+  "storage.py": "615709aff77074dd4c8cbc373b625cc58fd519be92fc3421fd74f2e96b5501c3",
+  "test_buggy.py": "fdf2354a945f96a905d9a321fe537de73777d489d9eceeea28f90620054bf6e9",
+  "test_calc.py": "ad41b997042f49bd1633145587b312d697398a11e60cd8469b84cd7b6cab5807",
+  "test_metrics.py": "1f7ce7e62ad97fe5dc3fccb6e9b3c119eaba476c494b12a195dbc30e2da81883",
+  "test_todo.py": "c4cfa9ae2b65986c005add7e25f807885bfd1a87347e3677c5558e7fa2ece6ec",
+  "todo.py": "21310319a550fdf39ecd14720a0b5298cbcce997f99f1654ee613f3fd7a5821e"
+ },
+ "suite": {
+  "rc": 0,
+  "tail": "..................                                                       [100%]\n18 passed in 0.02s"
+ },
+ "seeded": {
+  "rc": 0,
+  "tail": "..                                                                       [100%]\n2 passed in 0.00s"
+ },
+ "oracle": null
+}

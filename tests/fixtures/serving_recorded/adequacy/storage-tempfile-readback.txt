@@ -1,0 +1,37 @@
+from storage import save_todos, load_todos
+import json
+import os
+import tempfile
+
+def test_save_todos_writes_to_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as tmpfile:
+        save_todos(todos, tmpfile.name)
+        tmpfile.seek(0)
+        data = json.load(tmpfile)
+        assert data == ["Buy milk", "Walk dog"]
+
+def test_load_todos_reads_from_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as tmpfile:
+        json.dump(todos, tmpfile)
+        tmpfile.seek(0)
+        loaded = load_todos(tmpfile.name)
+        assert loaded == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_empty_list_for_nonexistent_file():
+    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as tmpfile:
+        os.remove(tmpfile.name)
+        loaded = load_todos(tmpfile.name)
+        assert loaded == []
+
+def test_save_todos_overwrites_existing_file():
+    todos = ["Buy milk"]
+    with tempfile.NamedTemporaryFile(mode="w+", delete=False) as tmpfile:
+        json.dump(todos, tmpfile)
+        tmpfile.seek(0)
+        new_todos = ["Walk dog"]
+        save_todos(new_todos, tmpfile.name)
+        tmpfile.seek(0)
+        data = json.load(tmpfile)
+        assert data == ["Walk dog"]

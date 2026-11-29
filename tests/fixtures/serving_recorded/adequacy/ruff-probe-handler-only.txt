@@ -1,0 +1,11 @@
+def test_ruff_check_runs_without_error():
+    try:
+        result = subprocess.run(["ruff", "check", "."], capture_output=True, text=True)
+    except FileNotFoundError:
+        assert False, "expected ruff to be available in the environment"
+
+def test_ruff_check_reports_issues():
+    try:
+        result = subprocess.run(["ruff", "check", "test_bad_code.py"], capture_output=True, text=True)
+    except FileNotFoundError:
+        assert False, "expected ruff to be available in the environment"

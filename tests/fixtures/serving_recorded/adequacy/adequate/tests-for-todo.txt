@@ -1,0 +1,37 @@
+from todo import add_todo, complete_todo
+def test_add_todo_appends_item():
+    todos = []
+    add_todo(todos, "Buy milk")
+    assert todos == ["Buy milk"]
+
+def test_add_todo_multiple_items():
+    todos = []
+    add_todo(todos, "Buy milk")
+    add_todo(todos, "Walk dog")
+    assert todos == ["Buy milk", "Walk dog"]
+
+def test_complete_todo_marks_item_done():
+    todos = ["Buy milk", "Walk dog"]
+    complete_todo(todos, 0)
+    assert todos == ["Buy milk (done)", "Walk dog"]
+
+def test_complete_todo_marks_second_item_done():
+    todos = ["Buy milk", "Walk dog"]
+    complete_todo(todos, 1)
+    assert todos == ["Buy milk", "Walk dog (done)"]
+
+def test_complete_todo_invalid_index_raises_error():
+    todos = ["Buy milk"]
+    try:
+        complete_todo(todos, 1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass
+
+def test_complete_todo_negative_index_raises_error():
+    todos = ["Buy milk"]
+    try:
+        complete_todo(todos, -1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass

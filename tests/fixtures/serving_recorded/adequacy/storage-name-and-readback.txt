@@ -1,0 +1,38 @@
+from storage import save_todos, load_todos
+import json
+import os
+import tempfile
+
+def test_save_todos_writes_to_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = os.path.join(tmpdir, "todos.json")
+        save_todos(todos, path)
+        with open(path, "r") as f:
+            data = json.load(f)
+        assert data == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_list_from_file():
+    todos = ["Buy milk", "Walk dog"]
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = os.path.join(tmpdir, "todos.json")
+        with open(path, "w") as f:
+            json.dump(todos, f)
+        loaded = load_todos(path)
+        assert loaded == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_empty_list_if_file_does_not_exist():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = os.path.join(tmpdir, "todos.json")
+        loaded = load_todos(path)
+        assert loaded == []
+
+def test_save_todos_overwrites_existing_file():
+    todos = ["Buy milk"]
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = os.path.join(tmpdir, "todos.json")
+        save_todos(todos, path)
+        save_todos(["Walk dog"], path)
+        with open(path, "r") as f:
+            data = json.load(f)
+        assert data == ["Walk dog"]

@@ -1,0 +1,35 @@
+import json
+
+from storage import save_todos, load_todos
+
+def test_load_todos_returns_empty_list_when_file_does_not_exist():
+    todos = load_todos("nonexistent_file.json")
+    assert todos == []
+
+def test_load_todos_returns_empty_list_when_file_is_empty():
+    with open("empty_file.json", "w") as f:
+        f.write("")
+    todos = load_todos("empty_file.json")
+    assert todos == []
+
+def test_load_todos_returns_parsed_json_when_valid():
+    with open("valid_file.json", "w") as f:
+        json.dump(["Buy milk", "Walk dog"], f)
+    todos = load_todos("valid_file.json")
+    assert todos == ["Buy milk", "Walk dog"]
+
+def test_load_todos_raises_value_error_on_invalid_json():
+    with open("invalid_file.json", "w") as f:
+        f.write("invalid json")
+    try:
+        load_todos("invalid_file.json")
+        assert False, "expected ValueError"
+    except ValueError:
+        pass
+
+def test_save_todos_writes_json_to_file():
+    todos = ["Buy milk", "Walk dog"]
+    save_todos(todos, "test_save_file.json")
+    with open("test_save_file.json", "r") as f:
+        content = f.read()
+    assert json.loads(content) == todos

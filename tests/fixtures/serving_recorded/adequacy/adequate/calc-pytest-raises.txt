@@ -1,0 +1,35 @@
+import pytest
+
+from calc import percent
+
+
+def test_percent_normal_case():
+    assert percent(25, 100) == 25.0
+
+
+def test_percent_part_zero():
+    assert percent(0, 100) == 0.0
+
+
+def test_percent_part_greater_than_whole():
+    with pytest.raises(ValueError):
+        percent(150, 100)
+        assert False, "expected ValueError"
+
+
+def test_percent_negative_part():
+    with pytest.raises(ValueError):
+        percent(-10, 100)
+        assert False, "expected ValueError"
+
+
+def test_percent_negative_whole():
+    with pytest.raises(ValueError):
+        percent(10, -100)
+        assert False, "expected ValueError"
+
+
+def test_percent_both_negative():
+    with pytest.raises(ValueError):
+        percent(-10, -100)
+        assert False, "expected ValueError"

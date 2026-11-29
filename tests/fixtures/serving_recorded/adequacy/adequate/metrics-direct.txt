@@ -1,0 +1,26 @@
+from metrics import mean
+
+def test_mean_calculates_correct_average():
+    assert mean([1, 2, 3, 4, 5]) == 3.0
+
+def test_mean_with_negative_numbers():
+    assert mean([-1, -2, -3]) == -2.0
+
+def test_mean_with_zero_values():
+    assert mean([0, 0, 0]) == 0.0
+
+def test_mean_empty_list_raises_error():
+    try:
+        mean([])
+        assert False, "expected ValueError"
+    except ValueError:
+        pass
+
+def test_mean_with_single_element():
+    assert mean([42]) == 42.0
+
+def test_mean_with_float_values():
+    assert mean([1.5, 2.5, 3.5]) == 2.5
+
+def test_mean_with_mixed_int_float():
+    assert mean([1, 2.5, 3]) == 2.1666666666666665

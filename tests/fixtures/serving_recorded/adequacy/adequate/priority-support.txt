@@ -1,0 +1,34 @@
+def test_add_with_priority():
+    from todo.storage import TodoStore
+    store = TodoStore("test_priority.json")
+    todo = store.add("Buy groceries", priority="high")
+    assert todo["priority"] == "high"
+
+def test_add_with_default_priority():
+    from todo.storage import TodoStore
+    store = TodoStore("test_default_priority.json")
+    todo = store.add("Read a book")
+    assert todo["priority"] == "medium"
+
+def test_list_shows_priority():
+    from todo.storage import TodoStore
+    store = TodoStore("test_list_priority.json")
+    store.add("Task 1", priority="low")
+    store.add("Task 2", priority="medium")
+    store.add("Task 3", priority="high")
+    todos = store.list()
+    assert todos[0]["priority"] == "low"
+    assert todos[1]["priority"] == "medium"
+    assert todos[2]["priority"] == "high"
+
+def test_cli_add_with_priority():
+    import subprocess
+    result = subprocess.run(["todo", "add", "Test task", "--priority", "high"], capture_output=True)
+    assert "added" in result.stdout.decode()
+    assert "high" in result.stdout.decode()
+
+def test_cli_list_shows_priority():
+    import subprocess
+    subprocess.run(["todo", "add", "Test task", "--priority", "medium"], capture_output=True)
+    result = subprocess.run(["todo", "list"], capture_output=True)
+    assert "medium" in result.stdout.decode()

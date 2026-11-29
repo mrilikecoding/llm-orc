@@ -1,0 +1,28 @@
+def test_save_todos_saves_list_to_file():
+    from storage import save_todos
+    todos = ["Buy milk", "Walk dog"]
+    save_todos(todos, "test_todos.json")
+    with open("test_todos.json", "r") as f:
+        data = f.read()
+    assert data == '["Buy milk", "Walk dog"]'
+
+def test_load_todos_loads_list_from_file():
+    from storage import load_todos
+    with open("test_todos.json", "w") as f:
+        f.write('["Buy milk", "Walk dog"]')
+    todos = load_todos("test_todos.json")
+    assert todos == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_empty_list_if_file_does_not_exist():
+    from storage import load_todos
+    todos = load_todos("nonexistent_todos.json")
+    assert todos == []
+
+def test_save_todos_overwrites_existing_file():
+    from storage import save_todos
+    todos = ["Buy milk"]
+    save_todos(todos, "test_todos.json")
+    save_todos(["Walk dog"], "test_todos.json")
+    with open("test_todos.json", "r") as f:
+        data = f.read()
+    assert data == '["Walk dog"]'
