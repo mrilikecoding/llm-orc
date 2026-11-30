@@ -59,7 +59,7 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
-## State (2026-11-29 handoff)
+## State (2026-11-30 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -86,8 +86,10 @@ each remote-delegation arc's reviews deferred.
   `docs/plans/2026-11-29-tests-only-drop-failing/`); a generated test
   file is run once as a whole under real pytest before it ships
   (`07f203bb`, `docs/plans/2026-11-30-whole-file-pytest-run/`). Each
-  had independent review rounds until one approved. **Not deployed:**
-  the remote host runs v0.26.1; deploying is the practitioner's go.
+  had independent review rounds until one approved. **Deployed:** the
+  remote host runs v0.27.0 (2026-11-30; `/health` 0.27.0, pytest
+  importable there, and the released gate now runs the pytest-importing
+  suite it refused on v0.26.1).
 - **Before it:** v0.26.1 (2026-11-29; PyPI, GitHub release, tap formula
   updated by its workflow; verified by a clean install from PyPI). It
   adds the adequacy check fix to v0.26.0, released the same day
@@ -358,16 +360,82 @@ self-contradicting expectations). Neither has been run since.
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
 
-   **HANDOFF (2026-11-29, written as the working session's context
-   ran out). Read this block first; what it replaces is in git history
-   (`befdd6b9` and before) and in the plan directories it names.**
+   **HANDOFF (2026-11-30, at the end of the third session). Read this
+   block first; what it replaces is in git history and in the plan
+   directories it names.**
 
-   **State of the tree.** `main` equals `origin/main` at `befdd6b9`
-   plus this note. Released: v0.26.0 and v0.26.1 (both 2026-11-29;
-   PyPI, GitHub releases, tap formula; each verified by a clean
-   install). Deployed since this block was written: the remote host
-   runs v0.26.1 (2026-11-29). Its first build turn downloads the 14B
-   model (about 8.4 GB).
+   **Start here.** Nothing is running and nothing is uncommitted.
+   `main` is at the commit that adds this paragraph; check
+   `git status -sb` against `origin/main` (the handoff commit may be
+   one ahead, pushing is the practitioner's go). v0.27.0 is released
+   and deployed. The next task is the practitioner's choice among the
+   three below; ask before starting, then follow the checklist.
+
+   1. **A drop step on BUILD rounds** (the session's recommendation,
+      about half a day). Target: edits whose effect the ask leaves
+      open. Ladder turn 2 ("add a complete_todo function") shipped in 0
+      of 3 ladders on v0.27.0 and turn 7 in 1 of 3; on the edit-shapes
+      records the released round wrote a correct `complete_todo` 5 of 5
+      times and accepted 1, and with the drop step replayed it accepts
+      all 5 with no wrong accept (30 rounds: accepted and correct 2 to
+      7, accepted and wrong 0 to 0). Checklist:
+      - Evidence first: `spikes/edit_shapes/replay_prune.py` on the
+        edit-shapes records (done, numbers above), then the same replay
+        on the BUILD rounds of the recorded live runs (not done: read
+        `loop_iterations` under the build's dispatch in
+        `/Users/Shared/llm-orc-runs/2026-11-30-whole-file-live/` and
+        `-drop-failing-live/`, ladder turns 2, 6, 7 and probe turns 3
+        and 6). Count per turn what is dropped, whether the survivors
+        still fail on the file as it was (the edit gate) and stay
+        adequate, and hand-read every newly accepted candidate: a drop
+        on a build round lets the candidate outvote its tests, so a
+        wrong candidate that some tests rightly fail must not convert.
+      - Shape: `probe` and `prune` nodes in `build-gated-round` (and
+        decide for `build-code-round`, the held round, where round 1's
+        tests are the spec); reuse `tests_prune.py`; the write message
+        names what was left out (the `preamble` path exists).
+      - A deterministic check for a usage example left in the file
+        (module-level calls after a self-import), the one wrong accept
+        of the code-first arm that needs no judgment.
+      - Review rounds until one approves (every first round found a
+        real defect in this session), then T1 x5, three ladders and the
+        probe, independently scored.
+   2. **The edit-turn shape** (waits on the practitioner): keep the
+      released test-first round (plus item 1) at zero wrong accepts, or
+      route edit turns to a code-first round, which delivers about half
+      of such edits with a wrong accept about one time in six on the
+      recordings. Needs routing that picks a round shape by kind of
+      turn. Numbers under "The edit-shapes measurement" below.
+   3. **The second engine spike** (agreed to follow turn 7): model-node
+      memo, suspension through a child ensemble; flows: one edit turn
+      verified on the client side (the environment direction below)
+      and the search ensemble's loop.
+
+   **Working notes from this session** (beyond those further down):
+   - A released install is not a checkout: pytest was missing from
+     releases for as long as the gate has injected it. Check gate
+     behavior in a clean install or on the remote host, not only in
+     live rows from a checkout.
+   - A lenient gate change can expose a different gap. The drop rule
+     passed its replay and two reviews and still shipped a red file
+     live, because the failing test it removed had been what refused a
+     file with a second defect. Run the live row before deciding a
+     neighbouring gap can wait.
+   - Replay instruments for the tests-only route (no model calls) are
+     in `/Users/Shared/llm-orc-runs/2026-11-30-replay-instruments/`;
+     rerun `replay_whole_file.py` after any change to that route.
+   - One writer per worktree: a subagent that hands back a partial
+     report may still be running. Stop it before starting another in
+     the same worktree.
+   - The async handling of the whole-file run was hit by three review
+     rounds and removed (recorded bound in its plan note).
+   - Worktrees kept: `spike-edit-shapes` (the measurement's code and
+     results, not merged), `gate-pytest-runtime`,
+     `tests-only-drop-failing`, `whole-file-pytest-run` (merged; their
+     branches hold the per-commit history the squashes dropped).
+
+   **The remote host** runs v0.27.0. Its first build turn downloads
+   the 14B model (about 8.4 GB) if it has not run one since v0.26.
 
    **The edit-shapes measurement (finished 2026-11-30).** Branch
    `spike/edit-shapes` (`94979c09`, not merged), note and results table
@@ -495,9 +563,8 @@ self-contradicting expectations). Neither has been run since.
    No reply contradicts the workspace.
 
    **Open, ranked.**
-   1. Deploy v0.27.0 to the remote host (the practitioner's go).
-   1b. Turn 7 / edits whose effect the ask does not specify: measured
-      (above); the shape choice waits on the practitioner.
+   1. Edits whose effect the ask does not specify (ladder turns 2
+      and 7): items 1 and 2 of "Start here".
    2. The second engine spike: a memo of model-node outputs plus
       demand-driven skipping, and suspension carried through a child
       ensemble; flows: one edit turn verified on the client side (the
@@ -555,8 +622,8 @@ self-contradicting expectations). Neither has been run since.
    code and says how many (built); the dirty worktree is left alone.
    The whole-file pytest run was first set aside in favor of client-side
    verification, then built when the live run shipped a red file.
-   **Waiting on the practitioner:** the edit-turn shape (above); the go
-   to deploy v0.27.0.
+   **Waiting on the practitioner:** which of the three tasks under
+   "Start here" comes next, and the edit-turn shape.
 
 
 Before step 1, checked 2026-11-25:
