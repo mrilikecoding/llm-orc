@@ -741,6 +741,12 @@ Each was paid for; the stories are in the archive.
   with an interrupt to the listener on its port. Never `git stash`
   (stashes are shared by every worktree). A subagent's worktree may
   start from origin's commit; check its base and fast-forward to main.
+- About thirty local branches predate two history rewrites and look
+  hundreds of commits ahead of main (`agentic-serving`,
+  `research/agentic-serving-corpus`, `feat/131-*`, many
+  `worktree-agent-*`). Never push or merge them: a merge brings back
+  removed content and old author data. Six stashes belong to no
+  current session; do not apply or drop them.
 - Ops: one serve per tree, restarted before every gate; the ladder is
   about 17 minutes and the probe about 10; hosted-mid implementers and
   reviewers, the lead reads every final diff.
