@@ -196,6 +196,26 @@ def test_the_round_has_one_test_source_and_the_deterministic_verifiers() -> None
     assert judge.script == "scripts/agentic_serving/adequacy_check.py"
 
 
+def test_the_round_prunes_failing_tests_between_a_probe_and_the_real_run() -> None:
+    """test_writer -> gather -> probe -> prune -> executor -> judge ->
+    accept_gate -> envelope: the probe and the real run are the same script,
+    so what ships is still exactly what ran."""
+    config = _find_ensemble_in_dirs("write-tests-round", [str(ENSEMBLES)])
+    assert config is not None
+    agents = {a.name: a for a in config.agents}
+    assert agents["probe"].depends_on == ["gather"]
+    assert agents["prune"].depends_on == ["gather", "probe"]
+    assert agents["executor"].depends_on == ["prune"]
+    assert "prune" in agents["envelope"].depends_on
+    for name in ("probe", "executor"):
+        probe = agents[name]
+        assert isinstance(probe, ScriptAgentConfig)
+        assert probe.script == "scripts/agentic_serving/accept_executor.py"
+    prune = agents["prune"]
+    assert isinstance(prune, ScriptAgentConfig)
+    assert prune.script == "scripts/agentic_serving/tests_prune.py"
+
+
 # --- hermetic end-to-end: the real round graph through the real engine ---
 
 # single line, no backslashes or nested quotes: the script resolver treats

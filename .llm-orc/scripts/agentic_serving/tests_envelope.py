@@ -6,6 +6,10 @@ workspace) as the primary artifact, with the accept verdict in diagnostics.
 On reject, composes a fresh-regeneration retry carry — the write-tests
 shape has no held mode: tests are the moving side by definition, and the
 executor's real-workspace failure report is the retry evidence.
+
+A tests-only round may have dropped generated tests that failed against the
+existing code (``tests_prune``); their names ride in diagnostics as
+``tests_dropped``, only when there are some.
 """
 
 # /// llm-orc
@@ -36,6 +40,7 @@ def main() -> None:
     deps = _deps(payload)
     executor = _parsed(deps, "executor")
     verdict = _parsed(deps, "accept_gate")
+    dropped = _parsed(deps, "prune").get("dropped_tests")
     tests = str(executor.get("tests", ""))
     summary = tests.splitlines()[0][:80] if tests.strip() else "test deliverable"
 
@@ -46,6 +51,10 @@ def main() -> None:
         "tests_pass": bool(verdict.get("tests_pass", False)),
         "tests_adequate": bool(verdict.get("tests_adequate", False)),
     }
+    if isinstance(dropped, list) and dropped:
+        # the tests-only prune removed these before the real run; the
+        # user's reply names them
+        diagnostics["tests_dropped"] = [str(name) for name in dropped]
     if not diagnostics["accept"]:
         # embedded so no line starts at column 0, where a reader would take
         # it for a serve marker (#84 review B2)

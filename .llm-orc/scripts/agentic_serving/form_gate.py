@@ -221,6 +221,13 @@ def main() -> None:
                 # #123: the files of a multi-file outcome, judged above;
                 # absent on a single-file turn.
                 **({"deliverables": deliverables} if deliverables is not None else {}),
+                # tests a tests-only round left out, passed through unchanged
+                # for emit to state; absent on every other turn
+                **(
+                    {"tests_dropped": shaped["tests_dropped"]}
+                    if shaped.get("tests_dropped")
+                    else {}
+                ),
             }
         )
     )

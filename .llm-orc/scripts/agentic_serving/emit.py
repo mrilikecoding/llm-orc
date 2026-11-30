@@ -57,6 +57,7 @@ routing can be False on a build ask's own discovery round).
 from __future__ import annotations
 
 import json
+import re
 import sys
 from typing import NamedTuple
 
@@ -255,18 +256,43 @@ def _seam_outcome(gated: dict) -> dict | None:
     return None
 
 
+_IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _dropped_sentence(dropped: object) -> str:
+    """The sentence that says which generated tests were left out, or ``""``
+    when none were. Names reach the wire only when every one is a plain
+    identifier; otherwise the count stands alone."""
+    if not isinstance(dropped, list) or not dropped:
+        return ""
+    noun = "test" if len(dropped) == 1 else "tests"
+    sentence = (
+        f"Left out {len(dropped)} generated {noun} that did not pass when run "
+        f"against the existing code"
+    )
+    if all(isinstance(n, str) and _IDENTIFIER_RE.fullmatch(n) for n in dropped):
+        return f"{sentence}: {', '.join(dropped)}."
+    return f"{sentence}."
+
+
 def _write_outcome(gated: dict, content: str) -> dict:
     """A valid build's client write. Several files (#123) go as ``writes``
     with deliberately NO top-level ``file``/``content``: a caller that does
     not know ``writes`` refuses as an unrecognized outcome instead of
     shipping the first file alone."""
     if gated.get("deliverables"):
-        return {"finish": False, "writes": gated["deliverables"]}
-    return {
-        "finish": False,
-        "file": gated.get("file", "solution.py"),
-        "content": content,
-    }
+        outcome: dict = {"finish": False, "writes": gated["deliverables"]}
+    else:
+        outcome = {
+            "finish": False,
+            "file": gated.get("file", "solution.py"),
+            "content": content,
+        }
+    # one sentence ahead of the write call, only when tests were left out
+    preamble = _dropped_sentence(gated.get("tests_dropped"))
+    if preamble:
+        outcome["preamble"] = preamble
+    return outcome
 
 
 def _readable_gate(dep: object) -> dict | None:

@@ -11,13 +11,21 @@ description: |
     test_writer   tests for the workspace code, from the turn's criteria
     gather        {requirement, code: "", tests, workspace}; deterministic
                   workspace-import injection; no target_file (no shadow)
-    executor      deterministic, sandboxed: runs the tests against the
-                  materialized workspace
+    probe         accept_executor on gather's contract: which tests fail
+                  against the existing code
+    prune         tests-only rule: the existing code is the ground truth,
+                  so generated tests that fail against it are dropped (only
+                  top-level test functions, never fixture failures, never
+                  when nothing survives); the contract passes through
+                  unchanged otherwise
+    executor      deterministic, sandboxed: runs the surviving tests against
+                  the materialized workspace; they must pass unchanged code
     judge         deterministic: value-bearing-assert analysis (#84)
     accept_gate   accept = tests_pass AND tests_adequate AND participates
                   (participates is always true here — the executor's #171
                   ablation is skipped on the empty-code write-tests turn)
-    envelope      the executor-echoed tests as the ADR-024 primary
+    envelope      the executor-echoed tests as the ADR-024 primary, and
+                  the dropped test names in diagnostics
 
 # The retry-loop body — not registry-facing (no topaz_skill, no serves);
 # resolved only by write-tests' loop node.
@@ -30,6 +38,16 @@ agents:
     script: scripts/agentic_serving/tests_gather.py
     depends_on: [test_writer]
 
+  - name: probe
+    script: scripts/agentic_serving/accept_executor.py
+    # same script and budget as executor: a worst case of one full run
+    timeout_seconds: 180
+    depends_on: [gather]
+
+  - name: prune
+    script: scripts/agentic_serving/tests_prune.py
+    depends_on: [gather, probe]
+
   - name: executor
     script: scripts/agentic_serving/accept_executor.py
     # 45s aggregate budget + one 15s per-child timeout = a 60s worst
@@ -39,7 +57,7 @@ agents:
     # (#157). If DEFAULT_TIMEOUT or _BUDGET_MULTIPLIER change, retune
     # against the WORST CASE (budget + one child), not the budget.
     timeout_seconds: 180
-    depends_on: [gather]
+    depends_on: [prune]
 
   - name: judge
     script: scripts/agentic_serving/adequacy_check.py
@@ -51,7 +69,7 @@ agents:
 
   - name: envelope
     script: scripts/agentic_serving/tests_envelope.py
-    depends_on: [executor, accept_gate]
+    depends_on: [prune, executor, accept_gate]
     # tests_envelope.py reads executor/accept_gate defensively and
     # always emits an ADR-024 envelope with an accept verdict -- this
     # round's own refusal composer, must run even when both failed.

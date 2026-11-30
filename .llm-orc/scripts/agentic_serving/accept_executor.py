@@ -1053,6 +1053,20 @@ def _participation_reason(
     )
 
 
+class _FailedTests:
+    """Which isolated tests failed, as data for the tests-only prune.
+
+    ``names`` holds a test only when its own child ran to a verdict and
+    failed with at least one test counted. ``unattributed`` is set for every
+    other failure (a class case, a load failure, a timeout, the budget, the
+    isolation cap, a whole-file run), because a name list that hides those
+    would let the prune believe it had accounted for every failure."""
+
+    def __init__(self) -> None:
+        self.names: list[str] = []
+        self.unattributed = False
+
+
 def _run_children(
     code: str,
     tests: str,
@@ -1068,6 +1082,7 @@ def _run_children(
     deadline: float | None = None,
     incomplete: list[str] | None = None,
     stop_at_failure: bool = False,
+    failed: _FailedTests | None = None,
 ) -> tuple[list[str], int, str]:
     """Run each isolated child in turn, stopping early once the aggregate
     wall budget across the suite is spent — the per-child timeout bounds
@@ -1119,6 +1134,8 @@ def _run_children(
             )
             if incomplete is not None:
                 incomplete.append("budget")
+            if failed is not None:
+                failed.unattributed = True
             break
         (ok, report, n_tests, leaked, child_unprovided), finished = _run_child(
             code, tests, workspace, target_file, only, timeout, target_path
@@ -1129,6 +1146,11 @@ def _run_children(
         empty_cases_child = only == "__cases__" and n_tests == 0 and not leaked
         if not ok and not empty_cases_child:
             failures.append(report)
+            if failed is not None:
+                if only is not None and only != "__cases__" and finished and n_tests:
+                    failed.names.append(only)
+                else:
+                    failed.unattributed = True
             if not finished and incomplete is not None:
                 incomplete.append("unfinished")
             elif stop_at_failure:
@@ -1158,6 +1180,7 @@ def _run_sandboxed(
     target_path: str = "",
     unprovided: list[str] | None = None,
     prior_status: str = "new",
+    failed: _FailedTests | None = None,
 ) -> tuple[bool, str, int, str]:
     """Returns (tests_pass, report, n_tests, participation_reason) —
     ``unprovided``, when given, collects the fixture names the runner
@@ -1191,6 +1214,8 @@ def _run_sandboxed(
         )
         if unprovided is not None:
             unprovided.extend(whole_unprovided)
+        if not ok and failed is not None:
+            failed.unattributed = True
         if not ok or not code.strip():
             return ok, report, n_tests, ""
         reason = _participation_reason(
@@ -1223,9 +1248,12 @@ def _run_sandboxed(
         target_path=target_path,
         unprovided=unprovided,
         prior_status=prior_status,
+        failed=failed,
     )
     if capped:
         failures.append(f"…capped at {_MAX_ISOLATED_TESTS} isolated tests")
+        if failed is not None:
+            failed.unattributed = True
 
     # a load failure repeats identically in every child — report it once
     deduped = list(dict.fromkeys(failures))
@@ -1327,8 +1355,16 @@ def main() -> None:
         prior_status = "unplaced"
 
     unprovided: list[str] = []
+    failed = _FailedTests()
     tests_pass, report, n_tests, participation_reason = _run_sandboxed(
-        code, tests, workspace, target_file, target_path, unprovided, prior_status
+        code,
+        tests,
+        workspace,
+        target_file,
+        target_path,
+        unprovided,
+        prior_status,
+        failed,
     )
     kind = _participation_kind(
         participation_reason, _wire_name(target_file or target_path), prior_status
@@ -1364,6 +1400,17 @@ def main() -> None:
                 **(
                     {"fixtures_unprovided": sorted(set(unprovided))}
                     if unprovided
+                    else {}
+                ),
+                # only when some isolated test failed, so every other output
+                # stays byte-identical; names are for the tests-only prune,
+                # which must not read them out of the human report
+                **({"failed_tests": failed.names} if failed.names else {}),
+                # and only beside names: some other failure was not a named
+                # test, so the names are not the whole story
+                **(
+                    {"failures_unattributed": True}
+                    if failed.names and failed.unattributed
                     else {}
                 ),
             }

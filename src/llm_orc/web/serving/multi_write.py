@@ -15,6 +15,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from llm_orc.web.serving.chunks import ClientToolCall, ContentDelta, OrchestratorChunk
+
 
 def outcome_writes(outcome: dict[str, Any]) -> list[tuple[Any, Any]] | None:
     """(path, content) of every file the outcome asks to write, in order,
@@ -35,6 +37,18 @@ def outcome_writes(outcome: dict[str, Any]) -> list[tuple[Any, Any]] | None:
     if "file" in outcome and "content" in outcome:
         return [(outcome["file"], outcome["content"])]
     return None
+
+
+def with_preamble(
+    chunks: list[OrchestratorChunk], preamble: object
+) -> list[OrchestratorChunk]:
+    """``chunks`` with the outcome's one-sentence ``preamble`` ahead of the
+    write call, in the same assistant message. What the file leaves out is
+    true whether or not the client applies the write. A refusal (no call
+    first) never carries it."""
+    if isinstance(preamble, str) and preamble and isinstance(chunks[0], ClientToolCall):
+        return [ContentDelta(content=preamble), *chunks]
+    return chunks
 
 
 def render_write_blocks(

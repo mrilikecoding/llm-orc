@@ -431,8 +431,9 @@ async def _build_completion_body(
     turn_tokens = max(0, context.state.token_spend - pre_token_spend)
     message: dict[str, Any] = {"role": "assistant", "content": result.content}
     if result.tool_calls is not None:
-        # OpenAI convention: content is null on a pure tool_calls turn.
-        message["content"] = None
+        # OpenAI convention: content is null on a pure tool_calls turn; text
+        # the serve put ahead of the calls (a dropped-tests sentence) stays.
+        message["content"] = result.content or None
         message["tool_calls"] = result.tool_calls
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex}",

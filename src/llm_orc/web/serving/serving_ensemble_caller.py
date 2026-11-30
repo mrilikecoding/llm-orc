@@ -50,6 +50,7 @@ from llm_orc.web.serving.multi_write import (
     outcome_writes,
     path_fields,
     render_write_blocks,
+    with_preamble,
 )
 from llm_orc.web.serving.node_times import TurnNodeTimes
 from llm_orc.web.serving.observation_order import (
@@ -1571,7 +1572,9 @@ def _outcome_chunks(
         return [ClientToolCall(tool_calls=(invocation,))]
     writes = outcome_writes(outcome)
     if writes:
-        return _write_chunks(writes, tools, reject_prefixes)
+        return with_preamble(
+            _write_chunks(writes, tools, reject_prefixes), outcome.get("preamble")
+        )
     # Version-skew guard (#144 pre-flight finding 7): project scripts are
     # per-project config and rev independently of this installed caller, so
     # an outcome vocabulary this caller does not recognize must refuse
