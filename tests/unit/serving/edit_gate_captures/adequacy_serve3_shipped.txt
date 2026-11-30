@@ -1,0 +1,17 @@
+import storage
+
+def add_todo(todos, item):
+    """Add an item to the todos list."""
+    todos.append(item)
+
+def complete_todo(todos, index):
+    """Mark a todo as completed by appending '(done)' to it."""
+    todos[index] += " (done)"
+
+def save_todos(todos, filename):
+    """Save the todos list to a JSON file using storage."""
+    storage.save_todos(todos, filename)
+
+def load_todos(filename):
+    """Load the todos list from a JSON file using storage."""
+    return storage.load_todos(filename)

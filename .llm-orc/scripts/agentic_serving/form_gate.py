@@ -228,6 +228,12 @@ def main() -> None:
                     if shaped.get("tests_dropped")
                     else {}
                 ),
+                # names an edit adds that its tests check alone, likewise
+                **(
+                    {"only_additions_tested": shaped["only_additions_tested"]}
+                    if shaped.get("only_additions_tested")
+                    else {}
+                ),
             }
         )
     )

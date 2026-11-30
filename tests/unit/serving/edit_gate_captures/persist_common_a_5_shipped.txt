@@ -1,0 +1,13 @@
+from storage import save_todos, load_todos
+
+def add_todo(todos, item, filename='todos.json'):
+    """Add a new todo item to the list and save it."""
+    todos.append(item)
+    save_todos(todos, filename)
+
+def complete_todo(todos, index, filename='todos.json'):
+    """Mark a todo item as complete and save the updated list."""
+    if index < 0 or index >= len(todos):
+        raise IndexError("Index out of range")
+    todos[index] = todos[index] + " (done)"
+    save_todos(todos, filename)

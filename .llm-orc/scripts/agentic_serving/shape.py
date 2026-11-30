@@ -244,20 +244,19 @@ def _companion_diagnostics(seat_terminal: str) -> tuple[str, str]:
     )
 
 
-def _tests_dropped(seat_terminal: str) -> list[str]:
-    """Names of the generated tests a tests-only round left out, from the
-    envelope's diagnostics; ``[]`` when absent or not a list of strings."""
+def _diagnostic_names(seat_terminal: str, key: str) -> list[str]:
+    """The list of strings under ``key`` in the envelope's diagnostics (names
+    of tests a tests-only round left out, for one); ``[]`` when absent or
+    not a list of strings."""
     try:
         env = json.loads(seat_terminal)
     except (json.JSONDecodeError, TypeError):
         return []
     diagnostics = env.get("diagnostics") if isinstance(env, dict) else None
-    dropped = (
-        diagnostics.get("tests_dropped") if isinstance(diagnostics, dict) else None
-    )
-    if not isinstance(dropped, list) or not all(isinstance(n, str) for n in dropped):
+    names = diagnostics.get(key) if isinstance(diagnostics, dict) else None
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
         return []
-    return dropped
+    return names
 
 
 def _paired_deliverables(
@@ -465,9 +464,13 @@ def main() -> None:
             extra["deliverables_refused"] = refused
         # a tests-only round left tests out; only when there are some, so
         # every other turn's output is unchanged
-        dropped = _tests_dropped(seat_terminal)
+        dropped = _diagnostic_names(seat_terminal, "tests_dropped")
         if dropped:
             extra["tests_dropped"] = dropped
+        # an accepted edit whose tests check only the names it adds (#84)
+        added = _diagnostic_names(seat_terminal, "only_additions_tested")
+        if added:
+            extra["only_additions_tested"] = added
 
     accept, accept_reason = _envelope_verdict(seat_terminal)
     seat_admitted, seat_contract_reason = _seat_verdict(deps.get("seat_contract"))

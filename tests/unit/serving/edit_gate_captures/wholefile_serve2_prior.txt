@@ -1,0 +1,2 @@
+def add_todo(todos, item):
+    todos.append(item)

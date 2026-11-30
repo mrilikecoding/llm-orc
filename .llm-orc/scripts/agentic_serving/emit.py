@@ -275,6 +275,38 @@ def _dropped_sentence(dropped: object) -> str:
     return f"{sentence}."
 
 
+_FILE_NAME_RE = re.compile(r"[\w.\-]+")
+# what the sentence shows of the names, whatever the envelope carries
+_SHOWN_NAMES = 5
+_SHOWN_NAME_LENGTH = 40
+
+
+def _added_names(added: list[object]) -> str:
+    """The names the sentence lists: the first few, each cut short, shown only
+    when every one is a plain identifier; ``and more`` when others exist."""
+    head = added[: _SHOWN_NAMES + 1]
+    shown = [n[:_SHOWN_NAME_LENGTH] if isinstance(n, str) else n for n in head]
+    if not all(isinstance(n, str) and _IDENTIFIER_RE.fullmatch(n) for n in shown):
+        return "new names"
+    listed = ", ".join(str(n) for n in shown[:_SHOWN_NAMES])
+    return f"{listed} and more" if len(added) > _SHOWN_NAMES else listed
+
+
+def _additions_sentence(added: object, file: str) -> str:
+    """The sentence that says an edit's tests pass with only the names it adds,
+    or ``""`` when nothing was reported. The names come from model-written
+    code: they are shown only when every one is a plain identifier, and the
+    file only by its basename."""
+    if not isinstance(added, list) or not added:
+        return ""
+    base = file.replace("\\", "/").rsplit("/", 1)[-1]
+    where = base if _FILE_NAME_RE.fullmatch(base) else "the file"
+    return (
+        f"Note: this adds {_added_names(added)} to {where}. Its tests pass with "
+        f"only those added, so they show no other change to {where}."
+    )
+
+
 def _write_outcome(gated: dict, content: str) -> dict:
     """A valid build's client write. Several files (#123) go as ``writes``
     with deliberately NO top-level ``file``/``content``: a caller that does
@@ -288,8 +320,15 @@ def _write_outcome(gated: dict, content: str) -> dict:
             "file": gated.get("file", "solution.py"),
             "content": content,
         }
-    # one sentence ahead of the write call, only when tests were left out
-    preamble = _dropped_sentence(gated.get("tests_dropped"))
+    # the sentences ahead of the write call: tests left out, and an edit
+    # whose tests check only the names it adds
+    sentences = [
+        _dropped_sentence(gated.get("tests_dropped")),
+        _additions_sentence(
+            gated.get("only_additions_tested"), str(gated.get("file", ""))
+        ),
+    ]
+    preamble = " ".join(s for s in sentences if s)
     if preamble:
         outcome["preamble"] = preamble
     return outcome

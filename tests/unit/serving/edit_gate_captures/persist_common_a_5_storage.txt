@@ -1,0 +1,20 @@
+import json
+import os
+
+def save_todos(todos, filename):
+    """Save a list of todos to a file using JSON serialization."""
+    with open(filename, 'w') as f:
+        json.dump(todos, f)
+
+def load_todos(filename):
+    """Load a list of todos from a file, handling empty or invalid JSON."""
+    if not os.path.exists(filename):
+        return []
+    with open(filename, 'r') as f:
+        content = f.read()
+    if not content:
+        return []
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        raise ValueError("Invalid JSON")

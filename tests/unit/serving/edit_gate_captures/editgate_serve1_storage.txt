@@ -1,0 +1,18 @@
+import json
+
+def save_todos(todos, filename):
+    try:
+        with open(filename, 'w') as f:
+            json.dump(todos, f)
+    except FileNotFoundError:
+        raise IOError("Invalid file path")
+
+def load_todos(filename):
+    try:
+        with open(filename, 'r') as f:
+            content = f.read()
+            if not content:
+                return []
+            return json.loads(content)
+    except FileNotFoundError:
+        raise FileNotFoundError("File not found")

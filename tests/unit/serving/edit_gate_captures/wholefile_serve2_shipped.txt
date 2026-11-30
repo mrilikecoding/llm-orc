@@ -1,0 +1,13 @@
+from storage import save_todos as storage_save, load_todos as storage_load
+
+def add_todo(todos, item):
+    """Add an item to the todos list."""
+    todos.append(item)
+
+def save_todos(todos, filename):
+    """Save todos to a JSON file using the storage module."""
+    storage_save(todos, filename)
+
+def load_todos(filename):
+    """Load todos from a JSON file using the storage module."""
+    return storage_load(filename)

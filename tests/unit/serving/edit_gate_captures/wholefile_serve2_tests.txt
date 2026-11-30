@@ -1,0 +1,31 @@
+def test_persist_and_load_todos():
+    from todo import add_todo, save_todos, load_todos
+    from storage import save_todos as storage_save, load_todos as storage_load
+    import tempfile
+    import os
+
+    # Create a temporary file for testing
+    with tempfile.NamedTemporaryFile(delete=False) as tmpfile:
+        temp_filename = tmpfile.name
+
+    # Test saving and loading
+    todos = []
+    add_todo(todos, "Buy milk")
+    add_todo(todos, "Walk dog")
+    save_todos(todos, temp_filename)
+    loaded_todos = load_todos(temp_filename)
+    assert loaded_todos == ["Buy milk", "Walk dog"]
+
+    # Test loading from non-existent file
+    non_existent_file = "nonexistent.json"
+    empty_todos = load_todos(non_existent_file)
+    assert empty_todos == []
+
+    # Test loading from a file with invalid JSON
+    with open(temp_filename, 'w') as f:
+        f.write("invalid json")
+    invalid_json_todos = load_todos(temp_filename)
+    assert invalid_json_todos == []
+
+    # Clean up
+    os.remove(temp_filename)

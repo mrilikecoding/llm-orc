@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 from _helpers import assign_target_names as _assign_target_names
@@ -113,6 +114,9 @@ _PRIOR_UNPLACED_REASON = (
 _PRIOR_UNFINISHED_REASON = (
     "the check of the tests against {name} as it was did not finish"
 )
+# the detector (``_hybrid``): how many names, and how much of each, it reports
+_MAX_NAMES_SHOWN = 6
+_MAX_NAME_SHOWN = 40
 
 
 def _stmt_scope_names(node: ast.stmt) -> set[str]:
@@ -937,6 +941,101 @@ def _ablation_reason(
     return _NONPARTICIPATION_REASON if control_ok else ""
 
 
+def _scope_stmts(stmts: list[ast.stmt]) -> Iterator[ast.stmt]:
+    """Every statement that runs at module scope: ``stmts`` and the bodies of
+    the control flow in them, but not the bodies of defs and classes."""
+    for node in stmts:
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for field in ("body", "orelse", "finalbody"):
+            block = getattr(node, field, None)
+            if isinstance(block, list):
+                yield from _scope_stmts(block)
+        for handler in getattr(node, "handlers", []):
+            yield from _scope_stmts(handler.body)
+
+
+def _target_names(target: ast.expr) -> set[str]:
+    """Every plain name an assignment target binds, private ones too."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return {name for elt in target.elts for name in _target_names(elt)}
+    return set()
+
+
+def _binds(node: ast.stmt) -> set[str]:
+    """The names one statement binds at module scope: a def, a class, an
+    assignment target or an import alias, private names included."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return {node.name}
+    if isinstance(node, ast.Assign):
+        return {n for target in node.targets for n in _target_names(target)}
+    if isinstance(node, ast.AnnAssign) and node.value is not None:
+        return _target_names(node.target)
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return {a.asname or a.name.split(".")[0] for a in node.names if a.name != "*"}
+    return set()
+
+
+def _source_of(code: str, node: ast.stmt) -> str:
+    """The statement's own source, decorators included."""
+    decorators = getattr(node, "decorator_list", [])
+    if decorators:
+        end = node.end_lineno or node.lineno
+        return "\n".join(code.splitlines()[decorators[0].lineno - 1 : end])
+    return ast.get_source_segment(code, node) or ""
+
+
+def _hybrid(code: str, prior: str, ask: str) -> tuple[str, list[str]]:
+    """(source, names) of the third control, or ("", []) when it does not run.
+
+    The source is the prior file's bytes, a blank line, then the candidate's
+    ADDITIONS in candidate order: every top-level import (``__future__``
+    aside), and every top-level def, class or assignment that binds only
+    names the prior does not bind at module scope and the ask does not
+    mention as a whole word. Private names count. A statement that binds a
+    mix of old and new names, or a name the ask uses, is not an addition,
+    and neither is anything inside a module-level ``if`` or ``try``.
+    Nothing of the prior is edited.
+
+    ``names`` are what the executor reports: the names the additions bind, else
+    the names the added imports bind. The control runs only when there are
+    some; a candidate without them returns ("", []) and is judged as before.
+    A prior or candidate that does not parse is judged as before too."""
+    try:
+        tree, before = ast.parse(code), ast.parse(prior)
+    except SyntaxError:
+        return "", []
+    old: set[str] = set()
+    for node in _scope_stmts(before.body):
+        old |= _binds(node)
+    parts: list[str] = []
+    new_names: set[str] = set()
+    imported: set[str] = set()
+    for node in tree.body:
+        bound = _binds(node)
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            if getattr(node, "module", None) != "__future__":
+                parts.append(_source_of(code, node))
+                imported |= bound - old
+        elif bound and not bound & old and not any(_named(n, ask) for n in bound):
+            parts.append(_source_of(code, node))
+            new_names |= bound
+    shown = sorted(new_names or imported)
+    if not shown:
+        return "", []
+    gap = "" if prior.endswith("\n") else "\n"
+    source = prior + gap + "\n" + "\n".join(parts) + "\n"
+    return source, [n[:_MAX_NAME_SHOWN] for n in shown[:_MAX_NAMES_SHOWN]]
+
+
+def _named(name: str, ask: str) -> bool:
+    """Whether the ask uses ``name`` as a whole word."""
+    return re.search(rf"\b{re.escape(name)}\b", ask) is not None
+
+
 def _prior_reason(
     code: str,
     tests: str,
@@ -947,6 +1046,8 @@ def _prior_reason(
     target_path: str,
     prior_status: str,
     children: list[str | None] | None = None,
+    ask: str = "",
+    additions: list[str] | None = None,
 ) -> str:
     """The #84 refusal reason for an edit whose tests pass on the file as it
     was, or "" (participates). Only an edit with a known or unknown before
@@ -961,13 +1062,17 @@ def _prior_reason(
     them: one isolated child per test (``children``), or one process when
     the real run was one. "The file as it was" is the workspace's bytes
     for the target, unchanged. Some test failing there participates; every
-    test passing refuses. The control starts only before ``deadline`` (F2,
+    test passing refuses. A control starts only before ``deadline`` (F2,
     fail closed); a budget that runs out before any test failed refuses on
     the budget reason, and a child that did not finish (timeout, runner
     crash, unreadable output) is inconclusive and refuses on its own
     reason, never counted as a failing test. A prior that does not parse
     or load fails every test that imports it, so an edit that fixes it
-    participates."""
+    participates.
+
+    A participating round may then run the detector (``_hybrid``), which
+    never changes this answer: it fills ``additions`` when the tests pass
+    on the file as it was plus the names the change adds."""
     name = _wire_name(target_file or target_path)
     if prior_status == "unplaced":
         return _PRIOR_UNPLACED_REASON.format(name=name)
@@ -985,28 +1090,53 @@ def _prior_reason(
         return _CANDIDATE_UNCHANGED_REASON.format(name=name)
     if time.monotonic() >= deadline:
         return _ABLATION_BUDGET_REASON
+
     # The file exactly as it was, byte for byte: nothing is appended or
     # installed, so the control never changes how it behaves (#84: each
-    # stub placement reviewed was shown to change it). Recorded
-    # bound: a test counts when it fails here, so a test that only refers
-    # to a name the change adds (an import never called, ``callable``,
-    # ``hasattr``, a bare mention) counts without running the new code.
+    # stub placement reviewed was shown to change it). A test counts when
+    # it fails here. Recorded bound: a test that only refers to a name the
+    # change adds (an import never called, ``callable``, ``hasattr``, a
+    # bare mention) fails here without running the new code. The detector
+    # below reports when that is all the tests do (``_hybrid``).
     # A suite that does not refer to the change at all passes here and
     # refuses.
-    incomplete: list[str] = []
-    failures, _total, _reason = _run_children(
-        prior,
-        tests,
-        workspace,
-        target_file,
-        timeout,
-        [None] if children is None else children,
-        target_path=target_path,
-        deadline=deadline,
-        incomplete=incomplete,
-        stop_at_failure=True,
-    )
-    return _prior_verdict(len(failures) > len(incomplete), incomplete, name)
+    def control(source: str) -> tuple[bool, list[str]]:
+        incomplete: list[str] = []
+        failures, _total, _reason = _run_children(
+            source,
+            tests,
+            workspace,
+            target_file,
+            timeout,
+            [None] if children is None else children,
+            target_path=target_path,
+            deadline=deadline,
+            incomplete=incomplete,
+            stop_at_failure=True,
+        )
+        return len(failures) > len(incomplete), incomplete
+
+    failed, incomplete = control(prior)
+    if not failed:
+        return _prior_verdict(False, incomplete, name)
+    # The detector. INVARIANT: it never changes the verdict. From here on the
+    # answer is "" (participates), exactly as without it; the hybrid run only
+    # says, through ``additions``, that every test passes on the file as it
+    # was plus the names the change adds. A hybrid that cannot be built, does
+    # not load, fails a test, or gives no verdict (budget spent, unfinished
+    # child) reports nothing.
+    try:
+        hybrid, names = _hybrid(code, prior, ask)
+        if hybrid and additions is not None and _all_pass(*control(hybrid)):
+            additions.extend(names)
+    except Exception:  # a crash here must not cost the verdict
+        return ""
+    return ""
+
+
+def _all_pass(some_test_failed: bool, incomplete: list[str]) -> bool:
+    """Whether a control run gave a verdict for every test and none failed."""
+    return not some_test_failed and not incomplete
 
 
 def _prior_verdict(some_test_failed: bool, incomplete: list[str], name: str) -> str:
@@ -1032,6 +1162,8 @@ def _participation_reason(
     target_path: str,
     prior_status: str,
     children: list[str | None] | None = None,
+    ask: str = "",
+    additions: list[str] | None = None,
 ) -> str:
     """Both controls for a would-accept round, the empty one first (#171):
     a prior that does not load in the sandbox fails every test, so tests
@@ -1050,6 +1182,8 @@ def _participation_reason(
         target_path,
         prior_status,
         children,
+        ask,
+        additions,
     )
 
 
@@ -1083,6 +1217,8 @@ def _run_children(
     incomplete: list[str] | None = None,
     stop_at_failure: bool = False,
     failed: _FailedTests | None = None,
+    ask: str = "",
+    additions: list[str] | None = None,
 ) -> tuple[list[str], int, str]:
     """Run each isolated child in turn, stopping early once the aggregate
     wall budget across the suite is spent — the per-child timeout bounds
@@ -1168,6 +1304,8 @@ def _run_children(
             target_path,
             prior_status,
             children,
+            ask,
+            additions,
         )
     return failures, total, participation_reason
 
@@ -1181,6 +1319,8 @@ def _run_sandboxed(
     unprovided: list[str] | None = None,
     prior_status: str = "new",
     failed: _FailedTests | None = None,
+    ask: str = "",
+    additions: list[str] | None = None,
 ) -> tuple[bool, str, int, str]:
     """Returns (tests_pass, report, n_tests, participation_reason) —
     ``unprovided``, when given, collects the fixture names the runner
@@ -1227,6 +1367,8 @@ def _run_sandboxed(
             start + budget,
             target_path,
             prior_status,
+            ask=ask,
+            additions=additions,
         )
         return ok, report, n_tests, reason
 
@@ -1249,6 +1391,8 @@ def _run_sandboxed(
         unprovided=unprovided,
         prior_status=prior_status,
         failed=failed,
+        ask=ask,
+        additions=additions,
     )
     if capped:
         failures.append(f"…capped at {_MAX_ISOLATED_TESTS} isolated tests")
@@ -1313,6 +1457,8 @@ def main() -> None:
     # back to the flat target_file unchanged (_materialize/_run_sandboxed
     # both treat "" the same way).
     target_path = str(data.get("target_path", ""))
+    # #84: the user's own words (gather's request.ask), "" when absent
+    ask = str(data.get("ask", ""))
     raw_prior_surface = data.get("prior_surface")
     prior_surface = (
         [str(name) for name in raw_prior_surface]
@@ -1356,6 +1502,7 @@ def main() -> None:
 
     unprovided: list[str] = []
     failed = _FailedTests()
+    additions: list[str] = []
     tests_pass, report, n_tests, participation_reason = _run_sandboxed(
         code,
         tests,
@@ -1365,6 +1512,8 @@ def main() -> None:
         unprovided,
         prior_status,
         failed,
+        ask,
+        additions,
     )
     kind = _participation_kind(
         participation_reason, _wire_name(target_file or target_path), prior_status
@@ -1402,6 +1551,9 @@ def main() -> None:
                     if unprovided
                     else {}
                 ),
+                # #84 detector: only when every test passes on the file as it
+                # was plus the names the change adds; never part of a verdict
+                **({"only_additions_tested": additions} if additions else {}),
                 # only when some isolated test failed, so every other output
                 # stays byte-identical; names are for the tests-only prune,
                 # which must not read them out of the human report

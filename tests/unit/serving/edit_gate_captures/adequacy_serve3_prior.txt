@@ -1,0 +1,5 @@
+def add_todo(todos, item):
+    todos.append(item)
+
+def complete_todo(todos, index):
+    todos[index] += " (done)"

@@ -1,0 +1,8 @@
+def add_todo(todos, item):
+    todos.append(item)
+
+
+def complete_todo(todos, index):
+    if index < 0 or index >= len(todos):
+        raise IndexError
+    todos[index] += " (done)"

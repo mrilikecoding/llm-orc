@@ -1578,9 +1578,26 @@ def test_an_order_dependent_suite_refuses_on_the_captured_file() -> None:
     assert result["accept_gate"]["reason"] == _TODO_PRIOR_PASSES_REASON
 
 
-def _prior_reason(code: str, tests: str, prior: str) -> str:
+def test_the_gather_contract_carries_the_clean_ask() -> None:
+    """The ask is the user's own text: the retry note the serve appends to
+    the requirement is not part of it."""
+    retried = (
+        f"{_UPDATE_TODO}\n\n[Previous round rejected: the tests never exercise"
+        " the deliverable. Executor report: all passed. Regenerate the tests.]"
+    )
+    result = _build_gated(
+        code_writer=_as_fence(_RESTOCK_INVENTORY),
+        tests_writer=_as_fence(_RESTOCK_TESTS_BODY),
+        requirement=retried,
+    )
+
+    assert result["gather"]["ask"] == _UPDATE_TODO
+    assert "Previous round rejected" in result["gather"]["requirement"]
+
+
+def _prior_reason(code: str, tests: str, prior: str, ask: str = "") -> str:
     result = _node(
-        "accept_executor.py", {"gather": _dep(_gathered(code, tests, prior))}
+        "accept_executor.py", {"gather": _dep(_gathered(code, tests, prior, ask=ask))}
     )
     assert result["tests_pass"] is True, result["report"]
     reason: str = result["participation_reason"]

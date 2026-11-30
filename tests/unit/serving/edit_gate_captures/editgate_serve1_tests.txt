@@ -1,0 +1,50 @@
+from storage import load_todos, save_todos
+from todo import add_todo, complete_todo, save_todos, load_todos
+
+def test_save_todos_saves_list_to_file():
+    todos = ["Buy milk", "Walk dog"]
+    save_todos(todos, "todos.json")
+    with open("todos.json", "r") as f:
+        content = json.load(f)
+    assert content == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_list_from_file():
+    todos = ["Buy milk", "Walk dog"]
+    with open("todos.json", "w") as f:
+        json.dump(todos, f)
+    loaded = load_todos("todos.json")
+    assert loaded == ["Buy milk", "Walk dog"]
+
+def test_load_todos_returns_empty_list_if_file_is_empty():
+    with open("todos.json", "w") as f:
+        f.write("")
+    loaded = load_todos("todos.json")
+    assert loaded == []
+
+def test_load_todos_handles_missing_file():
+    try:
+        load_todos("nonexistent.json")
+        assert False, "expected FileNotFoundError"
+    except FileNotFoundError:
+        pass
+
+def test_save_todos_raises_ioerror_for_invalid_path():
+    try:
+        save_todos(["Buy milk"], "/invalid/path/todos.json")
+        assert False, "expected IOError"
+    except IOError:
+        pass
+
+def test_add_todo_and_save_persists_data():
+    todos = []
+    add_todo(todos, "Buy milk")
+    save_todos(todos, "todos.json")
+    loaded = load_todos("todos.json")
+    assert loaded == ["Buy milk"]
+
+def test_complete_todo_and_save_persists_data():
+    todos = ["Buy milk"]
+    complete_todo(todos, 0)
+    save_todos(todos, "todos.json")
+    loaded = load_todos("todos.json")
+    assert loaded == ["Buy milk (done)"]

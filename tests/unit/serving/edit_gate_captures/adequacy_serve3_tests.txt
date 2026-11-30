@@ -1,0 +1,59 @@
+from todo import add_todo, complete_todo, save_todos, load_todos
+import pytest
+import tempfile
+import os
+
+def test_add_todo_appends_item_to_list():
+    todos = []
+    add_todo(todos, "Buy milk")
+    assert todos == ["Buy milk"]
+
+def test_complete_todo_modifies_item_at_index():
+    todos = ["Buy milk", "Walk dog"]
+    complete_todo(todos, 0)
+    assert todos == ["Buy milk (done)", "Walk dog"]
+
+def test_complete_todo_raises_index_error_for_invalid_index():
+    todos = ["Buy milk"]
+    try:
+        complete_todo(todos, 1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass
+
+def test_complete_todo_modifies_original_list():
+    todos = ["Buy milk"]
+    complete_todo(todos, 0)
+    assert todos == ["Buy milk (done)"]
+
+def test_save_todos_writes_json_file():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        filename = tmpfile.name
+        todos = ["Buy milk", "Walk dog"]
+        save_todos(todos, filename)
+        tmpfile.seek(0)
+        content = tmpfile.read()
+        assert content == '[\"Buy milk\", \"Walk dog\"]'
+
+def test_load_todos_returns_empty_list_for_nonexistent_file():
+    with tempfile.NamedTemporaryFile(delete=False) as tmpfile:
+        filename = tmpfile.name
+        os.remove(filename)
+        todos = load_todos(filename)
+        assert todos == []
+
+def test_load_todos_returns_empty_list_for_invalid_json():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        filename = tmpfile.name
+        tmpfile.write("invalid json")
+        tmpfile.seek(0)
+        todos = load_todos(filename)
+        assert todos == []
+
+def test_save_and_load_todos_roundtrip():
+    with tempfile.NamedTemporaryFile(mode='w+', delete=False) as tmpfile:
+        filename = tmpfile.name
+        todos = ["Buy milk", "Walk dog"]
+        save_todos(todos, filename)
+        loaded = load_todos(filename)
+        assert loaded == todos

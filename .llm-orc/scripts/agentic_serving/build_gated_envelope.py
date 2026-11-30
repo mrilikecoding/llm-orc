@@ -180,6 +180,12 @@ def main() -> None:
         # hand there is nothing to claim it about, whatever the gate said
         diagnostics["accept"] = False
         diagnostics["accept_reason"] = _UNVERIFIED_REASON
+    only_additions = _executor_result(deps).get("only_additions_tested")
+    if diagnostics["accept"] and isinstance(only_additions, list) and only_additions:
+        # #84 detector: every test passed on the file as it was plus the
+        # names the change adds. Only an accepted round says so; the reply
+        # to the user states it.
+        diagnostics["only_additions_tested"] = [str(n) for n in only_additions]
     artifacts = [
         {
             "content_type": "text/x-python",

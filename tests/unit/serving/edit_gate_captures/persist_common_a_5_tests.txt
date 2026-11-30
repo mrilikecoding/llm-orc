@@ -1,0 +1,62 @@
+def test_add_todo_saves_to_file():
+    from todo import add_todo
+    from storage import load_todos
+    todos = []
+    add_todo(todos, "Buy milk")
+    saved = load_todos("todos.json")
+    assert saved == ["Buy milk"]
+
+def test_add_todo_multiple_items_saves_to_file():
+    from todo import add_todo
+    from storage import load_todos
+    todos = []
+    add_todo(todos, "Buy milk")
+    add_todo(todos, "Walk dog")
+    saved = load_todos("todos.json")
+    assert saved == ["Buy milk", "Walk dog"]
+
+def test_complete_todo_saves_updated_list():
+    from todo import complete_todo
+    from storage import load_todos
+    todos = ["Buy milk", "Walk dog"]
+    complete_todo(todos, 0)
+    saved = load_todos("todos.json")
+    assert saved == ["Buy milk (done)", "Walk dog"]
+
+def test_complete_todo_invalid_index_raises_error():
+    from todo import complete_todo
+    todos = ["Buy milk"]
+    try:
+        complete_todo(todos, 1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass
+
+def test_complete_todo_negative_index_raises_error():
+    from todo import complete_todo
+    todos = ["Buy milk"]
+    try:
+        complete_todo(todos, -1)
+        assert False, "expected IndexError"
+    except IndexError:
+        pass
+
+def test_load_todos_returns_empty_list_for_nonexistent_file():
+    from storage import load_todos
+    assert load_todos("nonexistent.json") == []
+
+def test_load_todos_returns_empty_list_for_empty_file():
+    from storage import load_todos
+    with open("empty.json", "w") as f:
+        f.write("")
+    assert load_todos("empty.json") == []
+
+def test_load_todos_raises_error_for_invalid_json():
+    from storage import load_todos
+    with open("invalid.json", "w") as f:
+        f.write("invalid json")
+    try:
+        load_todos("invalid.json")
+        assert False, "expected ValueError"
+    except ValueError:
+        pass

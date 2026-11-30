@@ -404,6 +404,9 @@ def main() -> None:
         json.dumps(
             {
                 "requirement": requirement,
+                # #84: the user's own words only, without the retry notes and
+                # carried blocks the requirement gains after it
+                "ask": request.ask,
                 "code": code,
                 "tests": tests,
                 "held": held,

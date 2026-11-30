@@ -1,0 +1,15 @@
+from storage import save_todos, load_todos
+
+def add_todo(todos, item):
+    todos.append(item)
+
+def complete_todo(todos, index):
+    if index < 0 or index >= len(todos):
+        raise IndexError
+    todos[index] += " (done)"
+
+def save_todos_to_file(todos, filename):
+    save_todos(todos, filename)
+
+def load_todos_from_file(filename):
+    return load_todos(filename)
