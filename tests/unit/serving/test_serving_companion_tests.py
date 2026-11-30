@@ -576,3 +576,63 @@ def test_a_file_with_old_style_line_endings_is_not_merged() -> None:
 
     assert result["content"] == ""
     assert "line endings" in result["refused"]
+
+
+def test_companion_tests_that_share_state_are_refused() -> None:
+    """Each test passes alone and they fail together: the standalone file is
+    run once as a whole, like the tests-only deliverable."""
+    shared_code = (
+        "class TodoStore:\n"
+        "    todos = {}\n\n"
+        "    def add(self, key):\n"
+        "        self.todos[key] = key\n"
+        "        return len(self.todos)\n"
+    )
+    tests = (
+        "def test_first_add():\n"
+        '    assert TodoStore().add("a") == 1\n\n\n'
+        "def test_second_add():\n"
+        '    assert TodoStore().add("b") == 1\n'
+    )
+    result = _run(tests=tests, code=shared_code)
+
+    assert result["content"] == ""
+    assert "fail when the file runs as a whole" in result["refused"]
+    assert "test_second_add" in result["refused"]
+
+
+def test_companion_tests_with_no_whole_file_verdict_are_not_blamed_on_the_tests() -> (
+    None
+):
+    """A workspace conftest that cannot import stops pytest before any test
+    runs: still refused, but not as tests that interfere."""
+    result = _run(workspace={"conftest.py": "import no_such_module_xyz\n"})
+
+    assert result["content"] == ""
+    assert "could not be run as a whole" in result["refused"]
+    assert "fail when the file runs as a whole" not in result["refused"]
+
+
+def test_companion_tests_that_share_state_beside_an_async_test_are_the_limit() -> None:
+    """KNOWN LIMIT: a file with any async test is not run whole, on this
+    route too."""
+    shared_code = (
+        "class TodoStore:\n"
+        "    todos = {}\n\n"
+        "    def add(self, key):\n"
+        "        self.todos[key] = key\n"
+        "        return len(self.todos)\n"
+    )
+    tests = (
+        "import asyncio\n\n\n"
+        "def test_first_add():\n"
+        '    assert TodoStore().add("a") == 1\n\n\n'
+        "def test_second_add():\n"
+        '    assert TodoStore().add("b") == 1\n\n\n'
+        "async def test_waits():\n"
+        "    await asyncio.sleep(0)\n"
+    )
+    result = _run(tests=tests, code=shared_code)
+
+    assert result["refused"] == ""
+    assert result["content"] != ""

@@ -130,6 +130,35 @@ def _surface_reason(target_file: str, missing: list[str]) -> str:
     )
 
 
+def _whole_file_failure(deps: dict[str, object], tests_pass: bool) -> str:
+    """The refusal sentence when the generated test file, run as a whole,
+    failed, or ``""``. Read ONLY when a ``whole_file`` node is wired, so a
+    route without it is judged exactly as before. A node that is wired but
+    unreadable fails closed. A node that did not run is let through only for
+    the all-async skip, or when the executor already failed (the gate refuses
+    for that on its own)."""
+    if "whole_file" not in deps:
+        return ""
+    resp = _dep_response(deps, "whole_file")
+    ran = _extract_bool(resp, "whole_file_ran")
+    if ran is False and (
+        not tests_pass or _extract_str(resp, "whole_file_skipped") == "async"
+    ):
+        return ""
+    if ran and _extract_bool(resp, "whole_file_pass"):
+        return ""
+    report = _extract_str(resp, "whole_file_report")[:_REPORT_LIMIT]
+    if ran and _extract_str(resp, "whole_file_kind") == "failed":
+        return (
+            "the tests pass one at a time and fail when the file runs as a whole: "
+            f"{report or 'the whole-file run gave no verdict'}"
+        )
+    return (
+        "the tests file could not be run as a whole: "
+        f"{report or 'the whole-file run gave no verdict'}"
+    )
+
+
 def _read_deps(raw: str) -> dict[str, object]:
     try:
         envelope = json.loads(raw)
@@ -173,6 +202,7 @@ def _refusal_reasons(
     surface_missing: list[str],
     workspace_unplaced: list[str],
     existing_tests: bool = False,
+    whole_file_failure: str = "",
 ) -> list[str]:
     """The refusal reason(s) for a rejected turn.
 
@@ -213,6 +243,8 @@ def _refusal_reasons(
             if existing_tests and report
             else "tests did not pass"
         )
+    if whole_file_failure:
+        composed.append(whole_file_failure)
     if not tests_adequate:
         composed.append("tests inadequate to verify the requirement")
     return composed
@@ -251,12 +283,18 @@ def main() -> None:
     workspace_unplaced = _extract_list(executor_resp, "workspace_unplaced")
     workspace_placed = not workspace_unplaced
 
+    # a wired whole-file run is one more independent AND input; it only
+    # ever runs after the executor passed, so tests_pass stays the
+    # executor's own fact
+    whole_file_failure = _whole_file_failure(deps, bool(tests_pass))
+
     accept = bool(
         tests_pass
         and tests_adequate
         and participates
         and surface_kept
         and workspace_placed
+        and not whole_file_failure
     )
     if not accept:
         reasons = _refusal_reasons(
@@ -268,6 +306,7 @@ def main() -> None:
             surface_missing=surface_missing,
             workspace_unplaced=workspace_unplaced,
             existing_tests=existing_tests,
+            whole_file_failure=whole_file_failure,
         )
 
     if reasons:

@@ -41,6 +41,7 @@ def main() -> None:
     executor = _parsed(deps, "executor")
     verdict = _parsed(deps, "accept_gate")
     dropped = _parsed(deps, "prune").get("dropped_tests")
+    whole = _parsed(deps, "whole_file")
     tests = str(executor.get("tests", ""))
     summary = tests.splitlines()[0][:80] if tests.strip() else "test deliverable"
 
@@ -60,6 +61,19 @@ def main() -> None:
         # it for a serve marker (#84 review B2)
         report = _embed_lines(str(executor.get("report", "")))
         reason = _embed_lines(str(diagnostics["accept_reason"]))
+        if whole.get("whole_file_ran") and not whole.get("whole_file_pass"):
+            # the executor's report says "all passed" here; the evidence is
+            # the whole-file run
+            report = _embed_lines(str(whole.get("whole_file_report", "")))
+            if whole.get("whole_file_kind") == "failed":
+                # the fix is independence between tests; a run that gave no
+                # verdict says nothing about the tests, so it gets no advice
+                report += (
+                    " (the tests passed one at a time and failed together, so"
+                    " the tests interfere with each other: make each test set"
+                    " up its own data and never rely on state another test"
+                    " left in the workspace code)"
+                )
         diagnostics["retry_input"] = (
             f"{payload.get('input_data', '')}\n\n"
             f"[Previous round rejected: {reason}."

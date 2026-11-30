@@ -216,6 +216,21 @@ def test_the_round_prunes_failing_tests_between_a_probe_and_the_real_run() -> No
     assert prune.script == "scripts/agentic_serving/tests_prune.py"
 
 
+def test_the_round_runs_the_whole_file_after_the_executor() -> None:
+    """The executor's echoed tests, run once as one file; the judge may run
+    beside it, and the gate and the envelope read its verdict."""
+    config = _find_ensemble_in_dirs("write-tests-round", [str(ENSEMBLES)])
+    assert config is not None
+    agents = {a.name: a for a in config.agents}
+    whole = agents["whole_file"]
+    assert isinstance(whole, ScriptAgentConfig)
+    assert whole.script == "scripts/agentic_serving/whole_file_run.py"
+    assert whole.depends_on == ["prune", "executor"]
+    assert agents["judge"].depends_on == ["executor"]
+    assert "whole_file" in agents["accept_gate"].depends_on
+    assert "whole_file" in agents["envelope"].depends_on
+
+
 # --- hermetic end-to-end: the real round graph through the real engine ---
 
 # single line, no backslashes or nested quotes: the script resolver treats

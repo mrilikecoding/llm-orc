@@ -20,8 +20,12 @@ description: |
                   unchanged otherwise
     executor      deterministic, sandboxed: runs the surviving tests against
                   the materialized workspace; they must pass unchanged code
+    whole_file    the echoed tests run once as one file under real pytest
+                  in the same sandbox: tests that share module-level state
+                  pass one by one and fail together (captured twice live)
     judge         deterministic: value-bearing-assert analysis (#84)
     accept_gate   accept = tests_pass AND tests_adequate AND participates
+                  AND the whole-file run passed
                   (participates is always true here — the executor's #171
                   ablation is skipped on the empty-code write-tests turn)
     envelope      the executor-echoed tests as the ADR-024 primary, and
@@ -59,17 +63,24 @@ agents:
     timeout_seconds: 180
     depends_on: [prune]
 
+  - name: whole_file
+    script: scripts/agentic_serving/whole_file_run.py
+    # one run bounded by the executor's aggregate budget (45 s), so the
+    # node timeout leaves headroom over it rather than racing the default
+    timeout_seconds: 90
+    depends_on: [prune, executor]
+
   - name: judge
     script: scripts/agentic_serving/adequacy_check.py
     depends_on: [executor]
 
   - name: accept_gate
     script: scripts/agentic_serving/accept_gate.py
-    depends_on: [executor, judge]
+    depends_on: [executor, judge, whole_file]
 
   - name: envelope
     script: scripts/agentic_serving/tests_envelope.py
-    depends_on: [prune, executor, accept_gate]
+    depends_on: [prune, executor, accept_gate, whole_file]
     # tests_envelope.py reads executor/accept_gate defensively and
     # always emits an ADR-024 envelope with an accept verdict -- this
     # round's own refusal composer, must run even when both failed.

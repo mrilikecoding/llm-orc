@@ -37,6 +37,7 @@ when the round was not accepted, or when the ask is not a companion turn.
 #   "_helpers.py",
 #   "accept_executor.py",
 #   "accept_executor_runner.py",
+#   "whole_file_run.py",
 # ]
 # ///
 
@@ -57,6 +58,12 @@ from _helpers import response as _response
 from _helpers import split_request as _split_request
 from _helpers import tests_companion_file as _tests_companion_file
 from accept_executor import _run_sandboxed
+from whole_file_run import FAILED as _WHOLE_FILE_FAILED
+from whole_file_run import NOT_RUN_REFUSAL as _WHOLE_FILE_NOT_RUN
+from whole_file_run import PASSED as _WHOLE_FILE_PASSED
+from whole_file_run import SKIPPED as _WHOLE_FILE_SKIPPED
+from whole_file_run import REFUSAL as _WHOLE_FILE_REFUSAL
+from whole_file_run import run_whole_file_kind as _run_whole_file_kind
 
 _BUILTINS = frozenset(dir(builtins))
 _MODULE_DUNDERS = frozenset(
@@ -209,9 +216,7 @@ def _global_assigned(tree: ast.Module) -> set[str]:
 
 
 def _top_level_names(tree: ast.Module) -> set[str]:
-    return (
-        _scope_names(tree.body) | _walrus_names(tree) | _global_assigned(tree)
-    )
+    return _scope_names(tree.body) | _walrus_names(tree) | _global_assigned(tree)
 
 
 def _candidate_defined(code: str) -> set[str]:
@@ -320,11 +325,17 @@ def _verify_alone(
     gate calls them. The shared-namespace run that accepted the round
     proves nothing about this file."""
     _parse(standalone, "the tests file")
-    passed, report, _count, _control = _run_sandboxed(
-        "", standalone, {**workspace, target_path: code}, "", ""
-    )
+    placed = {**workspace, target_path: code}
+    passed, report, _count, _control = _run_sandboxed("", standalone, placed, "", "")
     if not passed:
         raise _RefusalError(f"the tests do not pass on their own: {report}"[:240])
+    # each test passed in its own process; the file must also pass whole
+    kind, whole_report = _run_whole_file_kind(standalone, placed)
+    if kind not in (_WHOLE_FILE_PASSED, _WHOLE_FILE_SKIPPED):
+        sentence = (
+            _WHOLE_FILE_REFUSAL if kind == _WHOLE_FILE_FAILED else _WHOLE_FILE_NOT_RUN
+        )
+        raise _RefusalError(f"{sentence}: {whole_report}"[:240])
 
 
 def _import_key(
