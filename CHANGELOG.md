@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-11-30
+
+Measured through a real coding client on local seats: the 13-turn
+ladder at 11, 12 and 11 of 13 and the seven-turn existing-repo probe
+at 3 of 7, with no file shipped red and no reply that contradicts the
+workspace.
+
+### Added
+- A tests-only ask leaves out the generated tests that do not pass on
+  the existing code and ships the rest. For "write tests for existing
+  calc.py" one test with an invented expectation used to refuse the
+  whole file. The survivors still have to pass and be adequate, and
+  the message that carries the write names what was left out: `Left
+  out 2 generated tests that did not pass when run against the
+  existing code: test_a, test_b.` On 63 recorded tests-only turns the
+  10 refused ones are all accepted this way and the 53 accepted ones
+  ship the same bytes.
+- A generated test file is run once as a whole under pytest before it
+  ships, on a tests-only ask and for the tests file that accompanies a
+  build. The gate runs each test in its own process, so a file whose
+  tests share module state passed one test at a time and failed when
+  the file ran; it shipped that way twice in live runs. A red run
+  refuses the round and tells the test-writer its tests interfere. A
+  file with an async test is not run whole (#84).
+
+### Fixed
+- pytest is installed with the package. The accept gate runs generated
+  tests on the serve's own interpreter and adds `import pytest` to
+  them, but pytest was a development dependency, so an installed
+  release refused every round whose tests import it ("tests failed to
+  load: ModuleNotFoundError"), where a checkout accepted the same
+  round.
+
 ## [0.26.1] - 2026-11-29
 
 ### Fixed
