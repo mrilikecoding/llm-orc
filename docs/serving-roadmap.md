@@ -92,10 +92,12 @@ each remote-delegation arc's reviews deferred.
   a checkout accepted it; seen on the remote host, fixed and checked by
   a clean wheel install); `71cb0722` a tests-only ask leaves out the
   generated tests that do not pass on the existing code and says which
-  (`docs/plans/2026-11-29-tests-only-drop-failing/`). In progress on
-  `feat/whole-file-pytest-run`: a generated test file is run once as a
-  whole under real pytest before it ships. Do not release `71cb0722`
-  without it (see the handoff block).
+  (`docs/plans/2026-11-29-tests-only-drop-failing/`); `07f203bb` a
+  generated test file is run once as a whole under real pytest before
+  it ships, on the tests-only route and for a build's companion tests
+  file (`docs/plans/2026-11-30-whole-file-pytest-run/`). The three go
+  out together: the drop rule without the whole-file run shipped a red
+  file live. Each had independent review rounds until one approved.
 - **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
   GitHub release, tap formula; verified by a clean install). The
   remote host runs it:
@@ -407,19 +409,41 @@ self-contradicting expectations). Neither has been run since.
    design note, routing that picks a round shape by kind of turn, and a
    live ladder check for edit turns only.
 
-   **Live row on `71cb0722` (2026-11-30, real client, local seats,
-   independently scored):** ladder 11, 11, 7 of 13; probe 3 of 7 (turns
-   1, 4, 7). Records `/Users/Shared/llm-orc-runs/2026-11-30-drop-failing-live/`.
-   No reply contradicts the workspace. Ladder 3 lost turn 1 to invented
-   test expectations on the build route and four turns cascaded from
-   it; T1 was 15 of 15 before, so a T1 battery is owed with the next
-   live run. **One file shipped red, ladder 1 turn 4:** the drop rule
-   left out one test, the three survivors pass one at a time and fail
-   as a file (they share the module's `todos` list). Before the drop
-   rule that round was refused for its failing test. This is the second
-   capture of the gate's runner not being pytest (#84), and the reason
-   the whole-file run is being built: on the recordings, 2 of 61
-   accepted tests-only files fail as a whole file, these two.
+   **Live rows (2026-11-30, real client, local seats, independently
+   scored, shipped files exercised).**
+
+   | tree | T1 | ladder | probe | files shipped red |
+   |---|---|---|---|---|
+   | v0.26.1 | | 11, 11, 12 | 3 (1, 4, 7) | 0 |
+   | `71cb0722` (drop rule) | | 11, 11, 7 | 3 (1, 4, 7) | 1 |
+   | `07f203bb` (plus whole-file run) | 5 of 5 | 11, 12, 11 | 3 (1, 4, 7) | 0 |
+
+   Records: `/Users/Shared/llm-orc-runs/2026-11-30-drop-failing-live/`
+   and `2026-11-30-whole-file-live/`. No reply contradicts the
+   workspace in either.
+   - On `71cb0722`, ladder 1 turn 4 shipped a red file: the drop rule
+     left out one test and the three survivors pass one at a time and
+     fail as a file (they share the module's `todos` list). Before the
+     drop rule that round was refused for its failing test. Second
+     capture of the gate's runner not being pytest (#84); on the
+     recordings 2 of 61 accepted tests-only files fail as a whole file,
+     these two, and the whole-file run refuses both and none of the
+     other 59. Ladder 3's 7 was turn 1 refused for invented test
+     expectations on the build route, with four turns cascading; T1
+     then went 5 of 5, so it reads as noise.
+   - On `07f203bb`, all nine tests-only turns went through the
+     whole-file run and passed it; the drop rule fired once (ladder 3
+     turn 12, two float-equality tests left out, the file passes
+     whole). **Owed:** the whole-file REFUSAL has not been seen live
+     (it is pinned through the real scripts on the two captured files),
+     and no build's companion file was refused live either. Turn 7
+     shipped correctly in one ladder of three (it was 0 of 3); turn 2
+     ("add complete_todo") shipped in none of three and takes 150 to
+     470 s to refuse.
+   - Refusal texts a user cannot act on, seen in these runs: "Another
+     round needed: tests did not pass", "the deliverable for todo.py no
+     longer defines add_todo; an edit must ship the whole updated
+     file", "Seat contract not met: Assertion ..." (#175).
 
    **Environment direction (practitioner, 2026-11-29).** The serve
    should not keep its own idea of the environment: like any agent
@@ -468,9 +492,8 @@ self-contradicting expectations). Neither has been run since.
    No reply contradicts the workspace.
 
    **Open, ranked.**
-   1. The whole-file pytest run for generated test files (in
-      progress, `feat/whole-file-pytest-run`), then a live row with a
-      T1 battery, then a release of it with the drop rule and pytest.
+   1. Release `14df7cad`, `71cb0722` and `07f203bb` together (the
+      practitioner's go), then deploy.
    1b. Turn 7 / edits whose effect the ask does not specify: measured
       (above); the shape choice waits on the practitioner.
    2. The second engine spike: a memo of model-node outputs plus
@@ -529,9 +552,9 @@ self-contradicting expectations). Neither has been run since.
    a tests-only ask drops generated tests that fail against existing
    code and says how many (built); the dirty worktree is left alone.
    The whole-file pytest run was first set aside in favor of client-side
-   verification, then taken up again by the session when the live run
-   shipped a red file. **Waiting on the practitioner:** the edit-turn
-   shape (above); the go to push and release.
+   verification, then built when the live run shipped a red file.
+   **Waiting on the practitioner:** the edit-turn shape (above); the go
+   to push and release.
 
 
 Before step 1, checked 2026-11-25:
