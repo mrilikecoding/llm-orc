@@ -73,7 +73,22 @@ each remote-delegation arc's reviews deferred.
 
 ### Where things stand
 
-- **Released:** v0.26.1 (2026-11-29; PyPI, GitHub release, tap formula
+- **Released:** v0.27.0 (2026-11-30; PyPI, GitHub release, tap formula
+  updated by its workflow; verified by a clean install from PyPI: the
+  version, `tests_prune.py` and `whole_file_run.py` in the wheel,
+  pytest importable, the gate runs a test that imports pytest, and the
+  whole-file run refuses the captured red file). It carries three
+  changes that go together: pytest is installed with the package
+  (`14df7cad`; it was a development dependency, so an installed serve
+  refused every round whose tests import pytest); a tests-only ask
+  leaves out the generated tests that do not pass on the existing code
+  and says which (`71cb0722`,
+  `docs/plans/2026-11-29-tests-only-drop-failing/`); a generated test
+  file is run once as a whole under real pytest before it ships
+  (`07f203bb`, `docs/plans/2026-11-30-whole-file-pytest-run/`). Each
+  had independent review rounds until one approved. **Not deployed:**
+  the remote host runs v0.26.1; deploying is the practitioner's go.
+- **Before it:** v0.26.1 (2026-11-29; PyPI, GitHub release, tap formula
   updated by its workflow; verified by a clean install from PyPI). It
   adds the adequacy check fix to v0.26.0, released the same day
   (verified the same way: the version, the serving project's scripts
@@ -86,18 +101,6 @@ each remote-delegation arc's reviews deferred.
   **Deployed:** the remote host runs v0.26.1 (2026-11-29, on the
   practitioner's go; `/health` reports 0.26.1). Its first build turn
   will download the 14B model (about 8.4 GB), a seat it has not run.
-- **On local main, not pushed (2026-11-30):** `14df7cad` pytest is
-  installed with a release (it was a development dependency, so an
-  installed serve refused every round whose tests import pytest, where
-  a checkout accepted it; seen on the remote host, fixed and checked by
-  a clean wheel install); `71cb0722` a tests-only ask leaves out the
-  generated tests that do not pass on the existing code and says which
-  (`docs/plans/2026-11-29-tests-only-drop-failing/`); `07f203bb` a
-  generated test file is run once as a whole under real pytest before
-  it ships, on the tests-only route and for a build's companion tests
-  file (`docs/plans/2026-11-30-whole-file-pytest-run/`). The three go
-  out together: the drop rule without the whole-file run shipped a red
-  file live. Each had independent review rounds until one approved.
 - **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
   GitHub release, tap formula; verified by a clean install). The
   remote host runs it:
@@ -492,8 +495,7 @@ self-contradicting expectations). Neither has been run since.
    No reply contradicts the workspace.
 
    **Open, ranked.**
-   1. Release `14df7cad`, `71cb0722` and `07f203bb` together (the
-      practitioner's go), then deploy.
+   1. Deploy v0.27.0 to the remote host (the practitioner's go).
    1b. Turn 7 / edits whose effect the ask does not specify: measured
       (above); the shape choice waits on the practitioner.
    2. The second engine spike: a memo of model-node outputs plus
@@ -554,7 +556,7 @@ self-contradicting expectations). Neither has been run since.
    The whole-file pytest run was first set aside in favor of client-side
    verification, then built when the live run shipped a red file.
    **Waiting on the practitioner:** the edit-turn shape (above); the go
-   to push and release.
+   to deploy v0.27.0.
 
 
 Before step 1, checked 2026-11-25:
