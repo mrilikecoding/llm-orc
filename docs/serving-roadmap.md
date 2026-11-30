@@ -364,6 +364,45 @@ self-contradicting expectations). Neither has been run since.
    block first; what it replaces is in git history and in the plan
    directories it names.**
 
+   **Update (2026-11-30, fourth session). Read before "Start here";
+   it changes items 1 and 2.**
+   - **Decided by the practitioner:** edit turns go to a code-first
+     round (item 2, option B). And: when a build only adds names the ask
+     did not mention, the serve ships it and says so; it does not refuse.
+   - **On main (`208dda5d`, not pushed, no live row yet):** on an edit
+     the executor runs the tests once more on the file as it was plus
+     the candidate's unrequested additions; when they all pass there
+     the write is preceded by one sentence ("Note: this adds load_todos,
+     save_todos to todo.py. Its tests pass with only those added, so
+     they show no other change to todo.py."). Verdicts are identical to
+     before on 223 recorded build rounds; the sentence fires on three,
+     the three recorded wrappers-only turn-7 accepts.
+     `docs/plans/2026-11-30-edit-gate-new-names/`. Two refusing versions
+     were built and dropped first: one read the test text and refused
+     correct persistence edits; one refused on the extra run and was
+     blocked in review because it refuses every correct "add a way to X"
+     edit whose function the ask does not name. No deterministic check
+     separates that from the wrappers-only shape.
+   - **Item 1's evidence pass is done and changes its scope.** The drop
+     step replayed on recorded live build rounds
+     (`2026-11-30-replay-instruments/replay_gate.py`, outputs beside it)
+     converts 31 refused rounds. On edits of an existing file every
+     conversion is correct by the edit-shapes oracle except one: a
+     turn-7 round whose dropped test was the only one that checked
+     persistence. On NEW files four of ten conversions are not clean
+     (a `complete_todo` with no `add_todo`, a `storage.py` that fails on
+     a bare filename). So the drop step is for edits only, and never
+     when the survivors pass with only the additions (the signal above).
+     Ladder turn 2 would convert in 3 of 3 ladders on v0.27.0.
+   - **Edit-shapes records under the drop step** (30 rounds a shape,
+     accepted and correct / accepted and wrong): released 5 / 0, code
+     first 15 / 3, contract first 12 / 2. Code first's three wrong
+     accepts are all the "complete_todo" input.
+   - **Next:** the drop step as scoped, then a routing note for the
+     code-first round (round routing is already a dispatch on
+     `route_round.py`'s output, so it is a third target), then one live
+     run for all of it with turn 7 scored by the persist oracle.
+
    **Start here.** Nothing is running and nothing is uncommitted.
    `main` is at the commit that adds this paragraph; check
    `git status -sb` against `origin/main` (the handoff commit may be
