@@ -86,6 +86,16 @@ each remote-delegation arc's reviews deferred.
   **Deployed:** the remote host runs v0.26.1 (2026-11-29, on the
   practitioner's go; `/health` reports 0.26.1). Its first build turn
   will download the 14B model (about 8.4 GB), a seat it has not run.
+- **On local main, not pushed (2026-11-30):** `14df7cad` pytest is
+  installed with a release (it was a development dependency, so an
+  installed serve refused every round whose tests import pytest, where
+  a checkout accepted it; seen on the remote host, fixed and checked by
+  a clean wheel install); `71cb0722` a tests-only ask leaves out the
+  generated tests that do not pass on the existing code and says which
+  (`docs/plans/2026-11-29-tests-only-drop-failing/`). In progress on
+  `feat/whole-file-pytest-run`: a generated test file is run once as a
+  whole under real pytest before it ships. Do not release `71cb0722`
+  without it (see the handoff block).
 - **Released and deployed before it:** v0.25.5 (2026-11-25; PyPI,
   GitHub release, tap formula; verified by a clean install). The
   remote host runs it:
@@ -354,48 +364,77 @@ self-contradicting expectations). Neither has been run since.
    runs v0.26.1 (2026-11-29). Its first build turn downloads the 14B
    model (about 8.4 GB).
 
-   **RUNNING NOW, unattended: the edit-shapes measurement.** Started
-   2026-11-29T18:38Z from the worktree `spike-edit-shapes` (branch
-   `spike/edit-shapes`, `9453d5b2`), detached, on local seats, no paid
-   calls. Outputs: `/Users/Shared/llm-orc-runs/2026-11-29-edit-shapes-2/`
-   (`progress.txt`, `results/<arm>/<input>/<i>.json`, `run_arm.log`;
-   `done.txt` and `score.md` appear when it ends, expected about
-   23:15Z; it stops its own serve). 90 calls: 3 arms x 6 recorded edit
-   inputs x 5. If `done.txt` is missing long after that, check
-   `progress.txt` for `FAILED` lines and whether port 8765 is still
-   listening; rerun a missing cell with the commands in
-   `docs/plans/2026-11-29-edit-shapes-spike/README.md` (on the spike
-   branch). An earlier attempt at
-   `/Users/Shared/llm-orc-runs/2026-11-29-edit-shapes/` stopped after
-   one result (the spike's child ensembles needed root-level links);
-   keep it.
-   - **What it measures.** Ladder turn 7 ("update todo.py to persist
-     todos using storage.py") is the ladder's top miss. A diagnosis of
-     13 recorded attempts (25 rounds) found: none ever shipped a file
-     that persists; in 23 of 25 rounds the generated tests saved and
-     loaded through `storage` themselves; in 14 of 22 refused rounds
-     the candidate was correct and was refused for its tests; round 2
-     never repaired round 1. Cause: the ask specifies no observable
-     interface, and a test-first round leaves the test-writer to invent
-     it alone. So the question is the round's SHAPE. Arms: the released
-     test-first round; contract-first (one model step writes a
-     four-line contract that both seats receive); code-first (the
-     code-writer first, tests written against the candidate; the
-     gate's "tests must fail on the file as it was" still applies).
-     The scorer runs each candidate (does `add_todo` put the item on
-     disk) and reports accepted-and-correct, accepted-and-wrong and
-     refused-with-a-correct-candidate per arm.
-   - **What to do with the result.** n is 5 per cell: read differences
-     as directional unless large. If an arm clearly wins on
-     accepted-and-correct without raising accepted-and-wrong, the next
-     step is a design note and a live check of that shape for EDIT
-     turns only (new-file turns keep the released round), which also
-     needs the routing to choose a round shape by kind of turn. The
-     diagnosis agent's full report was not committed; its numbers are
-     above, and the records it read are the turn-7 requests under
-     `/Users/Shared/llm-orc-runs/2026-11-28-main-records-ladder`,
-     `2026-11-28-edit-gate-live`, `2026-11-29-edit-gate-live-2` to
-     `-4`, `2026-11-29-adequacy-live` and `-live-2`.
+   **The edit-shapes measurement (finished 2026-11-30).** Branch
+   `spike/edit-shapes` (`94979c09`, not merged), note and results table
+   in `docs/plans/2026-11-29-edit-shapes-spike/README.md` there, records
+   in `/Users/Shared/llm-orc-runs/2026-11-29-edit-shapes-2/` and `-3/`.
+   Question: ladder turn 7 ("update todo.py to persist todos using
+   storage.py") never shipped a file that persists, because the ask
+   fixes no observable interface and a test-first round leaves the
+   test-writer to invent it. Four round shapes on six recorded edit
+   inputs, 30 calls each, round 1 only, candidate judged by an oracle:
+
+   | shape | candidate correct | accepted and correct | accepted and wrong | refused, candidate correct |
+   |---|---|---|---|---|
+   | released (tests first) | 17 | 2 | 0 | 15 |
+   | contract first | 17 | 9 | 2 | 8 |
+   | code first | 26 | 10 | 3 | 16 |
+   | code first, tests from names only | 22 | 0 | 1 | 22 |
+
+   - The same code-writer is right far more often when it writes
+     first. The last two rows share an identical code-writer step and
+     differ by 4, so about 4 in 30 is sampling variation.
+   - Every wrong accept of the contract and code-first shapes is on one
+     input, "add a complete_todo function that marks a todo done", which
+     leaves the representation open: a candidate that removes the item,
+     with tests that assert the removal; a usage example left in the
+     file that runs on import (closable by a deterministic check); a
+     function that needs a dict while `add_todo` stores strings.
+   - Tests written without seeing what the change does (names and
+     parameters only) do not pass: that arm is closed.
+   - A drop step on build rounds, replayed on the 120 records with no
+     model calls (`spikes/edit_shapes/replay_prune.py`): accepted and
+     correct rises by 5 in every shape (2 to 7, 9 to 14, 10 to 15, 0 to
+     5) and accepted and wrong does not change.
+   - The first scoring called the complete-todo candidates wrong
+     because the oracle seeded strings into the list; fixed on the
+     branch and checked against a hand-read of all 15.
+   **Not decided (the practitioner's call):** whether edit turns get a
+   shape that delivers about half of such edits with a wrong accept
+   about one time in six (code first plus the drop step is the
+   session's pick), or stay at zero wrong accepts and about 7 in 30
+   (the released round plus the drop step). If a shape is chosen: a
+   design note, routing that picks a round shape by kind of turn, and a
+   live ladder check for edit turns only.
+
+   **Live row on `71cb0722` (2026-11-30, real client, local seats,
+   independently scored):** ladder 11, 11, 7 of 13; probe 3 of 7 (turns
+   1, 4, 7). Records `/Users/Shared/llm-orc-runs/2026-11-30-drop-failing-live/`.
+   No reply contradicts the workspace. Ladder 3 lost turn 1 to invented
+   test expectations on the build route and four turns cascaded from
+   it; T1 was 15 of 15 before, so a T1 battery is owed with the next
+   live run. **One file shipped red, ladder 1 turn 4:** the drop rule
+   left out one test, the three survivors pass one at a time and fail
+   as a file (they share the module's `todos` list). Before the drop
+   rule that round was refused for its failing test. This is the second
+   capture of the gate's runner not being pytest (#84), and the reason
+   the whole-file run is being built: on the recordings, 2 of 61
+   accepted tests-only files fail as a whole file, these two.
+
+   **Environment direction (practitioner, 2026-11-29).** The serve
+   should not keep its own idea of the environment: like any agent
+   harness with a run tool, it can create and drive the environment
+   where the code lives (make a virtual environment, install the test
+   runner, run the suite) through the client. Two things differ from a
+   frontier harness and are the design work: a refused candidate must
+   not land in the working tree, so candidates are tested in a scratch
+   copy on the client side before the write; and no model-written text
+   reaches a shell, so environment setup and runs come from a registry
+   of closed command templates (#124). The serve-side sandbox stays as
+   a fast first check. Cost is not measured: it puts client round trips
+   inside the retry loop, which the engine cannot suspend for yet. This
+   is the subject of the second engine spike, with one edit turn
+   verified on the client side as its coding flow.
 
    **What the two sessions did, in order** (the first session's work is
    steps 0 to 3 above; the second took over at the module map):
@@ -418,7 +457,9 @@ self-contradicting expectations). Neither has been run since.
       `docs/plans/2026-11-29-adequacy-derived-values/`. v0.26.1.
    7. Client-effect spike (branch `spike/client-effect-node`, not
       merged): see "The spike ran" under the architectural principle.
-   8. Turn-7 diagnosis and the edit-shapes spike (running, above).
+   8. Turn-7 diagnosis and the edit-shapes spike (above).
+   9. A third session (2026-11-29 to 30): the deploy, the pytest
+      dependency, the drop rule, the edit-shapes read, the live row.
 
    **Scores on v0.26.1's code** (real client, local seats,
    independently scored, shipped files exercised): ladder 11, 11, 12
@@ -427,19 +468,27 @@ self-contradicting expectations). Neither has been run since.
    No reply contradicts the workspace.
 
    **Open, ranked.**
-   1. Turn 7 / edits whose effect the ask does not specify: the
-      edit-shapes measurement decides the direction.
+   1. The whole-file pytest run for generated test files (in
+      progress, `feat/whole-file-pytest-run`), then a live row with a
+      T1 battery, then a release of it with the drop rule and pytest.
+   1b. Turn 7 / edits whose effect the ask does not specify: measured
+      (above); the shape choice waits on the practitioner.
    2. The second engine spike: a memo of model-node outputs plus
       demand-driven skipping, and suspension carried through a child
-      ensemble; its second flow from another task class (the search
-      ensemble). Agreed to follow turn 7.
-   3. The gate's runner is not pytest: a generated test file shipped
-      whose tests pass alone and fail together (shared module state).
-      The practitioner's open question about running test files under
-      real pytest now has a captured case (#84).
-   4. Invented expectations on existing code (ladder turn 8, probe
-      turn 3) and the practitioner's open call on dropping generated
-      tests that fail against existing code.
+      ensemble; flows: one edit turn verified on the client side (the
+      environment direction above) and the search ensemble's plan,
+      search and expand loop. The search session listed what that loop
+      needs from the engine: `and` in loop and `when:` predicates over
+      a script's JSON, `when:` on a field of the ensemble input,
+      fan-out capped per backend with the timeout starting at dispatch,
+      a portable way for a script to reach the serve's embeddings, and
+      a sanctioned per-ensemble cache.
+   3. Invented expectations on the BUILD route (ladder 3 turn 1 on
+      2026-11-30, probe turn 3): a drop step is measured for build
+      rounds on recordings only (edit-shapes, above).
+   4. The refusal text when a code-writer call fails is internal
+      ("Seat contract not met: Assertion 'envelope-carries-artifact'
+      ...", ladder 2 turn 2 on 2026-11-30): #175.
    5. Multi-file builds (probe turn 6), the command registry #124
       (probe turn 5), the workspace root one level too deep, #183
       slice B, the hosted-orchestrator baseline row, Pi as second
@@ -471,15 +520,18 @@ self-contradicting expectations). Neither has been run since.
      the practitioner's go; say so and hand the command over.
    - Branches from this work are kept because the plan notes cite
      commits only they hold; their worktrees were removed. Remaining
-     worktrees: `spike-edit-shapes` (in use) and the earlier ones the
+     worktrees: `spike-edit-shapes`, `gate-pytest-runtime`,
+     `tests-only-drop-failing`, `whole-file-pytest-run` and the earlier ones the
      first session listed, including the dirty `agent-a6169a7f33723bcbb`,
      which is the practitioner's to decide.
 
-   **Answered by the practitioner (2026-11-29):** the deploy is done;
+   **Answered by the practitioner (2026-11-29):** the deploy (done);
    a tests-only ask drops generated tests that fail against existing
-   code and says how many; shipped test files run once under real
-   pytest in the sandbox; the dirty worktree is left alone. The two
-   gate changes are not built yet.
+   code and says how many (built); the dirty worktree is left alone.
+   The whole-file pytest run was first set aside in favor of client-side
+   verification, then taken up again by the session when the live run
+   shipped a red file. **Waiting on the practitioner:** the edit-turn
+   shape (above); the go to push and release.
 
 
 Before step 1, checked 2026-11-25:
