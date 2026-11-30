@@ -508,7 +508,15 @@ self-contradicting expectations). Neither has been run since.
      whole). **Owed:** the whole-file REFUSAL has not been seen live
      (it is pinned through the real scripts on the two captured files),
      and no build's companion file was refused live either. Turn 7
-     shipped correctly in one ladder of three (it was 0 of 3); turn 2
+     was ACCEPTED in one ladder of three (ladder 2, counted in its 12),
+     but the file is wrappers-only: it adds `save_todos` and
+     `load_todos` that call storage and leaves `add_todo` unchanged, so
+     nothing persists (the edit-shapes persist oracle says
+     `unchanged`). The ladder's own turn-7 oracle passes that shape, so
+     by the stricter reading the row is 11, 11, 11 and this is an
+     accepted-and-wrong build, on a route this release did not change.
+     Earlier rows that count a turn-7 pass were scored by the same
+     lenient oracle. turn 2
      ("add complete_todo") shipped in none of three and takes 150 to
      470 s to refuse.
    - Refusal texts a user cannot act on, seen in these runs: "Another
