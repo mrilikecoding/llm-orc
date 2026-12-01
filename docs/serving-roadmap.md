@@ -448,7 +448,11 @@ self-contradicting expectations). Neither has been run since.
      defects found on main: `and` in a `when:` or `until:` is silently
      true, and `when:` on an input field silently never runs. Owed: the
      memo with the real build seat; the search loop itself.
-   - **On main after v0.28.0 (pushed, release 0.29.0 in flight):**
+   - **Released: v0.29.0** (2026-12-01; PyPI, GitHub release, tap
+     formula; verified by a clean install: the version, `round_anchor.py`
+     in the wheel, `and` evaluates, a malformed predicate is refused at
+     load). **Not deployed:** the remote host runs v0.27.0.
+   - **In v0.29.0:**
      - `9773ef77`: a failed model seat still ends a build round in a
        refusal and a retry. Each round shape has an `anchor` node that
        `gather` depends on. Recorded bound: the engine does not count a
