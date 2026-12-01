@@ -398,10 +398,54 @@ self-contradicting expectations). Neither has been run since.
      accepted and correct / accepted and wrong): released 5 / 0, code
      first 15 / 3, contract first 12 / 2. Code first's three wrong
      accepts are all the "complete_todo" input.
-   - **Next:** the drop step as scoped, then a routing note for the
-     code-first round (round routing is already a dispatch on
-     `route_round.py`'s output, so it is a third target), then one live
-     run for all of it with turn 7 scored by the persist oracle.
+   - **The code-first round is on main (`e9070ee3`, not pushed).** A
+     fresh round on an edit of a file the gate knows whole (gather's
+     `prior_status` known, decided by gather's own code) dispatches to
+     `build-code-first-round`; everything else routes as before.
+     `docs/plans/2026-11-30-code-first-edit-round/`.
+   - **Live row on `e9070ee3`** (real client, local seats,
+     independently scored with files exercised, turn 2 and turn 7 by
+     the edit-shapes oracles; `2026-11-30-code-first-live/score.md`):
+     T1 4 of 5 (one refusal on the unchanged tests-first round);
+     ladders 12, 10, 13 of 13 counting turn 9's expected refusal as a
+     pass, against 11, 11, 11 for v0.27.0 on the same instruments; probe
+     3 of 7 (asks 1, 4, 7), unchanged. No reply contradicts the
+     workspace. Shipped wrong 3 of 29.
+     - Turn 7 ("persist todos") persists in 2 of 3 ladders (it was 0 of
+       3); the third is refused after turn 6 shipped a `storage.py` that
+       fails on a bare filename (tests-first round, new file).
+     - Turn 2 ("add complete_todo") ships in 3 of 3 (it was 0 of 3):
+       one correct, two wrong by the oracle (one removes the item, one
+       moves the list to dicts and changes `add_todo` with it). This is
+       the ask that leaves its meaning open, at about the rate the
+       measurement gave for it.
+     - The additions sentence did not fire (no wrappers-only file was
+       produced). Probe asks 2, 3 and 6 now run code-first and are
+       still refused.
+   - **The drop step is built and parked** (`feat/build-drop-step`, not
+     merged; its replay instrument is on that branch). Review found the
+     structural gap: when the ask names a new function, every test
+     fails on the old file because the function is missing, so nothing
+     anchors which tests may be dropped (an off-by-one candidate whose
+     value tests are dropped is accepted on its error-path tests).
+     Decide it on live code-first rounds, where tests are written from
+     the candidate.
+   - **Second engine spike ran** (`spike/engine-2`, not merged,
+     `docs/plans/2026-11-30-engine-spike-2/README.md` there; stubs and a
+     fake client only). A memo keyed (turn, node path, input) takes
+     model-node runs from 5 and 3 to 1 each under replay; suspension
+     carries through a child ensemble and a loop body in about 20 runner
+     lines; one edit turn verified in a client-side scratch copy runs as
+     a loop shape at two client round trips a retry round. A pending
+     child reads as success today, it does not raise. Two engine
+     defects found on main: `and` in a `when:` or `until:` is silently
+     true, and `when:` on an input field silently never runs. Owed: the
+     memo with the real build seat; the search loop itself.
+   - **Open, in order:** the two wrong turn-2 accepts are #128's shape
+     (an ask that leaves the representation open); a failed code-writer
+     in the held round (`build-code-round`) still leaves no envelope
+     (the code-first round got an anchor node for this); the two
+     predicate defects; the drop step decision.
 
    **Start here.** Nothing is running and nothing is uncommitted.
    `main` is at the commit that adds this paragraph; check
