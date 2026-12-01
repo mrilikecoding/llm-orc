@@ -448,11 +448,46 @@ self-contradicting expectations). Neither has been run since.
      defects found on main: `and` in a `when:` or `until:` is silently
      true, and `when:` on an input field silently never runs. Owed: the
      memo with the real build seat; the search loop itself.
-   - **Open, in order:** the two wrong turn-2 accepts are #128's shape
-     (an ask that leaves the representation open); a failed code-writer
-     in the held round (`build-code-round`) still leaves no envelope
-     (the code-first round got an anchor node for this); the two
-     predicate defects; the drop step decision.
+   - **On main after v0.28.0 (pushed, release 0.29.0 in flight):**
+     - `9773ef77`: a failed model seat still ends a build round in a
+       refusal and a retry. Each round shape has an `anchor` node that
+       `gather` depends on. Recorded bound: the engine does not count a
+       node that ran under `on_dependency_failure: run` as succeeded,
+       which is why an anchor is needed.
+       `docs/plans/2026-11-30-failed-seat-envelope/`. No live row (it
+       needs a seat to fail).
+     - `c46f0cf8`: `when:` and `until:` predicates support `and` and
+       refuse what they cannot read at load and at evaluation (`and`
+       used to be always true; `${gate}` and `${c.}` too); a `when:`
+       may read a node of an earlier phase or `${input.field}`;
+       `create_ensemble` validates before writing; a by-name lookup of
+       an ensemble that does not load says why. Three review rounds.
+       The grammar is in `docs/architecture.md`, "Predicates".
+   - **Why the probe's build asks are still refused** (round records of
+     `2026-11-30-code-first-live`): ask 2, the method is already there
+     and the reply declines instead of saying so; ask 3, the generated
+     tests call the existing CLI wrongly (argparse exits 2), the call
+     fails the same way on the file as it was, and the retry held the
+     tests and regenerated the code; ask 6, three files in one
+     deliverable that does not parse. On the records, 16 of 45 refused
+     edit rounds have failing tests that fail the same way on the old
+     file (`2026-11-30-replay-instruments/same_on_prior.py`): the
+     candidate made no difference to them, so holding the tests is the
+     wrong retry. Asks 3 and 6 are shape work (which side moves on a
+     retry; a round that delivers several files); ask 5 (run a
+     command) is the one that needs client effects.
+   - **Suite time:** the doc-drift tests walk every worktree under
+     `.claude/worktrees`; with about 36 of them they take 12 to 16 s
+     each. Pruning the old worktrees is the practitioner's call.
+   - **Open, in order:** a retry that regenerates the tests when the
+     failing tests fail the same way on the old file (probe ask 3); the
+     two wrong turn-2 accepts, #128's shape (an ask that leaves the
+     representation open); a multi-file round (probe ask 6); the engine
+     primitive for client effects with the memo and suspension, one
+     real flow with the real client (probe ask 5, client-side
+     verification); the drop step decision; the outcomes-graph spike
+     (round records as a queryable graph of task class, shape, seat and
+     outcome, the signal a shape router would use).
 
    **Start here.** Nothing is running and nothing is uncommitted.
    `main` is at the commit that adds this paragraph; check
