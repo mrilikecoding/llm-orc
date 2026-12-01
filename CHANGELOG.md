@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-11-30
+
+Measured through a real coding client on local seats: the 13-turn
+ladder at 12, 10 and 13 of 13 (11, 11 and 11 for 0.27.0 on the same
+scoring) and the seven-turn existing-repo probe at 3 of 7, with no
+reply that contradicts the workspace. Three of 29 shipped files were
+wrong: two answers to "add a complete_todo function that marks a todo
+done" that read the ask differently (one removes the item, one moves
+the list to dicts), and one new `storage.py` that fails on a bare
+filename.
+
+### Added
+- An edit of a file the serve has read whole runs a code-first round:
+  the code-writer goes first, and the test-writer then writes tests
+  from the request plus the candidate. With the tests written first
+  the test-writer had to invent the interface for asks like "update
+  todo.py to persist todos using storage.py", and correct candidates
+  were refused for tests of something else. On 30 recorded edit rounds
+  a shape the candidate was correct 17 times tests-first and 26 times
+  code-first. Live, that ask now ships a file that persists in 2 of 3
+  ladders (0 of 3 before) and "add a complete_todo function" ships in
+  3 of 3 (0 of 3 before). New files, held rounds and files the serve
+  has not read whole build as before.
+- When an edit's tests would pass with only the new names it adds, the
+  write is preceded by one sentence that says so: `Note: this adds
+  load_todos, save_todos to todo.py. Its tests pass with only those
+  added, so they show no other change to todo.py.` Three recorded
+  turns shipped new wrapper functions and left the function the ask
+  was about unchanged. Verdicts do not change: refusing that shape
+  would also refuse every correct "add a way to X" edit whose function
+  the ask does not name.
+
 ## [0.27.0] - 2026-11-30
 
 Measured through a real coding client on local seats: the 13-turn
