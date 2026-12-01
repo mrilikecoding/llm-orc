@@ -480,6 +480,38 @@ self-contradicting expectations). Neither has been run since.
      wrong retry. Asks 3 and 6 are shape work (which side moves on a
      retry; a round that delivers several files); ask 5 (run a
      command) is the one that needs client effects.
+   - **The retry rule for probe ask 3 was built and is NOT merged**
+     (`feat/retry-regenerates-tests`, `b90575ca`; plan note and a replay
+     script on the branch). On a refused edit the executor names the
+     failing tests whose report is identical on the file as it was and
+     is not a failed assertion; when all are, round 2 is a fresh round
+     with a note quoting the failures instead of a held round. Verdicts
+     are unchanged. Three probe runs on that branch
+     (`2026-12-01-retry-side-probe`, local seats, read from the serve's
+     records, not independently scored): the rule fired on ask 3 in two
+     runs and round 2 was refused both times (once with the same
+     wrong CLI call again, once with a different failure); in the third
+     run ask 3 was accepted in round 1 with no retry. So the mechanics
+     work and it converted 0 of 2. Left unmerged.
+   - **What the records say about the retry in general**
+     (`spike/outcomes-graph`, table in `2026-12-01-outcomes-spike/`):
+     of 85 two-round turns 9 converted; on an edit a held round 2
+     converted 1 of 26 and a fresh one 4 of 28; a tests-only retry 0 of
+     10. A second round with the same seats and a note mostly costs
+     time. Two things a retry does not have today: the failing test's
+     own stderr (for the CLI ask the sandbox report says "SystemExit:
+     2" and drops argparse's usage line, which names the mistake), and
+     a different shape or seat for the second attempt. The table has
+     only 14 distinct asks, so a shape router needs a wider battery
+     before it needs a memory. The same spike put the table in a graph
+     store: harder than the table for counts and rates, useful for
+     finding past asks that resemble a new one; a memory read or write
+     node needs a sanctioned way for a script node to call a service,
+     which the engine lacks (the search loop's embeddings need is the
+     same gap).
+   - **Probe ask 5** ("run ruff check and report") routes to a gated
+     build whose tests shell out to `ruff`; it needs the command
+     registry (#124) and a client run, not a build.
    - **Suite time:** the doc-drift tests walk every worktree under
      `.claude/worktrees`; with about 36 of them they take 12 to 16 s
      each. Pruning the old worktrees is the practitioner's call.
