@@ -451,7 +451,9 @@ self-contradicting expectations). Neither has been run since.
    - **Released: v0.29.0** (2026-12-01; PyPI, GitHub release, tap
      formula; verified by a clean install: the version, `round_anchor.py`
      in the wheel, `and` evaluates, a malformed predicate is refused at
-     load). **Not deployed:** the remote host runs v0.27.0.
+     load). **Deployed:** the remote host runs v0.29.0 (2026-12-01, on the
+     practitioner's go; `/health` 0.29.0, the code-first round and the
+     anchor script in the installed package; no build turn run there).
    - **In v0.29.0:**
      - `9773ef77`: a failed model seat still ends a build round in a
        refusal and a retry. Each round shape has an `anchor` node that
@@ -493,6 +495,39 @@ self-contradicting expectations). Neither has been run since.
      wrong CLI call again, once with a different failure); in the third
      run ask 3 was accepted in round 1 with no retry. So the mechanics
      work and it converted 0 of 2. Left unmerged.
+   - **The reason for an argparse exit, built and NOT merged**
+     (`feat/exit-stderr-in-report`, `8396b7dd`, reviewed twice). A first
+     version quoted the failing test's stderr and was dropped in
+     review: free text from the code under test is a leak channel no
+     separator check closes, and replacing `sys.stderr` changed
+     verdicts. The second records the message argparse passes to its
+     own `error` method and reports a closed form, `SystemExit: 2
+     (argparse: unrecognized arguments: --store, x)`: a kind from a
+     fixed list plus tokens from a strict alphabet. Three probe runs on
+     it (`2026-12-01-argparse-form-probe`): ask 3 never produced an
+     argparse exit (accepted once in round 1, refused twice on other
+     failures), so there was nothing for it to convert. Over the day's
+     six probe runs ask 3 was accepted in round 1 twice and hit the
+     wrong-CLI-call failure in two. Left unmerged until a run shows it
+     converting.
+   - **In progress: client effects as engine nodes, first slice**
+     (`feat/client-effect-run`, design note
+     `docs/plans/2026-12-01-client-effect-slice/README.md` on the
+     branch). Practitioner's direction 2026-12-01: this is the main
+     line. A node kind `client: run` asks the client to run a command
+     from a closed registry (`pytest`, `ruff check`, relative paths
+     only), finds its answer in the turn's history by a deterministic
+     id, and suspends the nodes after it until the answer is there.
+     First flow: "run a command and report" (today's `need-run` /
+     `run-verdict` rows for a plain run ask, and probe ask 5). The
+     engine half is built and through two review rounds and two fix
+     rounds (no injection or forgery break found; a suspended run has
+     status `suspended`, no deliverable, its pending calls on the
+     result). The serving half (the caller, the `run-command` shape,
+     the routing switch) is being built. Then: review of the whole
+     branch, a real-client check on probe asks 4 and 5 and the ladder.
+     Next flows on it, in order: the fix chain (needs the memo and
+     write effects), the edit verified in a client-side scratch copy.
    - **What the records say about the retry in general**
      (`spike/outcomes-graph`, table in `2026-12-01-outcomes-spike/`):
      of 85 two-round turns 9 converted; on an edit a held round 2
