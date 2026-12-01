@@ -366,10 +366,17 @@ self-contradicting expectations). Neither has been run since.
 
    **Update (2026-11-30, fourth session). Read before "Start here";
    it changes items 1 and 2.**
+   - **Released: v0.28.0** (2026-11-30; PyPI, GitHub release, tap
+     formula updated by its workflow; verified by a clean install from
+     PyPI: the version, the code-first round, its seat and scripts in
+     the wheel, pytest importable, and the installed router picks the
+     same round as the checkout on the recorded round inputs). It
+     carries the two changes below. **Not deployed:** the remote host
+     still runs v0.27.0; the deploy needs the practitioner's go.
    - **Decided by the practitioner:** edit turns go to a code-first
      round (item 2, option B). And: when a build only adds names the ask
      did not mention, the serve ships it and says so; it does not refuse.
-   - **On main (`208dda5d`, not pushed, no live row yet):** on an edit
+   - **In v0.28.0 (`208dda5d`):** on an edit
      the executor runs the tests once more on the file as it was plus
      the candidate's unrequested additions; when they all pass there
      the write is preceded by one sentence ("Note: this adds load_todos,
@@ -398,7 +405,7 @@ self-contradicting expectations). Neither has been run since.
      accepted and correct / accepted and wrong): released 5 / 0, code
      first 15 / 3, contract first 12 / 2. Code first's three wrong
      accepts are all the "complete_todo" input.
-   - **The code-first round is on main (`e9070ee3`, not pushed).** A
+   - **In v0.28.0 (`e9070ee3`): the code-first round.** A
      fresh round on an edit of a file the gate knows whole (gather's
      `prior_status` known, decided by gather's own code) dispatches to
      `build-code-first-round`; everything else routes as before.
