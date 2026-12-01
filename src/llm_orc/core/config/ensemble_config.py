@@ -1,6 +1,7 @@
 """Ensemble configuration loading and management."""
 
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -171,6 +172,86 @@ def _check_missing_dependencies(agents: list[AgentConfig]) -> None:
                 raise ValueError(
                     f"Agent '{agent.name}' has missing dependency: '{dep_name}'"
                 )
+
+
+def _check_predicates(agents: list[AgentConfig], ensemble: str | None = None) -> None:
+    """Check every `when:` and `until:` against the predicate grammar.
+
+    A `when:` reference must be `${node.field}` naming a node that runs in an
+    earlier phase than the guarded node (a dependency, or any node the graph
+    places earlier), `${node[N].field}` for a fan-out node, or
+    `${input.<field>}` (a field of the ensemble input) when no node is named
+    `input`.
+
+    Raises:
+        ValueError: Naming the agent and the predicate that cannot be read, or
+            the reference that names no node or a node that has not run when
+            the guard is read; the message starts with the ensemble's name when
+            it is given
+    """
+    # imported here: core.execution imports this module at package load
+    from llm_orc.core.execution.phases import predicate
+    from llm_orc.core.execution.phases.dependency_analyzer import DependencyAnalyzer
+
+    phases = DependencyAnalyzer().get_execution_phases(agents)
+    phase_of = {name: index for index, names in enumerate(phases) for name in names}
+    fan_out = {agent.name for agent in agents if agent.fan_out is True}
+    for agent in agents:
+        try:
+            if agent.when is not None:
+                _check_when_references(
+                    agent.when, phase_of, fan_out, phase_of[agent.name]
+                )
+            if isinstance(agent, LoopAgentConfig):
+                predicate.validate(agent.loop.until)
+        except predicate.PredicateError as exc:
+            where = f"Ensemble '{ensemble}': " if ensemble else ""
+            raise ValueError(f"{where}Agent '{agent.name}': {exc}") from exc
+
+
+_FAN_OUT_INSTANCE = re.compile(r"^(.+)\[\d+\]$")
+
+
+def _check_when_references(
+    when: str, phase_of: dict[str, int], fan_out: set[str], guarded_phase: int
+) -> None:
+    from llm_orc.core.execution.phases import predicate
+
+    shown = predicate.shown
+    for ref in predicate.references(when):
+        node, dot, _ = ref.partition(".")
+        token = shown("${" + ref + "}")
+        head = f"invalid predicate {shown(when)}: {token}"
+        if not dot:
+            raise predicate.PredicateError(f"{head} must be '${{node.field}}'")
+        if node == "input" and "input" not in phase_of:
+            continue
+        instance = _FAN_OUT_INSTANCE.match(node)
+        base = instance.group(1) if instance else node
+        if base not in phase_of:
+            raise predicate.PredicateError(
+                f"{head} names no node {shown(base)} of this ensemble"
+            )
+        if instance and base not in fan_out:
+            raise predicate.PredicateError(
+                f"{head} names instance {shown(node)} but node {shown(base)} "
+                "is not fan_out: true"
+            )
+        if phase_of[base] >= guarded_phase:
+            raise predicate.PredicateError(_not_yet_run(head, base))
+
+
+def _not_yet_run(head: str, base: str) -> str:
+    shadow = (
+        " (a node named 'input' shadows the ensemble input for the whole ensemble)"
+        if base == "input"
+        else ""
+    )
+    return (
+        f"{head} reads node '{base}'{shadow}, which would not have run yet "
+        "when this guard is read (it runs in the same phase or later); add it "
+        "to depends_on"
+    )
 
 
 @dataclass
@@ -450,7 +531,7 @@ class EnsembleLoader:
         )
 
         # Validate agent dependencies
-        self._validate_dependencies(config.agents)
+        self._validate_dependencies(config.agents, config.name)
 
         # Cross-ensemble cycle detection (ADR-013, Invariant 5)
         if search_dirs:
@@ -532,11 +613,14 @@ class EnsembleLoader:
         files.extend(dir_path.rglob("*.yml"))
         return files
 
-    def _validate_dependencies(self, agents: list[AgentConfig]) -> None:
+    def _validate_dependencies(
+        self, agents: list[AgentConfig], ensemble: str | None = None
+    ) -> None:
         """Validate agent dependencies for cycles and missing deps."""
         _check_missing_dependencies(agents)
         _validate_fan_out_dependencies(agents)
         assert_no_cycles(agents)
+        _check_predicates(agents, ensemble)
 
     def _find_ensemble_in_dirs(
         self,
@@ -585,6 +669,41 @@ class EnsembleLoader:
                 return ensemble
 
         return None
+
+    def find_unloadable(
+        self, directory: str, name: str
+    ) -> tuple[str, Exception] | None:
+        """The file of ensemble ``name`` that exists but does not load.
+
+        ``name`` matches a file by its stem, its path under ``directory``
+        (without the suffix) or its ``name:``. Returns that path relative to
+        ``directory`` and the loader's error, or None when no such file fails.
+        """
+        dir_path = Path(directory)
+        if not dir_path.exists():
+            return None
+        for yaml_file in sorted(self._find_yaml_files(dir_path)):
+            relative = yaml_file.relative_to(dir_path)
+            if name not in (
+                yaml_file.stem,
+                str(relative.with_suffix("")),
+                self._declared_name(yaml_file),
+            ):
+                continue
+            try:
+                self.load_from_file(str(yaml_file), search_dirs=[directory])
+            except Exception as exc:
+                return str(relative), exc
+        return None
+
+    @staticmethod
+    def _declared_name(yaml_file: Path) -> str | None:
+        try:
+            data = yaml.safe_load(yaml_file.read_text())
+        except (OSError, yaml.YAMLError):
+            return None
+        declared = data.get("name") if isinstance(data, dict) else None
+        return declared if isinstance(declared, str) else None
 
 
 def validate_ensemble_reference_graph(

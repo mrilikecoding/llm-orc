@@ -7,7 +7,7 @@ proposed composed ensemble against AS-2, AS-6, and the project-level
 invariants it shares with the load path — all before the ensemble is
 written to disk.
 
-Six rejection branches plus one accept path:
+Eight rejection branches plus one accept path:
 
 1. ``invalid_agent_schema`` — Pydantic rejects the agent dict (e.g. an
    LLM agent without ``model_profile`` or ``model`` + ``provider``).
@@ -25,7 +25,9 @@ Six rejection branches plus one accept path:
    with existing ensembles. Delegates to
    :func:`validate_ensemble_reference_graph` — the same public routine
    the load path calls (FC-6).
-7. ``depth_limit_exceeded`` — the proposed graph walks deeper than the
+7. ``invalid_predicate`` — a ``when:`` or ``until:`` the predicate grammar
+   cannot read, or a ``when:`` reference to a node the ensemble lacks.
+8. ``depth_limit_exceeded`` — the proposed graph walks deeper than the
    configured depth limit (project-level Invariant 8). Moves the error
    left from :class:`EnsembleAgentRunner`'s runtime check.
 
@@ -47,6 +49,7 @@ from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import (
     EnsembleConfig,
     _check_missing_dependencies,
+    _check_predicates,
     _validate_fan_out_dependencies,
     assert_no_cycles,
     compute_reference_graph_depth,
@@ -69,6 +72,7 @@ RejectionKind = Literal[
     "missing_dependency",
     "internal_dependency_cycle",
     "invalid_fan_out",
+    "invalid_predicate",
     "missing_primitive",
     "cross_ensemble_cycle",
     "depth_limit_exceeded",
@@ -226,6 +230,10 @@ def _validate_internal_dependencies(
         assert_no_cycles(agents)
     except ValueError as exc:
         return CompositionRejected(kind="internal_dependency_cycle", reason=str(exc))
+    try:
+        _check_predicates(agents)
+    except ValueError as exc:
+        return CompositionRejected(kind="invalid_predicate", reason=str(exc))
     return None
 
 

@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `and` in `when:` and `until:` predicates: clauses join with ` and ` and
+  all must hold. A quoted literal may contain the word `and`.
+- `${input.<field>}` in a `when:` reads a top-level field of the
+  ensemble input (a JSON object). A node named `input` still wins.
+
+### Fixed
+- A `when:` or `until:` with an `and` used to be true whatever the
+  values, so a guarded node always ran and a loop always stopped.
+- A predicate the grammar cannot read (`or`, `&&`, `!=`, a bare word)
+  used to evaluate to a truthy string. It is now refused when the
+  ensemble loads, and evaluation raises.
+- A `when:` that names a node the ensemble lacks is refused at load
+  instead of silently skipping the node.
+- A `when:` reference with an empty part (`${c.}`) was always true. It is
+  refused at load, and an unreadable reference raises at evaluation.
+- `when:` on a fan-out instance (`${scan[0].ok}`) is accepted again.
+- A `when:` that reads a node in the same phase as the guarded node or a
+  later one is refused at load (it never ran: the node had no result yet).
+  A node in an earlier phase may be read without `depends_on`, as before,
+  but only while the graph keeps it in an earlier phase.
+- `create_ensemble` validates through the loader before writing, as
+  `update_ensemble` does.
+- Looking up an ensemble that exists but does not load, by name, says
+  why instead of "not found".
+- A predicate error at load names the ensemble, and shows at most 200
+  characters of the predicate.
+- `check_ensemble_runnable` says why an ensemble that exists does not
+  load, as the other by-name paths do.
+- `create_ensemble` and `update_ensemble` refusals no longer include
+  absolute host paths.
+
 ## [0.28.0] - 2026-11-30
 
 Measured through a real coding client on local seats: the 13-turn

@@ -209,6 +209,7 @@ class TestInvokeEnsemble:
         mock_service = Mock()
         mock_service.config_manager = mock_config_manager
         mock_service.find_ensemble_by_name.return_value = None
+        mock_service.ensemble_loader.find_unloadable.return_value = None
         use_prepared_run(mock_service, Mock())
 
         with (
@@ -1321,6 +1322,7 @@ class TestInvokeEnsembleHelperMethods:
 
         mock_service = Mock()
         mock_service.find_ensemble_in_dir.return_value = None  # Not found anywhere
+        mock_service.ensemble_loader.find_unloadable.return_value = None
 
         # When/Then
         with pytest.raises(

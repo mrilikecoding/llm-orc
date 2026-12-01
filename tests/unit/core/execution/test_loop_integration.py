@@ -64,3 +64,28 @@ async def test_loop_exhausts_when_until_never_true() -> None:
     )
     assert outcome["terminated"] == "exhausted"
     assert outcome["iterations"] == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("done", "count", "terminated"),
+    [
+        ("true", 3, "until"),
+        ("true", 2, "exhausted"),
+        ("false", 3, "exhausted"),
+        ("false", 2, "exhausted"),
+    ],
+)
+async def test_loop_until_and_stops_only_when_both_clauses_hold(
+    done: str, count: int, terminated: str
+) -> None:
+    payload = f'{{"x": {{"done": {done}, "count": {count}}}}}'
+    outcome = await _run_loop(
+        body_agents=[{"name": "emit", "script": f"echo '{payload}'"}],
+        loop_spec={
+            "body": "attempt",
+            "until": "${x.done} and ${x.count} == 3",
+            "max_iterations": 2,
+        },
+    )
+    assert outcome["terminated"] == terminated

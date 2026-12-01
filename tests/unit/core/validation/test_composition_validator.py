@@ -245,6 +245,28 @@ class TestDependencyValidation:
         assert outcome.kind == "invalid_fan_out"
         assert "a" in outcome.reason
 
+    def test_reject_malformed_when_predicate(self) -> None:
+        registry = _StubRegistry(profiles={"default"})
+        request = CompositionRequest(
+            name="combo",
+            description="x",
+            agents=[
+                {"name": "a", "model_profile": "default"},
+                {
+                    "name": "b",
+                    "model_profile": "default",
+                    "depends_on": ["a"],
+                    "when": "${a.ok} or ${a.done}",
+                },
+            ],
+        )
+
+        outcome = _build_validator(registry).validate(request)
+
+        assert isinstance(outcome, CompositionRejected)
+        assert outcome.kind == "invalid_predicate"
+        assert "${a.ok} or ${a.done}" in outcome.reason
+
 
 class TestSchemaValidation:
     """Pydantic validation surface (LlmAgentConfig.validate_model_source)."""

@@ -91,21 +91,23 @@ class TestCreateEnsemble:
                 "name": "composed",
                 "description": "Test",
                 "agents": [
+                    {"name": "planner", "script": "echo '[]'"},
                     {
                         "name": "searcher",
                         "model_profile": None,
                         "ensemble": "web-searcher",
                         "input_key": "queries",
                         "fan_out": True,
-                    }
+                        "depends_on": ["planner"],
+                    },
                 ],
             }
         )
 
         assert result["created"] is True
         loaded = yaml.safe_load(Path(result["path"]).read_text())
-        assert loaded["agents"][0]["ensemble"] == "web-searcher"
-        assert "model_profile" not in loaded["agents"][0]
+        assert loaded["agents"][1]["ensemble"] == "web-searcher"
+        assert "model_profile" not in loaded["agents"][1]
 
     async def test_creates_loop_ensemble(self, tmp_path: Path) -> None:
         """Loop agents are dumped as plain dicts, not Python objects."""
@@ -157,6 +159,53 @@ class TestCreateEnsemble:
 
         with pytest.raises(ValueError, match="Ensemble already exists: existing"):
             await handler.create_ensemble({"name": "existing"})
+
+
+class TestCreateEnsembleRefusesWhatWillNotLoad:
+    """create validates through the loader and writes nothing on refusal."""
+
+    @pytest.mark.parametrize(
+        ("agents", "reason"),
+        [
+            (
+                [
+                    {"name": "a", "script": "echo '{}'"},
+                    {
+                        "name": "n",
+                        "script": "echo n",
+                        "depends_on": ["a"],
+                        "when": "${a.ok} or ${a.no}",
+                    },
+                ],
+                "invalid predicate",
+            ),
+            (
+                [
+                    {"name": "a", "script": "echo a", "depends_on": ["b"]},
+                    {"name": "b", "script": "echo b", "depends_on": ["a"]},
+                ],
+                "Circular dependency",
+            ),
+            (
+                [{"name": "a", "script": "echo a", "depends_on": ["ghost"]}],
+                "missing dependency",
+            ),
+        ],
+    )
+    async def test_refused_with_the_loader_message_and_nothing_written(
+        self, tmp_path: Path, agents: list[dict[str, Any]], reason: str
+    ) -> None:
+        ensembles_dir = tmp_path / "ensembles"
+        handler = _make_handler(
+            ensemble_dirs=[str(ensembles_dir)], local_config_dir=tmp_path
+        )
+
+        with pytest.raises(ValueError, match=reason) as raised:
+            await handler.create_ensemble({"name": "bad", "agents": agents})
+
+        assert "'bad'" in str(raised.value)
+        assert not (ensembles_dir / "bad.yaml").exists()
+        assert not list(tmp_path.rglob("*.yaml"))
 
 
 class TestUpdateEnsemble:
@@ -1323,3 +1372,43 @@ class TestUpdateEnsembleTextFidelity:
         assert "after the marker" not in written
         assert "indented" not in written
         assert "\r" not in written
+
+
+class TestRefusalsHideHostPaths:
+    """A sibling file that does not parse must not leak its absolute path."""
+
+    @staticmethod
+    def _with_broken_sibling(tmp_path: Path) -> tuple[EnsembleCrudHandler, Path]:
+        ensembles_dir = tmp_path / "ensembles"
+        ensembles_dir.mkdir()
+        (ensembles_dir / "ysyn.yaml").write_text("name: ysyn\nagents: [\n  - {\n")
+        handler = _make_handler(
+            ensemble_dirs=[str(ensembles_dir)], local_config_dir=tmp_path
+        )
+        return handler, ensembles_dir
+
+    async def test_create_refusal_has_no_absolute_path(self, tmp_path: Path) -> None:
+        handler, _ = self._with_broken_sibling(tmp_path)
+
+        with pytest.raises(ValueError, match="invalid ensemble 'new'") as raised:
+            await handler.create_ensemble(
+                {"name": "new", "agents": [{"name": "c", "ensemble": "ysyn"}]}
+            )
+
+        assert str(tmp_path) not in str(raised.value)
+
+    async def test_update_refusal_has_no_absolute_path(self, tmp_path: Path) -> None:
+        handler, ensembles_dir = self._with_broken_sibling(tmp_path)
+        (ensembles_dir / "mine.yaml").write_text(
+            yaml.dump({"name": "mine", "description": "d", "agents": [_AGENT_X]})
+        )
+
+        with pytest.raises(ValueError, match="invalid ensemble 'mine'") as raised:
+            await handler.update_ensemble(
+                {
+                    "ensemble_name": "mine",
+                    "changes": {"add_agents": [{"name": "c", "ensemble": "ysyn"}]},
+                }
+            )
+
+        assert str(tmp_path) not in str(raised.value)

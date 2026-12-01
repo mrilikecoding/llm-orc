@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 from llm_orc.core.execution.phases.guard_evaluator import GuardEvaluator
+from llm_orc.core.execution.phases.predicate import PredicateError
 from llm_orc.schemas.agent_config import LlmAgentConfig
 
 
@@ -381,3 +384,27 @@ class TestDependencySkipReason:
         }
         assert evaluator.should_run(agent, results) is False
         assert evaluator.dependency_skip_reason(agent, results) is None
+
+
+class TestUnreadableReference:
+    """A reference the resolver cannot read never passes a guard."""
+
+    def test_reference_without_a_field_raises_instead_of_passing(self) -> None:
+        agent = LlmAgentConfig(
+            name="n", model_profile="gpt4", depends_on=["c"], when="${c}"
+        )
+        results: dict[str, Any] = {
+            "c": {"status": "success", "response": json.dumps({"ok": False})}
+        }
+        with pytest.raises(PredicateError, match=r"\$\{c\}"):
+            GuardEvaluator().should_run(agent, results)
+
+    def test_reference_with_an_empty_part_raises_instead_of_passing(self) -> None:
+        agent = LlmAgentConfig(
+            name="n", model_profile="gpt4", depends_on=["c"], when="${c.}"
+        )
+        results: dict[str, Any] = {
+            "c": {"status": "success", "response": json.dumps({"ok": False})}
+        }
+        with pytest.raises(PredicateError, match="empty part"):
+            GuardEvaluator().should_run(agent, results)

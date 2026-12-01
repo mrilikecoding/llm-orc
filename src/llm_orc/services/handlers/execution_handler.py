@@ -42,6 +42,7 @@ from llm_orc.services.handlers.run_preparation import (
     RootNotFoundError,
     RunRefusedError,
     load_problem,
+    not_loadable_reason,
     only_pullable_unmet,
     pull_pullable,
     unmet_binding_rows,
@@ -485,7 +486,12 @@ class ExecutionHandler:
             name = str(request.ensemble_name)
             config = lookup(name)
             if not config:
-                raise RootNotFoundError(f"{missing}: {name}", name)
+                reason = not_loadable_reason(
+                    self._ensemble_loader,
+                    self._config_manager.get_ensembles_dirs(),
+                    name,
+                )
+                raise RootNotFoundError(reason or f"{missing}: {name}", name)
             return config
         try:
             return self._ensemble_loader.load_from_file(

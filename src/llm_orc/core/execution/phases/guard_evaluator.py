@@ -20,7 +20,10 @@ class GuardEvaluator:
     """Decides whether a node runs, given accumulated upstream results."""
 
     def should_run(
-        self, agent_config: AgentConfig, results_dict: dict[str, Any]
+        self,
+        agent_config: AgentConfig,
+        results_dict: dict[str, Any],
+        base_input: str | None = None,
     ) -> bool:
         cascades = agent_config.on_dependency_failure != "run"
         if cascades and self._no_dependency_succeeded(agent_config, results_dict):
@@ -28,9 +31,12 @@ class GuardEvaluator:
         when = agent_config.when
         if when is None:
             return True
-        return predicate.evaluate(
-            when, lambda token: resolve_reference(token, results_dict)
-        )
+        # `${input.<field>}` reads the ensemble input, unless a node named
+        # `input` has a result: the node wins.
+        refs = results_dict
+        if base_input is not None and "input" not in results_dict:
+            refs = {**results_dict, "input": {"response": base_input}}
+        return predicate.evaluate(when, lambda token: resolve_reference(token, refs))
 
     def dependency_skip_reason(
         self, agent_config: AgentConfig, results_dict: dict[str, Any]

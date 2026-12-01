@@ -76,6 +76,7 @@ class ProviderHandler:
         script_resolver_factory: Callable[[], ScriptResolver] | None = None,
         *,
         find_child: Callable[[str], EnsembleConfig | None],
+        not_loadable: Callable[[str], str | None] | None = None,
     ) -> None:
         """Initialize with profile handler, the root finder (the API's
         lookup), the resolver the executor would use for scripts (ruling
@@ -83,6 +84,7 @@ class ProviderHandler:
         self._profile_handler = profile_handler
         self._find_ensemble = find_ensemble
         self._find_child = find_child
+        self._not_loadable = not_loadable or (lambda name: None)
         self._script_resolver_factory = script_resolver_factory or ScriptResolver
 
     async def get_provider_status(
@@ -260,7 +262,10 @@ class ProviderHandler:
         if root is None:
             config = self._find_ensemble(ensemble_name)
             if not config:
-                raise ValueError(f"Ensemble not found: {ensemble_name}")
+                raise ValueError(
+                    self._not_loadable(ensemble_name)
+                    or f"Ensemble not found: {ensemble_name}"
+                )
             outcome = await self.preflight(config, ensemble_name, probe_host=True)
             extra: list[DependencyReport] = []
         else:

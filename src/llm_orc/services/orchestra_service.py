@@ -37,6 +37,7 @@ from llm_orc.services.handlers.profile_handler import ProfileHandler
 from llm_orc.services.handlers.promotion_handler import PromotionHandler
 from llm_orc.services.handlers.provider_handler import ProviderHandler
 from llm_orc.services.handlers.resource_handler import ResourceHandler
+from llm_orc.services.handlers.run_preparation import not_loadable_reason
 from llm_orc.services.handlers.script_handler import ScriptHandler
 from llm_orc.services.handlers.validation_handler import ValidationHandler
 
@@ -99,12 +100,16 @@ class OrchestraService:
             self.find_ensemble_by_name,
             lambda: ScriptResolver(project_dir=self._project_path),
             find_child=self.find_child_ensemble,
+            not_loadable=lambda name: not_loadable_reason(
+                self.ensemble_loader, self.config_manager.get_ensembles_dirs(), name
+            ),
         )
         self._validation_handler = ValidationHandler(
             self.config_manager,
             self.find_ensemble_by_name,
             self._profile_handler.get_all_profiles,
             is_bundle=self._bundle_store.has,
+            ensemble_loader=self.ensemble_loader,
         )
         self._execution_handler = ExecutionHandler(
             self.config_manager,

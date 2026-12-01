@@ -102,12 +102,17 @@ class TestCliInvokeWhenSkipOnly:
                 {"name": "answer", "script": "echo '{\"ok\": true}'"},
                 {
                     "name": "skipped",
-                    # never a ${dep.field} match against a real dependency,
-                    # so this is a plain when:-false skip, never a
-                    # dependency-cascade skip (fail-closed-composition
-                    # rule 1 does not apply -- "skipped" has no depends_on)
-                    "when": '${nope.field} == "yes"',
+                    # "answer" succeeded, so rule 1 of fail-closed-composition
+                    # (dependency cascade) does not apply: the skip comes
+                    # only from the false `when:`.
+                    "depends_on": ["answer"],
+                    "when": "${answer.ok} == false",
                     "script": "echo '{\"unused\": true}'",
+                },
+                {
+                    "name": "report",
+                    "depends_on": ["answer"],
+                    "script": "echo '{\"done\": true}'",
                 },
             ],
         )

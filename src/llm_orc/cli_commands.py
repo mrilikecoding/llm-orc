@@ -39,6 +39,7 @@ from llm_orc.services.closure_shipper import LeftOut
 from llm_orc.services.handlers.run_preparation import (
     RootNotFoundError,
     RunRefusedError,
+    not_loadable_reason,
 )
 from llm_orc.services.remote_probe import probe_remotes
 from llm_orc.services.remote_run import (
@@ -122,6 +123,11 @@ def _find_ensemble_config(
             break
 
     if ensemble_config is None:
+        reason = not_loadable_reason(
+            service.ensemble_loader, ensemble_dirs, ensemble_name
+        )
+        if reason:
+            raise click.ClickException(reason)
         searched_dirs = [str(d) for d in ensemble_dirs]
         raise click.ClickException(
             f"Ensemble '{ensemble_name}' not found in: {', '.join(searched_dirs)}"
@@ -299,7 +305,11 @@ def _root_lookup(
 
 
 def _not_found(service: Any, name: str) -> click.ClickException:
-    searched = [str(d) for d in service.config_manager.get_ensembles_dirs()]
+    dirs = service.config_manager.get_ensembles_dirs()
+    reason = not_loadable_reason(service.ensemble_loader, dirs, name)
+    if reason:
+        return click.ClickException(reason)
+    searched = [str(d) for d in dirs]
     return click.ClickException(
         f"Ensemble '{name}' not found in: {', '.join(searched)}"
     )

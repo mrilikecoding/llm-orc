@@ -650,6 +650,7 @@ class EnsembleExecutor:
         self,
         phase_agents: list[AgentConfig],
         results_dict: dict[str, Any],
+        base_input: str | None = None,
     ) -> tuple[list[AgentConfig], list[tuple[str, str]]]:
         """Drop nodes whose guard fails, recording each as skipped.
 
@@ -676,7 +677,7 @@ class EnsembleExecutor:
         active: list[AgentConfig] = []
         handled_failures: list[tuple[str, str]] = []
         for agent_config in phase_agents:
-            if self._guard_evaluator.should_run(agent_config, results_dict):
+            if self._guard_evaluator.should_run(agent_config, results_dict, base_input):
                 active.append(agent_config)
                 if self._guard_evaluator.handled_failure(agent_config, results_dict):
                     failure_text = self._guard_evaluator.dependency_failure_text(
@@ -804,7 +805,7 @@ class EnsembleExecutor:
             Tuple of (has_errors, user_inputs_collected)
         """
         phase_agents, handled_failures = self._partition_by_guard(
-            phase_agents, results_dict
+            phase_agents, results_dict, base_input
         )
         phase_agents, input_key_contract_failed = self._partition_by_input_key_contract(
             phase_agents, results_dict

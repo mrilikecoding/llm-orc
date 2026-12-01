@@ -1002,10 +1002,12 @@ def receive_circular_dep_error(bdd_context: dict[str, Any]) -> None:
     error = bdd_context.get("tool_error", "")
     combined = str(result) + error.lower()
     # Note: The EnsembleLoader validates during load, so ensembles with circular
-    # dependencies are rejected at load time. The error is either "not found"
-    # (because load failed) or mentions "circular" if validation is separate.
-    assert "circular" in combined.lower() or "not found" in combined.lower(), (
-        f"Should mention circular dependency or not found, got: {combined}"
+    # dependencies are rejected at load time. The error says the ensemble does
+    # not load (with the loader's reason), or mentions "circular" if validation
+    # is separate.
+    lowered = combined.lower()
+    assert "circular" in lowered or "does not load" in lowered, (
+        f"Should mention circular dependency or a load failure, got: {combined}"
     )
 
 

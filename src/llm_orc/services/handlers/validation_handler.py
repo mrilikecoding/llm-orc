@@ -7,12 +7,14 @@ from typing import Any
 
 from llm_orc.core.config.ensemble_config import (
     EnsembleConfig,
+    EnsembleLoader,
     assert_no_cycles,
     validate_ensemble_reference_graph,
 )
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.mcp.utils import get_agent_attr as _get_agent_attr
 from llm_orc.services.handlers.bundle_store import not_a_tier_ensemble
+from llm_orc.services.handlers.run_preparation import not_loadable_reason
 
 
 def _is_non_llm_agent(agent: Any) -> bool:
@@ -40,8 +42,10 @@ class ValidationHandler:
         get_all_profiles_fn: Callable[[], dict[str, dict[str, Any]]],
         *,
         is_bundle: Callable[[str], bool] | None = None,
+        ensemble_loader: EnsembleLoader | None = None,
     ) -> None:
         self._config_manager = config_manager
+        self._ensemble_loader = ensemble_loader
         self._is_bundle = is_bundle or (lambda name: False)
         self._find_ensemble = find_ensemble
         self._get_all_profiles_fn = get_all_profiles_fn
@@ -61,6 +65,14 @@ class ValidationHandler:
         if not config:
             if self._is_bundle(ensemble_name):
                 raise ValueError(not_a_tier_ensemble(ensemble_name))
+            if self._ensemble_loader is not None:
+                reason = not_loadable_reason(
+                    self._ensemble_loader,
+                    self._config_manager.get_ensembles_dirs(),
+                    ensemble_name,
+                )
+                if reason:
+                    raise ValueError(reason)
             raise ValueError(f"Ensemble not found: {ensemble_name}")
 
         validation_errors = self._collect_validation_errors(config)

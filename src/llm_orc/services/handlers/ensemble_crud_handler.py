@@ -17,6 +17,7 @@ from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.mcp.utils import get_agent_attr as _get_agent_attr
 from llm_orc.schemas.agent_config import parse_agent_config
 from llm_orc.services.handlers.bundle_store import BundleStore
+from llm_orc.services.handlers.run_preparation import load_problem
 from llm_orc.services.handlers.scope import (
     Scope,
     check_write_target,
@@ -341,6 +342,7 @@ class EnsembleCrudHandler:
             "description": description,
             "agents": normalized_agents,
         }
+        self._validate_candidate(ensemble_data, name, action="Create")
         yaml_content = yaml.dump(ensemble_data, default_flow_style=False)
 
         target_file.parent.mkdir(parents=True, exist_ok=True)
@@ -469,7 +471,9 @@ class EnsembleCrudHandler:
             "changes_applied": changes,
         }
 
-    def _validate_candidate(self, data: dict[str, Any], name: str) -> None:
+    def _validate_candidate(
+        self, data: dict[str, Any], name: str, action: str = "Update"
+    ) -> None:
         """Load ``data`` through the real ensemble loader before any write.
 
         Raises:
@@ -483,12 +487,13 @@ class EnsembleCrudHandler:
                 EnsembleLoader().load_from_file(str(candidate), search_dirs)
             except KeyError as e:
                 raise ValueError(
-                    f"Update would produce an invalid ensemble '{name}': "
+                    f"{action} would produce an invalid ensemble '{name}': "
                     f"missing required key {e}"
                 ) from e
             except Exception as e:
                 raise ValueError(
-                    f"Update would produce an invalid ensemble '{name}': {e}"
+                    f"{action} would produce an invalid ensemble "
+                    f"'{name}': {load_problem(e)}"
                 ) from e
 
     async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:

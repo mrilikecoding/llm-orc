@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -21,6 +21,7 @@ import yaml
 
 from llm_orc.core.config.closure import Dependency
 from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.providers.llama_server import PULL_POLL_S, PULL_TIMEOUT_S, router_client
 from llm_orc.services.handlers.preflight import (
     RESOLVE,
@@ -66,6 +67,24 @@ def load_problem(error: Exception) -> str:
     if isinstance(error, KeyError) and error.args:
         return _ABSOLUTE_PATH.sub("<path>", f"missing key {error.args[0]!r}")
     return _ABSOLUTE_PATH.sub("<path>", str(error))
+
+
+def not_loadable_reason(
+    loader: EnsembleLoader, directories: Iterable[Any], name: str
+) -> str | None:
+    """Why ensemble ``name`` is not found although a file for it exists, or
+    None when no such file fails to load. Names the file relative to its
+    directory and the loader's problem, with no host path."""
+    for directory in directories:
+        found = loader.find_unloadable(str(directory), name)
+        if found is not None:
+            file_name, error = found
+            # the loader already names the ensemble; name it once
+            problem = load_problem(error).removeprefix(f"Ensemble '{name}': ")
+            return (
+                f"Ensemble '{name}' exists ({file_name}) but does not load: {problem}"
+            )
+    return None
 
 
 class ChildLoadError(Exception):
