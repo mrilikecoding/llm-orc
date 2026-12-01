@@ -23,9 +23,16 @@ agents:
     # retry (spike 2026-07-10) — bounded by the dispatch/loop budget above
     timeout_seconds: 600
 
+  - name: anchor
+    # A node that always succeeds. A node whose every dependency failed is
+    # skipped, and one that runs anyway (on_dependency_failure: run) does
+    # not count as succeeded, so a failed code-writer would skip gather and
+    # the envelope. gather depends on this as well as on the seat.
+    script: scripts/agentic_serving/round_anchor.py
+
   - name: gather
     script: scripts/agentic_serving/accept_gather.py
-    depends_on: [code_writer]
+    depends_on: [code_writer, anchor]
 
   - name: executor
     script: scripts/agentic_serving/accept_executor.py

@@ -84,6 +84,7 @@ def test_the_tail_is_build_gated_round_node_for_node() -> None:
 
 
 _TAIL = (
+    "anchor",
     "gather",
     "executor",
     "judge",
@@ -99,8 +100,7 @@ def test_the_round_runs_the_code_writer_first_and_the_seat_after_the_candidate()
     head = {a["name"]: a for a in _agents(ROUND)}
     assert head["code_writer"]["ensemble"] == "code-generator"
     assert "depends_on" not in head["code_writer"]
-    assert "depends_on" not in head["anchor"]
-    assert head["candidate"]["depends_on"] == ["code_writer", "anchor"]
+    assert head["candidate"]["depends_on"] == ["code_writer"]
     assert head["test_writer"]["ensemble"] == SEAT
     assert head["test_writer"]["depends_on"] == ["candidate"]
 

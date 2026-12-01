@@ -25,16 +25,6 @@ agents:
   - name: code_writer
     ensemble: code-generator
 
-  - name: anchor
-    # A node that always succeeds. A node whose every dependency failed is
-    # skipped, and one that runs anyway (on_dependency_failure: run) does
-    # not count as succeeded, so the skip would pass down the chain to
-    # gather and the envelope. With this as a second dependency, candidate
-    # runs when the code-writer fails (it prints an empty line then), and
-    # the nodes after it run as they do on a round that has code. With no
-    # dependency this script prints an empty line; nothing reads it.
-    script: scripts/agentic_serving/candidate_code.py
-
   - name: candidate
     # A child-ensemble dependency reaches a child-ensemble consumer as the
     # whole execution record serialized to JSON (the dependency resolver
@@ -42,16 +32,23 @@ agents:
     # test-writer would read the coder, critic and synthesizer texts as
     # escaped JSON. This script hands it the extracted candidate as code.
     script: scripts/agentic_serving/candidate_code.py
-    depends_on: [code_writer, anchor]
+    depends_on: [code_writer]
 
   - name: test_writer
     ensemble: test-writer-from-candidate
     depends_on: [candidate]
 
   # from gather on: build-gated-round.yaml, node for node (a test compares them)
+  - name: anchor
+    # A node that always succeeds. A node whose every dependency failed is
+    # skipped, and one that runs anyway (on_dependency_failure: run) does
+    # not count as succeeded, so a failed seat would skip gather and the
+    # envelope. gather depends on this as well as on the seats.
+    script: scripts/agentic_serving/round_anchor.py
+
   - name: gather
     script: scripts/agentic_serving/accept_gather.py
-    depends_on: [test_writer, code_writer]
+    depends_on: [test_writer, code_writer, anchor]
 
   - name: executor
     script: scripts/agentic_serving/accept_executor.py

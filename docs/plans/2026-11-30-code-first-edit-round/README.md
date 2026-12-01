@@ -59,12 +59,14 @@ on an edit goes code-first and still ships its tests file
 ## A failed code-writer
 
 The code-writer is this round's first seat, so a seat error or timeout used to
-skip every node after it and leave the loop without an envelope. The round now
-has an `anchor` node (it always succeeds) as a second dependency of `candidate`,
-so the chain runs on an empty candidate and ends in a refusal envelope with
-accept false. On the same input and the same failing seat, its `accept_reason`
-and `retry_input` equal `build-gated-round`'s, and round 2 is a fresh
-code-first round that can accept.
+skip every node after it and leave the loop without an envelope. The round
+now has an `anchor` node (it always succeeds) as a second dependency of
+`gather` (see `docs/plans/2026-11-30-failed-seat-envelope/README.md`). A
+failed code-writer skips `candidate` and the test-writer, so no test-writer
+call is spent, and the chain from `gather` on ends in a refusal envelope with
+accept false. Its `accept_reason` equals `build-gated-round`'s on the same
+input and the same failing seat; the executor report in `retry_input` says no
+tests were found. Round 2 is a fresh code-first round that can accept.
 
 ## Recorded bounds
 

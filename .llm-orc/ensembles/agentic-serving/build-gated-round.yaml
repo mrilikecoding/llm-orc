@@ -38,9 +38,16 @@ agents:
     ensemble: code-generator
     depends_on: [test_writer]
 
+  - name: anchor
+    # A node that always succeeds. A node whose every dependency failed is
+    # skipped, and one that runs anyway (on_dependency_failure: run) does
+    # not count as succeeded, so a failed seat would skip gather and the
+    # envelope. gather depends on this as well as on the seats.
+    script: scripts/agentic_serving/round_anchor.py
+
   - name: gather
     script: scripts/agentic_serving/accept_gather.py
-    depends_on: [test_writer, code_writer]
+    depends_on: [test_writer, code_writer, anchor]
 
   - name: executor
     script: scripts/agentic_serving/accept_executor.py

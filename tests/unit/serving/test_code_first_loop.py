@@ -58,7 +58,7 @@ TESTS_OF_OLD = (
     "    assert todos == ['x']\n"
 )
 
-_ROUND_ONE_ONLY = ["code_writer", "gather", "executor", "accept_gate"]
+_ROUND_ONE_ONLY = ["anchor", "code_writer", "gather", "executor", "accept_gate"]
 _HELD_NODES = sorted([*_ROUND_ONE_ONLY, "companion", "envelope"])
 _CODE_FIRST_NODES = sorted(
     [
@@ -76,6 +76,7 @@ _CODE_FIRST_NODES = sorted(
 )
 _GATED_NODES = sorted(
     [
+        "anchor",
         "test_writer",
         "code_writer",
         "gather",
@@ -319,9 +320,9 @@ async def test_a_failed_code_writer_ends_the_round_in_a_refusal_envelope() -> No
     assert gate["accept"] is False, gate
     diagnostics = _out(saved, 1, "envelope")["diagnostics"]
     assert diagnostics["accept"] is False
-    # the seat read the round input and an empty candidate
-    assert calls[1][0] == SEAT
-    assert calls[1][1] == EDIT + "\n\nAgent candidate (Candidate):\n"
+    # no candidate, so the test-writer is not asked for tests of one: round 1
+    # is the code-writer alone, and the seat's one call is round 2's
+    assert [n for n, _ in calls] == ["code-generator", "code-generator", SEAT]
     # the retry is real: round 2 gets a second attempt and is accepted
     assert [e["iteration"] for e in saved["loop_iterations"]] == [1, 2]
     assert _out(saved, 2, "accept_gate")["accept"] is True
@@ -330,19 +331,25 @@ async def test_a_failed_code_writer_ends_the_round_in_a_refusal_envelope() -> No
 
 
 @pytest.mark.asyncio
-async def test_the_refusal_matches_the_released_round_with_the_same_failure() -> None:
+async def test_the_refusal_names_the_same_reason_as_the_released_round() -> None:
+    """The released round asked its test-writer first, so its report is about
+    tests that could not load; here there are no tests at all. The reason the
+    gate refuses with is the same."""
     released, _, _ = await run_loop(EDIT, [FAIL], [TESTS], "build-gated-round")
     _, saved, _ = await run_loop(EDIT, [FAIL], [TESTS])
 
     expected = _refusal(released)
     assert expected["accept"] is False
-    assert _out(saved, 1, "envelope")["diagnostics"] == expected
+    diagnostics = _out(saved, 1, "envelope")["diagnostics"]
+    assert diagnostics["accept"] is False
+    assert diagnostics["accept_reason"] == expected["accept_reason"]
+    assert "[HELD TESTS" not in diagnostics["retry_input"]
 
 
 @pytest.mark.asyncio
 async def test_a_code_writer_that_keeps_failing_never_accepts_anything() -> None:
-    """Tests that pass on the file as it was, and no candidate to run them
-    on: refused in both rounds, each with an envelope."""
+    """No candidate and so no tests: refused in both rounds, each with an
+    envelope."""
     result, saved, calls = await run_loop(EDIT, [FAIL], [TESTS_OF_OLD])
 
     assert [e["iteration"] for e in saved["loop_iterations"]] == [1, 2]
