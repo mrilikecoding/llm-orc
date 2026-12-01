@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.29.0] - 2026-12-01
 
 ### Added
 - `and` in `when:` and `until:` predicates: clauses join with ` and ` and
@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   why instead of "not found".
 - A predicate error at load names the ensemble, and shows at most 200
   characters of the predicate.
+- A failed model seat still ends a build round in a refusal and a
+  retry. A failed first seat used to skip every node after it, and a
+  seat that failed in both rounds ended the turn on internal text
+  ("Seat contract not met: Assertion 'envelope-carries-artifact' ...").
+  The turn now ends with the round's own reason.
 - `check_ensemble_runnable` says why an ensemble that exists does not
   load, as the other by-name paths do.
 - `create_ensemble` and `update_ensemble` refusals no longer include
