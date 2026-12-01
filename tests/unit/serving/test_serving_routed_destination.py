@@ -138,9 +138,7 @@ def test_the_workspace_and_listing_readers_ignore_the_line() -> None:
         assert helpers.glob_listing_root(b) == helpers.glob_listing_root(a)
 
 
-@pytest.mark.parametrize(
-    "script", ["tests_gather.py", "existing_spec.py", "route_round.py"]
-)
+@pytest.mark.parametrize("script", ["tests_gather.py", "existing_spec.py"])
 def test_the_other_round_readers_read_the_same(script: str) -> None:
     with_line = _unnamed()["dispatch_input"]
     without = _without_line(with_line)
@@ -150,6 +148,20 @@ def test_the_other_round_readers_read_the_same(script: str) -> None:
     got.pop("round_input", None)
     plain.pop("round_input", None)
     assert got == plain
+
+
+def test_the_router_reads_the_routed_file_as_gather_does() -> None:
+    """The line names the file the ask leaves out: with it the target is a
+    known edit (code-first), without it the round has no target."""
+    with_line = _unnamed()["dispatch_input"]
+    without = _without_line(with_line)
+
+    assert run_script("route_round.py", {"input_data": with_line})["target"] == (
+        "build-code-first-round"
+    )
+    assert run_script("route_round.py", {"input_data": without})["target"] == (
+        "build-gated-round"
+    )
 
 
 def test_gather_reads_the_same_when_the_line_names_the_asks_own_file() -> None:

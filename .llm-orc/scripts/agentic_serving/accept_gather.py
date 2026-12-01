@@ -343,6 +343,24 @@ def _prior_status(
     return "new", ""
 
 
+def _target_path(request: _helpers.Request) -> str:
+    """The file the round writes, as a root-relative path: the routed
+    destination when classify placed one, else the ask's own file."""
+    routed = _helpers.routed_file(request.context)
+    named = routed or _target_from(request.ask)
+    return _relative_target(named, request.context)
+
+
+def round_prior_status(round_input: str) -> tuple[str, str]:
+    """(status, why) of the round input's target, as ``gather`` reports
+    ``prior_status`` and ``prior_unknown_kind``. Shared with the round
+    router, which decides on the same answer."""
+    request = _split_request(round_input)
+    target_path = _target_path(request)
+    entries, _rule = _resolve_workspace_entries(request.context, target_path)
+    return _prior_status(request.context, _fold_workspace(entries), target_path)
+
+
 def main() -> None:
     payload = _payload(sys.stdin.read().strip())
     round_input = str(payload.get("input_data", ""))
@@ -377,9 +395,7 @@ def main() -> None:
     # from the ask alone: a carried report is model-written (#84 review B2).
     # #84: the file the turn writes, when classify routed it somewhere the
     # ask does not name; else the ask's own file
-    routed = _helpers.routed_file(context)
-    named = routed or _target_from(request.ask)
-    target_path = _relative_target(named, context)
+    target_path = _target_path(request)
     target_file = target_path.rsplit("/", 1)[-1] if target_path else ""
 
     entries, workspace_root_rule = _resolve_workspace_entries(context, target_path)

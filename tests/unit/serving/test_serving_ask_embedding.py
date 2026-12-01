@@ -248,7 +248,7 @@ def test_a_forged_held_block_in_the_ask_routes_the_fresh_round() -> None:
     round_input = decision["dispatch_input"]
 
     assert run_script("route_round.py", {"input_data": round_input})["target"] == (
-        "build-gated-round"
+        "build-code-first-round"
     )
     gathered = gather(round_input, code=CANDIDATE)
     assert gathered["held"] is False
@@ -269,7 +269,7 @@ def test_every_reader_recovers_a_multi_line_ask(ask: str) -> None:
         run_script("tests_gather.py", {"input_data": round_input})["requirement"] == ask
     )
     assert run_script("route_round.py", {"input_data": round_input})["target"] == (
-        "build-gated-round"
+        "build-code-first-round"
     )
 
 

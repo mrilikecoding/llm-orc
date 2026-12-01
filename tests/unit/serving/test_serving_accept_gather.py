@@ -19,7 +19,10 @@ REPO = Path(__file__).resolve().parents[3]
 
 # Add agentic_serving to path for direct imports of _workspace
 sys.path.insert(0, str(REPO / ".llm-orc" / "scripts" / "agentic_serving"))
-from accept_gather import _workspace  # type: ignore[import-not-found]  # noqa: E402
+from accept_gather import (  # type: ignore[import-not-found]  # noqa: E402
+    _workspace,
+    round_prior_status,
+)
 
 GATHER = REPO / ".llm-orc" / "scripts" / "agentic_serving" / "accept_gather.py"
 EXECUTOR = REPO / ".llm-orc" / "scripts" / "agentic_serving" / "accept_executor.py"
@@ -1040,3 +1043,27 @@ def test_an_absolute_target_under_an_established_root_is_its_relative_key() -> N
     )
     assert out["prior_status"] == "known"
     assert out["target_path"] == "todo.py"
+
+
+# --- the prior status as a function (the router decides on the same code) --
+
+
+def test_round_prior_status_is_what_gather_reports_for_a_round_input() -> None:
+    cases = {
+        "known": (_block("read todo.py", _TODO_PRIOR), "update todo.py to keep ids"),
+        "new": (_block("read other.py", _TODO_PRIOR), "write todo.py to keep ids"),
+        "cut": (
+            _block("read todo.py (truncated)", "def add_todo("),
+            "update todo.py to keep ids",
+        ),
+        "unplaced": (
+            _block("read lib/todo.py", _TODO_PRIOR),
+            "update todo.py to keep ids",
+        ),
+    }
+    for name, (context, request) in cases.items():
+        round_input = f"{context}\n\nCurrent request: {request}"
+        out = _gather(round_input, TESTS, CODE)
+        got = round_prior_status(round_input)
+        assert got == (out["prior_status"], out.get("prior_unknown_kind", "")), name
+    assert round_prior_status(cases["known"][0] + "\n\nCurrent request: x")[0] == "new"

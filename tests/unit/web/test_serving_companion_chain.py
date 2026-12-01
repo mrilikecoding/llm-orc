@@ -132,7 +132,12 @@ def install_chain(
     seat["name"] = "code-seat"
     seat.pop("serves", None)
     (ensembles / "code-seat.yaml").write_text(yaml.safe_dump(seat))
-    for name in ("build-round", "build-gated-round", "build-code-round"):
+    for name in (
+        "build-round",
+        "build-gated-round",
+        "build-code-round",
+        "build-code-first-round",
+    ):
         shutil.copy(REAL_AGENTIC_SERVING / f"{name}.yaml", ensembles / f"{name}.yaml")
     tests_seat = yaml.safe_load((REAL_AGENTIC_SERVING / "write-tests.yaml").read_text())
     tests_seat["name"] = "tests-seat"
@@ -143,6 +148,11 @@ def install_chain(
         ensembles / "write-tests-round.yaml",
     )
     _stand_in(project, "test-writer", "test_writer", tests)
+    # an edit of a known file runs the code-first round, whose test-writer
+    # seat is the same stand-in under its own name
+    variant = yaml.safe_load((ensembles / "test-writer.yaml").read_text())
+    variant["name"] = "test-writer-from-candidate"
+    (ensembles / "test-writer-from-candidate.yaml").write_text(yaml.safe_dump(variant))
     _stand_in(project, "code-generator", "coder", code, first_code)
 
 

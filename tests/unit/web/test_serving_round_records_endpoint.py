@@ -53,7 +53,12 @@ def _round(record: dict[str, Any], iteration: int) -> dict[str, Any]:
     entry = next(e for e in record["loop_iterations"] if e["iteration"] == iteration)
     assert entry["loop"] == ["seat", "round"]
     nodes = entry["results"]["dispatch"]["results"]
-    return {n: json.loads(v["response"]) for n, v in nodes.items() if "response" in v}
+    # candidate (the code-first round's) answers plain code, not JSON
+    return {
+        n: json.loads(v["response"])
+        for n, v in nodes.items()
+        if "response" in v and n != "candidate"
+    }
 
 
 def test_a_refused_two_round_build_keeps_both_rounds_in_the_serves_record(
