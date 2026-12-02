@@ -1776,3 +1776,42 @@ class TestReferencedEnsembleFailureAttribution:
             loader.load_from_file(
                 str(tmp_path / "ens-a.yaml"), search_dirs=[str(tmp_path)]
             )
+
+
+class TestYamlFileWalk:
+    """The search for ensemble files survives a directory tree that changes
+    under it (seen in CI: a sibling temp directory removed mid-walk raised
+    FileNotFoundError out of an invoke by name)."""
+
+    def test_a_directory_that_vanishes_mid_walk_is_skipped(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import os
+
+        (tmp_path / "keep").mkdir()
+        (tmp_path / "keep" / "a.yaml").write_text("name: a\n")
+        (tmp_path / "gone").mkdir()
+        (tmp_path / "gone" / "b.yml").write_text("name: b\n")
+        real_scandir = os.scandir
+
+        def scandir(path: Any = ".") -> Any:
+            if Path(path).name == "gone":
+                raise FileNotFoundError(2, "No such file or directory", str(path))
+            return real_scandir(path)
+
+        monkeypatch.setattr(os, "scandir", scandir)
+
+        found = EnsembleLoader._find_yaml_files(tmp_path)
+
+        assert [p.name for p in found] == ["a.yaml"]
+
+    def test_yaml_and_yml_files_are_found_at_any_depth(self, tmp_path: Path) -> None:
+        (tmp_path / "x" / "y").mkdir(parents=True)
+        (tmp_path / "top.yaml").write_text("name: t\n")
+        (tmp_path / "x" / "mid.yml").write_text("name: m\n")
+        (tmp_path / "x" / "y" / "deep.yaml").write_text("name: d\n")
+        (tmp_path / "x" / "note.txt").write_text("no\n")
+
+        found = sorted(p.name for p in EnsembleLoader._find_yaml_files(tmp_path))
+
+        assert found == ["deep.yaml", "mid.yml", "top.yaml"]

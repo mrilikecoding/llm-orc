@@ -1,6 +1,7 @@
 """Ensemble configuration loading and management."""
 
 import logging
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -679,10 +680,18 @@ class EnsembleLoader:
 
     @staticmethod
     def _find_yaml_files(dir_path: Path) -> list[Path]:
-        """Find all .yaml and .yml files recursively."""
-        files = list(dir_path.rglob("*.yaml"))
-        files.extend(dir_path.rglob("*.yml"))
-        return files
+        """Find all .yaml and .yml files recursively.
+
+        ``os.walk`` skips a directory it cannot list, so a tree that changes
+        during the search (a sibling temp directory removed mid-walk) costs
+        that directory's files, not the search.
+        """
+        return [
+            Path(root) / name
+            for root, _dirs, names in os.walk(dir_path)
+            for name in names
+            if name.endswith((".yaml", ".yml"))
+        ]
 
     def _validate_dependencies(
         self, agents: list[AgentConfig], ensemble: str | None = None

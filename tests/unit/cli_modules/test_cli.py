@@ -68,10 +68,14 @@ class TestCLI:
             or "test_ensemble" in result.output
         )
 
-    def test_cli_invoke_with_config_option(self) -> None:
+    def test_cli_invoke_with_config_option(self, tmp_path: Path) -> None:
         """Test invoke command accepts config directory option."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["invoke", "--config-dir", "/tmp", "test_ensemble"])
+        # its own empty directory: the system temp directory is shared with
+        # every other test and changes while it is searched
+        result = runner.invoke(
+            cli, ["invoke", "--config-dir", str(tmp_path), "test_ensemble"]
+        )
         assert result.exit_code != 0
         # Should show that it's looking in the specified config directory
         assert "test_ensemble" in result.output
