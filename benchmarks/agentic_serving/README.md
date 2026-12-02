@@ -35,6 +35,54 @@ No per-arm adapter (raw client transcript → `Transcript`) exists yet — see
 the design doc's "Not built here" section for why, and what the next
 session needs to capture first.
 
+### Outcomes table (standing)
+
+Rule it serves: before a gate, retry or routing change is built, read two
+numbers from the recorded runs. How often does the situation occur, and how
+often would the change flip the outcome when it does? `rates` gives the
+first. The second depends on the change, so whoever proposes the change
+brings it.
+
+The serve records every build round in a request's `execution.json`. The
+instrument turns those records into one row per round (shape, ask kind,
+target file, accept, refusal reason class, turn outcome) and reads rates
+from the rows.
+
+| File | Role | Tested |
+|------|------|--------|
+| `outcomes.py` | extract rows from a runs directory, CLI | unit |
+| `outcomes_report.py` | the tables and the `rates` query | unit |
+
+```sh
+python -m benchmarks.agentic_serving.outcomes extract RUNS_DIR [--out PATH] [--run GLOB ...]
+python -m benchmarks.agentic_serving.outcomes tables ROWS.jsonl [--exclude-inferred]
+python -m benchmarks.agentic_serving.outcomes rates ROWS.jsonl --ask-kind edit-known --round 1
+```
+
+- `extract` reads `RUNS_DIR` and never writes to it. The default output is
+  under the system temp directory, outside the repository. Rows carry ask text
+  and file names, so do not commit them. A `.meta.json` next to the rows holds
+  the skip counts and the ladder list.
+- `rates` filters: `--shape`, `--ask-kind`, `--round`, `--reason-class`,
+  `--target-file`, `--ask-contains`, `--source`. It prints matching rounds and
+  turns out of the total, the matching turns split by traffic (ladder, probe,
+  edit-shapes, unclassified; `--traffic` selects one), the share of a 13-turn
+  ladder when the ladder list is known (it says so when not), how many matching
+  turns ended accepted (with an interval; turns with an unknown outcome are
+  counted apart, never as refused), and how many matching rounds were accepted.
+  A turn matches when at least one of its rounds does. With `--ask-contains` it
+  lists the ask texts the substring caught.
+- Input no rule recognizes is never put in a real category. Skipped records
+  are counted per reason and named. An unknown route is shape `unknown:<target>`,
+  an unknown `prior_status` is ask kind `other`, an unmatched reason is
+  `other`. The tables print all of these under UNRECOGNIZED.
+- Older records have no `prior_status`. Their ask kind is inferred and marked
+  `inferred:` in `kind_source`. `--exclude-inferred` leaves them out of the tables. Inferred rows can be wrong
+  (one hand-checked inferred new-file row reads as an edit ask), which is why the
+  flag exists.
+- Only 14 distinct asks exist and ladders repeat them, so rows are not
+  independent. Counts overstate how much evidence there is.
+
 ## Run the harness unit tests (deterministic, CI-safe)
 
 ```sh
