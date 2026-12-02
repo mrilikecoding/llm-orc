@@ -198,35 +198,55 @@ computed afterwards. So:
 
 ### Next tranche
 
-**Track A, engine: the memo for model nodes** (practitioner agreed
-2026-12-02).
-- Why first: under replay a model node re-runs on every request of a
-  turn, and a sampled model does not repeat itself, so nothing with a
-  model call upstream of a client effect can be built yet. It also
-  unlocks a model seat for command selection, the proper fix for "no
-  ruff target is honored".
-- Evidence in hand: `spike/engine-2` (note
-  `docs/plans/2026-11-30-engine-spike-2/README.md` on that branch;
-  stubs and a fake client only). A memo keyed (turn, node path, input)
-  took model-node runs from 5 and 3 to 1 each; a lost memo costs one
-  re-run and nothing else ONLY when the effect the model feeds is keyed
-  by path, not by its arguments; the key needs a digest of the node's
-  own config. Owed: the memo with the real build seat.
-- The design choice it forces: what scopes the key. Turn-scoped misses
-  when a client rewrites earlier history; input-only replays an old
-  sample when the user asks again. Bring it to the practitioner with a
-  recommendation grounded in the spike's code.
+**Track A, engine: the memo for model nodes** (design note:
+`docs/plans/2026-12-02-model-node-memo/README.md`).
+- Why: under replay a model node re-runs on every request of a turn,
+  and a sampled model does not repeat itself, so nothing with a model
+  call upstream of a client effect could be built.
+- **Engine half: on main (`a9145da9`), not released.** A caller attaches
+  a memo with an opaque scope; a model node then returns one result for
+  every run of that scope. The key is the scope, the node path, the
+  text the node is given, and its config with the profile and fallback
+  profiles folded in the way the model factory folds them. A hit spends
+  no tokens, keeps the original prompt count for the truncation check,
+  and is marked in the dispatcher event and the node timing rows. Not
+  stored: a failure, an empty reply, a reply cut off at the token
+  limit. Nothing attaches a memo yet. Three independent review rounds;
+  52 of 54 mutants fail a test, the two that pass are recorded as
+  harmless.
+- **With it (`4fb2f6c8`):** a reply with no content now fails the seat.
+  The OpenAI-compatible client used to hand the word "None" to every
+  reader as an answer. Every local seat goes through that client. Not
+  checked live: what the local backend sends when a thinking model
+  spends its whole token limit on reasoning.
+- **Decided 2026-12-02: the serve's scope is a nonce for the turn.** The
+  first design used the turn salt; review showed it is the same for any
+  conversation that asks the same thing at the same position, so a new
+  session would replay an old sample, and the session id does not fix
+  that (with no `user` field it is a digest of the first message). The
+  serve draws a random nonce on the first request of a turn, embeds it
+  in every effect call id, and reads it back from those ids on later
+  requests. This changes the effect id format released in v0.30.0.
+- **Next: the serving half.** The nonce and the id format (read it only
+  from ids after the turn boundary; decide which wins if two appear;
+  check the id length clients accept); the memo attached under the
+  state directory and pruned at startup; `run-command`'s `select` as a
+  model seat filling the registry's closed form, reading a script's
+  output so its input is the same on every request of the turn. Live:
+  probe asks 4 and 5, a ladder, and a ruff ask that names a path, with
+  a memo hit asserted on the second request (copy
+  `/Users/Shared/llm-orc-runs/2026-12-02-client-effect-final/run.sh`).
+  Review after that run.
+- Known gaps: a model node downstream of a `dispatch:` node misses on
+  every run (the dispatch result carries timestamps); the memo with
+  the real build seat is not measured; entries are pruned only at
+  startup.
 - Then, in order: the fix chain as a shape (write effects,
   `key: path`); effects in loops; the edit verified in a client-side
-  scratch copy; a model seat for command selection; a second client's
-  tool and argument names. The search ensemble's plan, search and
-  expand loop was agreed on 2026-11-29 as a second flow from another
-  task class and is not yet placed in this order.
-- Checklist: a short design note first; engine half then serving half;
-  independent review of each; the real client at the earliest runnable
-  point. The regression check is probe asks 4 and 5 and a ladder, about
-  35 minutes: copy
-  `/Users/Shared/llm-orc-runs/2026-12-02-client-effect-final/run.sh`.
+  scratch copy; a second client's tool and argument names. The search
+  ensemble's plan, search and expand loop was agreed on 2026-11-29 as a
+  second flow from another task class and is not yet placed in this
+  order.
 
 **Track B, measurement (owns the rig).**
 - **Done 2026-12-02, on main (`409bfeea`): the outcomes table as a
