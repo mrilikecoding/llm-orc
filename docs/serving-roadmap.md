@@ -59,7 +59,7 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
-## State (2026-11-30 handoff)
+## State (2026-12-02 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -73,7 +73,14 @@ each remote-delegation arc's reviews deferred.
 
 ### Where things stand
 
-- **Released:** v0.27.0 (2026-11-30; PyPI, GitHub release, tap formula
+- **Released:** v0.30.0 (2026-12-02; PyPI, GitHub release, tap formula;
+  verified by a clean install: the run shape and its scripts in the
+  wheel, the registry renders and refuses an option as a path, a client
+  node loads). v0.28.0 and v0.29.0 went out 2026-11-30 and 2026-12-01.
+  What each carries is in the handoff block below and in the changelog.
+  **Deployed:** the remote host runs v0.29.0; v0.30.0 is NOT deployed
+  (the deploy needs the practitioner's go).
+- **Before them:** v0.27.0 (2026-11-30; PyPI, GitHub release, tap formula
   updated by its workflow; verified by a clean install from PyPI: the
   version, `tests_prune.py` and `whole_file_run.py` in the wheel,
   pytest importable, the gate runs a test that imports pytest, and the
@@ -359,6 +366,79 @@ self-contradicting expectations). Neither has been run since.
      judges, and the other wrong-accept routes, are on #84; the gate's
      runner is not pytest (each test in its own process, no fixtures
      beyond `tmp_path`).
+
+   **HANDOFF (2026-12-02, at the end of the fourth session). Read this
+   block first, then the fourth session's update below it for the
+   evidence. The older "Start here" list further down is superseded.**
+
+   **State.** Nothing is running, nothing is uncommitted, `main` equals
+   `origin/main` at the commit that adds this block. No worktrees exist;
+   every branch is kept. v0.30.0 is released, not deployed.
+
+   **Start here: the memo for model nodes** (practitioner agreed
+   2026-12-02; the main line is the client-effect primitive).
+   - Why first: under replay a model node re-runs on every request of a
+     turn, and a sampled model does not repeat itself, so nothing with a
+     model call upstream of a client effect can be built yet. It also
+     unlocks a model seat for command selection, the proper fix for
+     "no ruff target is honored".
+   - Evidence in hand: `spike/engine-2` (note
+     `docs/plans/2026-11-30-engine-spike-2/README.md` on that branch):
+     a memo keyed (turn, node path, input) took model-node runs from 5
+     and 3 to 1 each; a lost memo costs one re-run and nothing else ONLY
+     when the effect the model feeds is keyed by path, not by its
+     arguments; the key needs a digest of the node's own config.
+   - The design choice it forces: what scopes the key (turn-scoped
+     misses when a client rewrites earlier history; input-only replays
+     an old sample when the user asks again). Bring that to the
+     practitioner with a recommendation.
+   - Then, in order: the fix chain as a shape (write effects,
+     `key: path`); effects in loops; the edit verified in a client-side
+     scratch copy; a model seat for command selection; a second
+     client's tool and argument names.
+   - Checklist: a short design note first; engine half then serving
+     half; independent review of each (every round this session found
+     real defects); the real client at the earliest runnable point
+     (probe asks 4 and 5 and a ladder are the regression check, about
+     35 minutes: copy `2026-12-02-client-effect-final/run.sh`).
+
+   **Parked, each on its branch with a plan note, none merged:**
+   `feat/build-drop-step` (review: when the ask names a new function
+   nothing anchors which tests may be dropped), `feat/retry-regenerates-tests`
+   (fired twice live, converted 0 of 2), `feat/exit-stderr-in-report`
+   (the argparse reason; no live opportunity in three probe runs),
+   `spike/engine-2`, `spike/outcomes-graph` (table in
+   `2026-12-01-outcomes-spike/`), `spike/edit-shapes` (the oracles the
+   scoring uses: `git show spike/edit-shapes:spikes/edit_shapes/oracles.py`).
+
+   **Open on the daily-driver side:** probe ask 6 needs a round that
+   delivers several files; probe ask 2 should say "already there";
+   the two wrong ladder turn-2 accepts are #128's shape (an ask that
+   leaves the representation open); a second round rarely converts (9
+   of 85), so a retry needs a different shape or seat, not a note.
+
+   **Working rules paid for in this session** (beyond Doctrine and the
+   notes below):
+   - A shape change moved the numbers; three gate-level changes were
+     each stopped in review by the same fact, that a gate cannot know
+     what an ask means. Ask what shape would make the failure not
+     happen before adding a check.
+   - Do not read targets or intent out of user text with token rules.
+     It was tried three times on run asks and did not converge. Either
+     reuse main's reading unchanged, or use a model seat that fills a
+     closed form backed by a deterministic validator.
+   - A free-text channel from code under test to the wire cannot be
+     made safe by filtering; use a closed form (fixed kinds plus tokens
+     from a strict alphabet).
+   - Build then measure before merging: three mechanically correct
+     changes converted nothing live and stayed unmerged.
+   - Reviewers' probes must run inside pytest with the repository's
+     isolation fixtures; a bare script that imports the caller can
+     touch the real config directory.
+   - Live runs and test suites compete for the machine: tell agents to
+     run targeted tests only while a battery is running.
+   - Worktrees slow the suite (the doc-drift tests walk them): remove
+     each when its branch merges or is parked.
 
    **HANDOFF (2026-11-30, at the end of the third session). Read this
    block first; what it replaces is in git history and in the plan
