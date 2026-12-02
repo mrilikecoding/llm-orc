@@ -229,12 +229,22 @@ computed afterwards. So:
   `/Users/Shared/llm-orc-runs/2026-12-02-client-effect-final/run.sh`.
 
 **Track B, measurement (owns the rig).**
-- The outcomes table as a standing instrument on main. It is on
-  `spike/outcomes-graph` today (table in
-  `/Users/Shared/llm-orc-runs/2026-12-01-outcomes-spike/`). It has only
-  14 distinct asks, so a wider battery comes before any shape router.
-  As measurement code it gets an independent review that asks which way
-  each failure biases the numbers.
+- **Done 2026-12-02, on main (`409bfeea`): the outcomes table as a
+  standing instrument.** `benchmarks/agentic_serving/outcomes.py`
+  (`extract`, `tables`, `rates`; how to run them is in that
+  directory's README). `rates` answers "how often does this situation
+  occur": turns and rounds matching, the share per ladder, turns that
+  ended accepted with an interval. Two independent review rounds; no
+  wrong number found on the real data. Over all recorded runs: 609
+  rounds, 374 live turns, a second round converted 11 of 114. The
+  spike's table counted 14 accepted rounds twice through each serve's
+  `latest` link, so its 514 rows are 500 and its new-file round-1
+  accept rate of 81% is 78%; its 9 of 85 stands. Limits: ask kind is
+  inferred for 29 older rows (marked, excludable, one hand-checked row
+  was wrong); T1 battery turns land in an `unclassified` traffic
+  bucket; the per-ladder share assumes one build request is one ladder
+  turn. The table still has only 14 distinct asks, so a wider battery
+  comes before any shape router.
 - Fresh samples in place of the second round (practitioner agreed
   2026-12-02). On recorded refused rounds, compare K new candidates
   drawn from a clean context through the same gate against the
