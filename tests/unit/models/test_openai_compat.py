@@ -1052,3 +1052,114 @@ class TestRequestBudget:
         assert (default.connect, default.read) == (3.0, 180.0)
         assert (budgeted.connect, budgeted.read) == (3.0, 900)
         assert (budgeted.write, budgeted.pool) == (default.write, default.pool)
+
+
+class TestGenerateResponseWithoutContent:
+    """A null ``content`` on a plain text generation is a failed call."""
+
+    @staticmethod
+    def _post_returning(message: dict[str, Any]) -> AsyncMock:
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"choices": [{"message": message}]}
+        client = AsyncMock()
+        client.post.return_value = response
+        return client
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "message", [{"content": None}, {}, {"content": None, "tool_calls": []}]
+    )
+    async def test_a_missing_content_raises_instead_of_returning_none_text(
+        self, message: dict[str, Any]
+    ) -> None:
+        model = OpenAICompatibleModel(model_name="m")
+        client = self._post_returning(message)
+        with (
+            patch(
+                "llm_orc.models.openai_compat.HTTPConnectionPool.get_httpx_client",
+                return_value=client,
+            ),
+            pytest.raises(RuntimeError, match="no content"),
+        ):
+            await model.generate_response("Hello", role_prompt="x")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("choice", "expected", "absent"),
+        [
+            (
+                {
+                    "message": {"content": None, "reasoning_content": "hm"},
+                    "finish_reason": "length",
+                },
+                ["finish_reason=length", "reasoning field present"],
+                [],
+            ),
+            (
+                {"message": {"content": None}},
+                ["no reasoning field"],
+                ["finish_reason"],
+            ),
+        ],
+    )
+    async def test_the_error_says_what_is_known(
+        self, choice: dict[str, Any], expected: list[str], absent: list[str]
+    ) -> None:
+        model = OpenAICompatibleModel(model_name="m")
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"choices": [choice]}
+        client = AsyncMock()
+        client.post.return_value = response
+        with (
+            patch(
+                "llm_orc.models.openai_compat.HTTPConnectionPool.get_httpx_client",
+                return_value=client,
+            ),
+            pytest.raises(RuntimeError) as raised,
+        ):
+            await model.generate_response("Hello", role_prompt="x")
+        for text in expected:
+            assert text in str(raised.value)
+        for text in absent:
+            assert text not in str(raised.value)
+
+    @pytest.mark.asyncio
+    async def test_an_empty_string_content_is_still_returned(self) -> None:
+        model = OpenAICompatibleModel(model_name="m")
+        client = self._post_returning({"content": ""})
+        with patch(
+            "llm_orc.models.openai_compat.HTTPConnectionPool.get_httpx_client",
+            return_value=client,
+        ):
+            assert await model.generate_response("Hello", role_prompt="x") == ""
+
+
+class TestFinishReasonInUsage:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("choice", "expected"),
+        [
+            ({"message": {"content": "a"}, "finish_reason": "length"}, "length"),
+            ({"message": {"content": "a"}, "finish_reason": "stop"}, "stop"),
+            ({"message": {"content": "a"}}, None),
+        ],
+    )
+    async def test_the_reason_is_on_the_last_usage_record(
+        self, choice: dict[str, Any], expected: str | None
+    ) -> None:
+        model = OpenAICompatibleModel(model_name="m")
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {"choices": [choice]}
+        client = AsyncMock()
+        client.post.return_value = response
+        with patch(
+            "llm_orc.models.openai_compat.HTTPConnectionPool.get_httpx_client",
+            return_value=client,
+        ):
+            await model.generate_response("Hello", role_prompt="x")
+        usage = model.get_last_usage()
+        assert usage is not None
+        assert usage.get("finish_reason") == expected

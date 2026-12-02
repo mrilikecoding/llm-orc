@@ -145,6 +145,31 @@ class OpenAICompatibleModel(ModelInterface):
             if isinstance(value, int | float):
                 self._last_usage[dst] = int(value * 1_000_000)
 
+    def _no_content_message(self, choice: dict[str, Any]) -> str:
+        """What is known about a reply that came back with no content."""
+        reason = choice.get("finish_reason")
+        message = choice.get("message", {})
+        has_reasoning = any(
+            message.get(key) for key in ("reasoning_content", "reasoning")
+        )
+        known = [
+            f"finish_reason={reason}" if isinstance(reason, str) else None,
+            "reasoning field present" if has_reasoning else "no reasoning field",
+        ]
+        return (
+            f"{self.model_name} at {self.base_url} returned no content ("
+            + ", ".join(k for k in known if k)
+            + ")"
+        )
+
+    def _attach_finish_reason(self, choice: dict[str, Any]) -> None:
+        """Surface why generation stopped on the usage record, so a caller
+        can tell a finished answer from one cut off by the token limit.
+        Present only when the server sent one."""
+        reason = choice.get("finish_reason")
+        if isinstance(reason, str) and self._last_usage is not None:
+            self._last_usage["finish_reason"] = reason
+
     @property
     def name(self) -> str:
         return f"openai-compat-{self.model_name}"
@@ -185,7 +210,13 @@ class OpenAICompatibleModel(ModelInterface):
             )
 
         data = response.json()
-        content = data["choices"][0]["message"]["content"]
+        choice = data["choices"][0]
+        content = choice["message"].get("content")
+        if content is None:
+            # str(None) would hand the word "None" to every reader as an
+            # answer. (generate_with_tools may see a null content: a turn of
+            # only tool calls has none, and reads it as "".)
+            raise RuntimeError(self._no_content_message(choice))
 
         usage = data.get("usage", {})
         input_tokens = usage.get("prompt_tokens", self._estimate_tokens(message))
@@ -201,6 +232,7 @@ class OpenAICompatibleModel(ModelInterface):
             model_name=self.model_name,
         )
         self._attach_timings(data)
+        self._attach_finish_reason(data["choices"][0])
 
         return str(content)
 
