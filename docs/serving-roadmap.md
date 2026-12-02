@@ -78,8 +78,9 @@ each remote-delegation arc's reviews deferred.
   wheel, the registry renders and refuses an option as a path, a client
   node loads). v0.28.0 and v0.29.0 went out 2026-11-30 and 2026-12-01.
   What each carries is in the handoff block below and in the changelog.
-  **Deployed:** the remote host runs v0.29.0; v0.30.0 is NOT deployed
-  (the deploy needs the practitioner's go).
+  **Deployed:** the remote host runs v0.30.0 (2026-12-02, on the
+  practitioner's go; `/health` 0.30.0, the run shape and the registry in
+  the installed package; no build or run turn exercised there).
 - **Before them:** v0.27.0 (2026-11-30; PyPI, GitHub release, tap formula
   updated by its workflow; verified by a clean install from PyPI: the
   version, `tests_prune.py` and `whole_file_run.py` in the wheel,
@@ -373,7 +374,10 @@ self-contradicting expectations). Neither has been run since.
 
    **State.** Nothing is running, nothing is uncommitted, `main` equals
    `origin/main` at the commit that adds this block. No worktrees exist;
-   every branch is kept. v0.30.0 is released, not deployed.
+   every branch is kept. v0.30.0 is released and deployed. One fix is on
+   main after it (`85b3dde0`: the ensemble file search survives a
+   directory that vanishes under it; a CLI test searched the shared
+   temp directory and failed once in CI).
 
    **Start here: the memo for model nodes** (practitioner agreed
    2026-12-02; the main line is the client-effect primitive).
@@ -924,6 +928,10 @@ self-contradicting expectations). Neither has been run since.
      timing bounds in tests (one 0.5 s bound failed the first release
      push).
    - `gh release create --target` takes `main` or a full hash.
+   - The tap formula is bumped by a workflow on the release event, and
+     that event can lag by ten minutes or more. A deploy before it
+     lands reinstalls the old version; the host's Homebrew also needs a
+     tap refresh (`brew update`) before the deploy script sees it.
    - The command guard may refuse a push or an ssh deploy even after
      the practitioner's go; say so and hand the command over.
    - Branches from this work are kept because the plan notes cite
