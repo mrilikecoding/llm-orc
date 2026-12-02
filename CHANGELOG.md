@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-02
+
+Measured through a real coding client on local seats: "run the tests"
+and "run ruff check" each answer in a few seconds with no model call,
+the 13-turn ladder behaves as before, and the seven-turn existing-repo
+probe went 5 of 7 in the checking run (asks 1, 3, 4, 5 and 7; ask 5,
+"run ruff check on the project and report what it finds", had never
+converted).
+
+### Added
+- A node of kind `client: run` asks the client of the serve to run a
+  command from a closed registry (`pytest -q [paths]`, `ruff check
+  [paths]`, relative paths only). Its answer is found in the turn's
+  history by a deterministic id; until it is there the node and every
+  node after it are suspended, the run reports status `suspended` with
+  its pending calls, and the next request carries on. Suspension
+  crosses `dispatch:`, child ensembles and fan-out. A loop body with a
+  client node is refused for now. See "Client effects" in
+  `docs/architecture.md`.
+- The serve runs `ruff check` when asked ("run ruff check"). It runs on
+  the whole project and the reply says so: no target is read from the
+  ask. "run ruff format", and an ask naming both ruff and pytest, are
+  refused by name.
+
+### Changed
+- "Run the tests" goes through the new node, with the same command and
+  the same reply as before. The call id the client sees is now
+  deterministic (`call_fx...`).
+- When a tool result does not match the call the serve issued (an
+  edited command, renamed call ids, a result with no call), the turn
+  ends saying so instead of reporting the result.
+- An ensemble with a `validation:` block no longer aborts when a node
+  failed with no response; validation runs without that node.
+
 ## [0.29.0] - 2026-12-01
 
 ### Added
