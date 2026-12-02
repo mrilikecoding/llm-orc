@@ -510,24 +510,54 @@ self-contradicting expectations). Neither has been run since.
      six probe runs ask 3 was accepted in round 1 twice and hit the
      wrong-CLI-call failure in two. Left unmerged until a run shows it
      converting.
-   - **In progress: client effects as engine nodes, first slice**
-     (`feat/client-effect-run`, design note
-     `docs/plans/2026-12-01-client-effect-slice/README.md` on the
-     branch). Practitioner's direction 2026-12-01: this is the main
-     line. A node kind `client: run` asks the client to run a command
-     from a closed registry (`pytest`, `ruff check`, relative paths
-     only), finds its answer in the turn's history by a deterministic
-     id, and suspends the nodes after it until the answer is there.
-     First flow: "run a command and report" (today's `need-run` /
-     `run-verdict` rows for a plain run ask, and probe ask 5). The
-     engine half is built and through two review rounds and two fix
-     rounds (no injection or forgery break found; a suspended run has
-     status `suspended`, no deliverable, its pending calls on the
-     result). The serving half (the caller, the `run-command` shape,
-     the routing switch) is being built. Then: review of the whole
-     branch, a real-client check on probe asks 4 and 5 and the ladder.
-     Next flows on it, in order: the fix chain (needs the memo and
-     write effects), the edit verified in a client-side scratch copy.
+   - **On main (`68c6d92b`, pushed, not released): client effects as
+     engine nodes, first slice.** Practitioner's direction 2026-12-01:
+     this is the main line. Design and as-built notes:
+     `docs/plans/2026-12-01-client-effect-slice/`; node kind and
+     registry in `docs/architecture.md`.
+     - A node `client: run` asks the client to run a command from a
+       closed registry (`pytest`, `ruff check`; engine code,
+       `core/execution/effect_commands.py`), finds its answer in the
+       turn's history by a deterministic id (`call_fx` + a hash of a
+       per-turn salt, the node path and the command), and suspends the
+       nodes after it. A run with a suspended node has status
+       `suspended`, no deliverable, its pending calls on the result
+       (test `suspended` before `has_errors`: a run can be both).
+       Suspension crosses `dispatch:`, child ensembles and fan-out; a
+       loop body with a client node is refused.
+     - The serve side is `web/serving/client_effects.py`: the ledger and
+       salt from the conversation, pending calls sent as tool calls, and
+       an honest end of turn when a tool result does not match the call
+       issued (edited echo, renamed ids, an orphan result).
+     - First flow: `run-command` (select, client run, verdict). "Run the
+       tests" keeps main's command and reply (parity test over 190 asks
+       against main's script); "run ruff check" runs `ruff check .` and
+       the reply says "(the whole project)". The fix chain keeps its own
+       run path.
+     - Live, real client, local seats (`2026-12-02-client-effect-final`,
+       read from transcripts, not independently scored): the client
+       keeps the ids verbatim; probe asks 4 and 5 answer in seconds with
+       no model call (ask 5 had never converted); ladder 13 turns as
+       before; probe 5 of 7 in that run (asks 1, 3, 4, 5, 7; ask 3 by
+       sampling).
+     - Review record: five review rounds across the engine and serving
+       halves; no command-injection or ledger-forgery break found.
+       Reading TARGETS out of the ask with token rules was tried three
+       times and cut: it did not converge (false refusals and silent
+       narrowing on ordinary asks). Selection now reads no targets. A
+       model seat filling the closed form is the planned replacement
+       and needs the memo.
+     - Known limits: no ruff target is honored; pytest directories,
+       options and node ids behave as on main; "run the tests and ruff"
+       runs ruff only; the pytest verdict reader (shared with the fix
+       chain, unchanged) reads the last three lines and can report a
+       pass after an earlier failing summary; a turn with two pending
+       calls where the client answers one ends with the unmatched text.
+     - Next on this primitive, in order: the memo for model nodes; the
+       fix chain as a shape (write effects, `key: path`); effects in
+       loops; the edit verified in a client-side scratch copy; a model
+       seat for command selection; a second client's tool and argument
+       names.
    - **What the records say about the retry in general**
      (`spike/outcomes-graph`, table in `2026-12-01-outcomes-spike/`):
      of 85 two-round turns 9 converted; on an edit a held round 2
@@ -547,9 +577,11 @@ self-contradicting expectations). Neither has been run since.
    - **Probe ask 5** ("run ruff check and report") routes to a gated
      build whose tests shell out to `ruff`; it needs the command
      registry (#124) and a client run, not a build.
-   - **Suite time:** the doc-drift tests walk every worktree under
-     `.claude/worktrees`; with about 36 of them they take 12 to 16 s
-     each. Pruning the old worktrees is the practitioner's call.
+   - **Worktrees:** all were removed 2026-12-02 on the practitioner's
+     word; every branch is kept and holds its work (the lists of kept
+     worktrees further down are history). The doc-drift tests walk every
+     worktree under `.claude/worktrees`, so a pile of them slows the
+     suite.
    - **Open, in order:** a retry that regenerates the tests when the
      failing tests fail the same way on the old file (probe ask 3); the
      two wrong turn-2 accepts, #128's shape (an ask that leaves the
