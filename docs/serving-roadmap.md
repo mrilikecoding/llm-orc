@@ -235,9 +235,33 @@ computed afterwards. So:
   14 distinct asks, so a wider battery comes before any shape router.
   As measurement code it gets an independent review that asks which way
   each failure biases the numbers.
+- Fresh samples in place of the second round (practitioner agreed
+  2026-12-02). On recorded refused rounds, compare K new candidates
+  drawn from a clean context through the same gate against the
+  recorded round 2, and a different seat as a third arm. Seat level,
+  no client. Why: the records (9 of 85) match the literature, where
+  self-repair gains are small (arXiv 2306.09896), a model errs more
+  with its own earlier errors in context (arXiv 2509.09677), and
+  sampling through an execution verifier keeps scaling (arXiv
+  2407.21787). Report wrong accepts separately: more candidates
+  through the same tests is more chances for a wrong one to pass.
+- A seat bake-off (practitioner agreed 2026-12-02): purpose-trained
+  models against the current seats on the recorded inputs, judged by
+  the edit-shapes oracles. Test-writer: ReasonFlux-Coder 7B or 14B
+  (MIT). Code-writer: Seed-Coder-8B (MIT). Every published number for
+  them is self-reported and none is against these seats, so the
+  bake-off is the evidence. Later arms, when their area is touched:
+  an apply model for whole-file edits (FastApply-1.5B, NextCoder-7B),
+  Qwen3-Reranker-0.6B as the search relevance judge, a code-aware
+  embedding against the current one. Permissive licenses only.
 - An oracle for probe ask 6 (a change across several files), so a
   multi-file round can be measured at the seat level before it is
   built.
+- After the memo: logit readout over a closed option set on one
+  classification seat (command selection is the candidate), with the
+  margin as an escalation signal (the pattern in arXiv 2611.32368,
+  which tests it only at about 27B). First check that the backend
+  exposes the option tokens' log probabilities.
 
 **Parked, each on its branch with a plan note, none merged:**
 `feat/build-drop-step` (review: when the ask names a new function
