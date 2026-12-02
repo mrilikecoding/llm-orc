@@ -34,6 +34,9 @@ class RecordingSink:
     def end(self, path: NodePath, elapsed_s: float, status: str) -> None:
         self.ends[path] = status
 
+    def memo_hit(self, path: NodePath) -> None:
+        return None
+
 
 @dataclass
 class Run:

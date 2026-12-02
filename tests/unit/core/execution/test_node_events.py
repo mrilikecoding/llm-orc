@@ -36,6 +36,9 @@ class RecordingSink:
     def end(self, path: NodePath, elapsed_s: float, status: str) -> None:
         self.events.append(("end", path, elapsed_s, status))
 
+    def memo_hit(self, path: NodePath) -> None:
+        return None
+
     def ends(self) -> dict[NodePath, tuple[float, str]]:
         return {
             p: (e, s)

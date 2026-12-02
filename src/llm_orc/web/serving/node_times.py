@@ -49,12 +49,20 @@ class _NodeTimesFile:
         self._path = path
         self._turn_id = turn_id
         self._started = time.monotonic()
+        self._replayed: set[NodePath] = set()
 
     def start(self, path: NodePath) -> None:
         self._write("start", path)
 
+    def memo_hit(self, path: NodePath) -> None:
+        self._replayed.add(path)
+
     def end(self, path: NodePath, elapsed_s: float, status: str) -> None:
-        self._write("end", path, elapsed_s=elapsed_s, status=status)
+        # a replayed node's row says so, so its near-zero time is not read as
+        # a fast model
+        extra = {"memo_hit": True} if path in self._replayed else {}
+        self._replayed.discard(path)
+        self._write("end", path, elapsed_s=elapsed_s, status=status, **extra)
 
     def turn_start(self) -> None:
         # the one wall-clock stamp: every row's wall time is ts + t

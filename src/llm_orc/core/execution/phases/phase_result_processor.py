@@ -150,9 +150,11 @@ class PhaseResultProcessor:
         if isinstance(agent_result, AgentResult):
             response = agent_result.response
             model_instance = agent_result.model_instance
+            replayed_usage = agent_result.replayed_usage
         else:
             response = agent_result.get("response")
             model_instance = agent_result.get("model_instance")
+            replayed_usage = agent_result.get("replayed_usage")
 
         agent_config = agent_configs.get(agent_name)
         if (
@@ -166,6 +168,13 @@ class PhaseResultProcessor:
                 results_dict,
                 processed_agent_requests,
                 phase_agents,
+            )
+
+        if model_instance is None and replayed_usage:
+            # a memo hit: the original call's prompt-side facts, flagged, with
+            # none of the fields the totals add up (nothing is spent again)
+            self._usage_collector.add_manual_usage(
+                agent_name, {**replayed_usage, "memo_hit": True}
             )
 
         if model_instance is not None:

@@ -17,6 +17,7 @@ from llm_orc.core.execution.utils import resolve_agent_timeout
 from llm_orc.core.models.model_factory import (
     ModelConfigurationError,
     ModelFactory,
+    _merge_options,
 )
 from llm_orc.models.base import ModelInterface
 from llm_orc.schemas.agent_config import AgentConfig, LlmAgentConfig
@@ -350,6 +351,45 @@ class LlmAgentRunner:
         ModelFactory).
         """
         return self._merged_config(agent_config)
+
+    def memo_config(self, agent_config: AgentConfig) -> dict[str, Any]:
+        """What the model node memo keys a node's config on: the merged
+        config (``_merged_config``) with ``options`` as the model factory
+        merges them (profile and agent keys together, agent wins) and the
+        contents of every fallback profile the node can fall back to, in
+        order: the agent's own, then the primary profile's chain."""
+        config = self._merged_config(agent_config)
+        if not isinstance(agent_config, LlmAgentConfig):
+            return config
+        profile = self._profile(agent_config.model_profile)
+        config["options"] = _merge_options(
+            (profile or {}).get("options"), agent_config.options
+        )
+        config["fallback_profiles"] = [
+            self._profile(name) for name in self._fallback_names(agent_config)
+        ]
+        return config
+
+    def _profile(self, name: str | None) -> dict[str, Any] | None:
+        return self._config_manager.get_model_profile(name) if name else None
+
+    def _fallback_names(self, agent_config: LlmAgentConfig) -> list[str]:
+        names: list[str] = []
+        if agent_config.fallback_model_profile:
+            names.append(agent_config.fallback_model_profile)
+        # the primary profile's own chain, walked from its start with its own
+        # visited set, as the factory walks it after the agent's hop
+        visited: set[str] = set()
+        current = agent_config.model_profile
+        while current and current not in visited:
+            visited.add(current)
+            hop = self._profile(current) or {}
+            current = hop.get("fallback_model_profile")
+            if isinstance(current, str) and current:
+                names.append(current)
+            else:
+                break
+        return names
 
     def _merged_config(self, agent_config: AgentConfig) -> dict[str, Any]:
         """The agent's config with its profile folded in (agent wins)."""

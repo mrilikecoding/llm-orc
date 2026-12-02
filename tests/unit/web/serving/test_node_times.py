@@ -186,3 +186,17 @@ def test_without_a_turn_id_the_turns_row_is_unchanged(tmp_path: Path) -> None:
     row = json.loads((tmp_path / "turns.jsonl").read_text().splitlines()[-1])
     assert "turn" not in row
     assert not (tmp_path / "node-times.jsonl").exists()
+
+
+def test_a_replayed_node_has_memo_hit_on_its_end_row_only(tmp_path: Path) -> None:
+    sink = _NodeTimesFile(tmp_path / "node-times.jsonl", "turn")
+    sink.start(("hit",))
+    sink.memo_hit(("hit",))
+    sink.end(("hit",), 0.001, "success")
+    sink.start(("ran",))
+    sink.end(("ran",), 2.0, "success")
+    rows = read_rows(tmp_path)
+    ends = {tuple(r["path"]): r for r in rows if r["event"] == "end"}
+    assert ends[("hit",)]["memo_hit"] is True
+    assert "memo_hit" not in ends[("ran",)]
+    assert all("memo_hit" not in r for r in rows if r["event"] != "end")

@@ -25,6 +25,7 @@ from llm_orc.core.execution.fan_out.coordinator import FanOutCoordinator
 from llm_orc.core.execution.fan_out.expander import FanOutExpander
 from llm_orc.core.execution.fan_out.gatherer import FanOutGatherer
 from llm_orc.core.execution.loop_records import LoopRecorder
+from llm_orc.core.execution.memo import MemoContext
 from llm_orc.core.execution.monitoring.agent_resource_monitor import (
     AgentResourceMonitor,
 )
@@ -342,6 +343,9 @@ class EnsembleExecutor:
         self._effect_context: EffectContext | None = None
         self._effect_path: NodePath = ()
         self._client_effect_runner = ClientEffectRunner()
+        # The model node memo: shared with child runs, like the effect context.
+        self._memo_context: MemoContext | None = None
+        self._memo_path: NodePath = ()
 
         # Initialize execution coordinator with agent executor function
         # Use a wrapper that goes through _execute_agent for test patchability
@@ -368,6 +372,7 @@ class EnsembleExecutor:
             self._emit_performance_event,
             lambda cfg: self._llm_agent_runner._resolve_model_profile_to_config(cfg),
             self._performance_config,
+            memo_config_fn=lambda cfg: self._llm_agent_runner.memo_config(cfg),
         )
 
         self._phase_monitor = PhaseMonitor(
@@ -396,6 +401,16 @@ class EnsembleExecutor:
         self._effect_context = context
         self._effect_path = path
         self._client_effect_runner.attach_context(context, path)
+
+    def attach_memo_context(
+        self, context: MemoContext | None, path: NodePath = ()
+    ) -> None:
+        """Keep each model node's result in ``context``; child runs share it,
+        with ``path`` extended by the node (and loop iteration) that started
+        them, so one node name in two places never shares an entry."""
+        self._memo_context = context
+        self._memo_path = path
+        self._agent_dispatcher.attach_memo(context, path)
 
     def attach_loop_recorder(self, recorder: LoopRecorder | None) -> None:
         """Share the root run's loop recorder with this child run (#183)."""
@@ -1191,6 +1206,8 @@ class EnsembleExecutor:
         # suspending inside a loop is not supported yet, so a call nested
         # below a loop body fails as having no client to ask.
         loop_iteration = any(isinstance(part, int) for part in path)
+        if self._memo_context is not None:
+            child.attach_memo_context(self._memo_context, (*self._memo_path, *path))
         if self._effect_context is not None and not loop_iteration:
             child.attach_effect_context(
                 self._effect_context, (*self._effect_path, *path)

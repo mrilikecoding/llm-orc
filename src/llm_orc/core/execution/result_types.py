@@ -39,6 +39,12 @@ class AgentResult:
     model_substituted: bool = False
     model_instance: Any = field(default=None, repr=False)
     payload: dict[str, Any] | None = None
+    # A result replayed from the model node memo: it spent nothing, but the
+    # prompt-side facts of the original call (``replayed_usage``) are shown
+    # again so a prompt-truncation check can still read them. Neither is
+    # serialized.
+    memo_hit: bool = False
+    replayed_usage: dict[str, int] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to dict, excluding model_instance."""

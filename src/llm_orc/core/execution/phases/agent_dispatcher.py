@@ -5,9 +5,16 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from llm_orc.core.execution.effects import EffectPending
+from llm_orc.core.execution.memo import (
+    MemoContext,
+    MemoEntry,
+    hit_the_length_limit,
+    is_storable,
+    usage_facts,
+)
 from llm_orc.core.execution.node_events import NodeEventSink, NodePath
 from llm_orc.core.execution.phases.agent_execution_coordinator import (
     AgentExecutionCoordinator,
@@ -17,6 +24,7 @@ from llm_orc.core.execution.progress_controller import ProgressController
 from llm_orc.core.execution.result_types import AgentResult
 from llm_orc.core.execution.scripting.agent_runner import reports_failure
 from llm_orc.core.execution.utils import resolve_agent_timeout
+from llm_orc.models.base import ModelInterface
 from llm_orc.schemas.agent_config import (
     AgentConfig,
     ClientEffectAgentConfig,
@@ -28,6 +36,10 @@ from llm_orc.schemas.agent_config import (
 )
 
 logger = logging.getLogger(__name__)
+
+# (node path, error type) of memo keys that could not be made, per process,
+# so a node that fails the same way on every run is warned about once.
+_warned_memo_keys: set[tuple[str, str]] = set()
 
 
 def _report(call: Callable[..., None], *args: Any) -> None:
@@ -92,6 +104,17 @@ def _script_failure_payload(response: str) -> dict[str, Any] | None:
     return payload or None
 
 
+class _Executed(NamedTuple):
+    """What running a node gave: the triple the runners return, and, for a
+    node answered from the memo, the facts a replay carries."""
+
+    response: str
+    model_instance: ModelInterface | None
+    model_substituted: bool
+    memo_hit: bool = False
+    replayed_usage: dict[str, int] | None = None
+
+
 # Type alias for the resolve profile callback
 ResolveProfileFn = Callable[[AgentConfig], Awaitable[dict[str, Any]]]
 
@@ -112,15 +135,19 @@ class AgentDispatcher:
         emit_event_fn: Callable[[str, dict[str, Any]], None],
         resolve_profile_fn: ResolveProfileFn,
         performance_config: dict[str, Any],
+        memo_config_fn: Callable[[AgentConfig], dict[str, Any]] | None = None,
     ) -> None:
         self._execution_coordinator = execution_coordinator
         self._dependency_resolver = dependency_resolver
         self._progress_controller = progress_controller
         self._emit_event = emit_event_fn
         self._resolve_profile = resolve_profile_fn
+        self._memo_config = memo_config_fn
         self._performance_config = performance_config
         self._node_sink: NodeEventSink | None = None
         self._node_path: NodePath = ()
+        self._memo: MemoContext | None = None
+        self._memo_path: NodePath = ()
         max_concurrent = performance_config.get("concurrency", {}).get(
             "max_concurrent_agents", 0
         )
@@ -224,6 +251,11 @@ class AgentDispatcher:
         self._node_sink = sink
         self._node_path = path
 
+    def attach_memo(self, context: MemoContext | None, path: NodePath) -> None:
+        """Keep model node results in ``context``, for nodes under ``path``."""
+        self._memo = context
+        self._memo_path = path
+
     async def _run_agent_reporting(
         self,
         sink: NodeEventSink,
@@ -246,6 +278,8 @@ class AgentDispatcher:
                 agent_config, agent_name, phase_input
             )
             status = agent_result.status
+            if agent_result.memo_hit:
+                _report(lambda p: sink.memo_hit(p), path)
             return name, agent_result
         except asyncio.CancelledError:
             status = "cancelled"
@@ -290,16 +324,13 @@ class AgentDispatcher:
         agent_input = self._dependency_resolver.get_agent_input(phase_input, agent_name)
         timeout = await self._get_agent_timeout(agent_config)
 
-        (
-            response,
-            model_instance,
-            model_substituted,
-        ) = await self._execution_coordinator.execute_agent_with_timeout(
-            agent_config, agent_input, timeout
+        executed = await self._execute_or_replay(agent_config, agent_input, timeout)
+
+        await self._emit_agent_completion_events(
+            agent_name, agent_start_time, memo_hit=executed.memo_hit
         )
 
-        await self._emit_agent_completion_events(agent_name, agent_start_time)
-
+        response = executed.response
         if isinstance(agent_config, ScriptAgentConfig) and reports_failure(response):
             return agent_name, AgentResult(
                 status="failed",
@@ -310,9 +341,92 @@ class AgentDispatcher:
         return agent_name, AgentResult(
             status="success",
             response=response,
-            model_instance=model_instance,
-            model_substituted=model_substituted,
+            model_instance=executed.model_instance,
+            model_substituted=executed.model_substituted,
+            memo_hit=executed.memo_hit,
+            replayed_usage=executed.replayed_usage,
         )
+
+    async def _execute_or_replay(
+        self, agent_config: AgentConfig, agent_input: str, timeout: int | None
+    ) -> _Executed:
+        """Run the agent, or return what the memo holds for a model node.
+
+        A hit returns no model instance, so no tokens are counted again; the
+        original call's prompt-side facts ride along as ``replayed_usage``. A
+        run that loses a store race returns the winner's response but keeps
+        its own model instance, so the tokens it spent are counted, and it is
+        not a hit. (``model_substituted`` is the winner's, as the response is;
+        the model instance and its usage are the loser's own.) Only a
+        successful, storable response is stored: not an empty one, and not
+        one cut off at the token limit. A failure or timeout raises before
+        anything is written. Any trouble making the key means this node runs
+        without the memo on this run.
+        """
+        memo = self._memo
+        key = (
+            await self._memo_key(memo, agent_config, agent_input)
+            if memo is not None and isinstance(agent_config, LlmAgentConfig)
+            else None
+        )
+        if memo is None or key is None:
+            return _Executed(
+                *await self._execution_coordinator.execute_agent_with_timeout(
+                    agent_config, agent_input, timeout
+                )
+            )
+        stored = memo.lookup(key)
+        if stored is not None:
+            return _Executed(
+                stored.response,
+                None,
+                stored.model_substituted,
+                memo_hit=True,
+                replayed_usage=stored.usage or None,
+            )
+        ran = _Executed(
+            *await self._execution_coordinator.execute_agent_with_timeout(
+                agent_config, agent_input, timeout
+            )
+        )
+        if not is_storable(ran.response) or hit_the_length_limit(ran.model_instance):
+            return ran
+        entry = MemoEntry(
+            ran.response, ran.model_substituted, usage_facts(ran.model_instance)
+        )
+        winner = memo.store(key, entry)
+        if (winner.response, winner.model_substituted) == (
+            entry.response,
+            entry.model_substituted,
+        ):
+            return ran
+        return ran._replace(
+            response=winner.response, model_substituted=winner.model_substituted
+        )
+
+    async def _memo_key(
+        self, memo: MemoContext, agent_config: AgentConfig, agent_input: str
+    ) -> str | None:
+        """The memo key of this node, or ``None`` (logged) when it cannot be
+        made: the memo is optional, so a node never fails because of it."""
+        path = (*self._memo_path, agent_config.name)
+        try:
+            if self._memo_config is not None:
+                config = self._memo_config(agent_config)
+            else:
+                config = await self._resolve_profile(agent_config)
+            return memo.key(path, agent_input, config)
+        except Exception as error:
+            node = "/".join(str(p) for p in path)
+            first = (node, type(error).__name__) not in _warned_memo_keys
+            _warned_memo_keys.add((node, type(error).__name__))
+            logger.log(
+                logging.WARNING if first else logging.DEBUG,
+                "memo key for node %s could not be made; it runs without the memo",
+                node,
+                exc_info=first,
+            )
+            return None
 
     async def _get_agent_timeout(self, agent_config: AgentConfig) -> int | None:
         """Seconds this agent may run under the outer ``asyncio.wait_for``,
@@ -335,21 +449,21 @@ class AgentDispatcher:
         return resolve_agent_timeout(enhanced_config, self._performance_config)
 
     async def _emit_agent_completion_events(
-        self, agent_name: str, start_time: float
+        self, agent_name: str, start_time: float, memo_hit: bool = False
     ) -> None:
         """Emit agent completion events and update progress."""
         agent_end_time = time.time()
         # Both operands are time.time() floats; the conversion cannot raise.
         duration_ms = int((agent_end_time - start_time) * 1000)
 
-        self._emit_event(
-            "agent_completed",
-            {
-                "agent_name": agent_name,
-                "timestamp": agent_end_time,
-                "duration_ms": duration_ms,
-            },
-        )
+        payload: dict[str, Any] = {
+            "agent_name": agent_name,
+            "timestamp": agent_end_time,
+            "duration_ms": duration_ms,
+        }
+        if memo_hit:
+            payload["memo_hit"] = True
+        self._emit_event("agent_completed", payload)
 
         if self._progress_controller:
             await self._progress_controller.update_agent_progress(

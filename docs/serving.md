@@ -184,7 +184,9 @@ The engine reports each node's start and end to a sink as they happen, and the
 serve appends one JSON line per event (open, write, close), so a turn that is
 cancelled, hangs or is killed still leaves every finished node and the open
 one. A row is `{"turn", "t", "path", "event"}`, plus `elapsed_s` and `status`
-(`success`, `failed` or `cancelled`) on an `end`. `t` is seconds since the turn
+(`success`, `failed` or `cancelled`) on an `end`. An `end` also carries
+`memo_hit: true` when the node was answered from the model node memo, so its
+near-zero `elapsed_s` is not read as a fast model. `t` is seconds since the turn
 started. Only the `turn_start` row also carries `ts`, the turn's UTC wall-clock
 start (ISO 8601, seconds), so a row's wall-clock time is `ts + t`; that is how
 an unmatched `start` in a hung or killed turn is aged. `path` is the node's place from the root run, with a loop iteration as

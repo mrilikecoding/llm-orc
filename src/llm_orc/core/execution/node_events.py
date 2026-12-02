@@ -28,3 +28,9 @@ class NodeEventSink(Protocol):
     def start(self, path: NodePath) -> None: ...
 
     def end(self, path: NodePath, elapsed_s: float, status: str) -> None: ...
+
+    def memo_hit(self, path: NodePath) -> None:
+        """The node at ``path`` was answered from the model node memo; called
+        after its ``start`` and before its ``end``. Its ``elapsed_s`` is the
+        time to replay it, not the time its model takes."""
+        ...
