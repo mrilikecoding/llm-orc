@@ -252,8 +252,27 @@ computed afterwards. So:
   them is self-reported and none is against these seats, so the
   bake-off is the evidence. Later arms, when their area is touched:
   an apply model for whole-file edits (FastApply-1.5B, NextCoder-7B),
-  Qwen3-Reranker-0.6B as the search relevance judge, a code-aware
-  embedding against the current one. Permissive licenses only.
+  a code-aware embedding for workspace retrieval. Permissive licenses
+  only.
+- Measured 2026-12-02 by the search ensemble's session, on the remote
+  host (CPU only), one topic, 100 model-drafted labels that nobody has
+  reviewed; records under `~/.config/llm-orc/evals/source-search/runs/`:
+  - Qwen3-Reranker-0.6B as the relevance judge: `/v1/rerank` works
+    through the preset (`pooling: rank`) and its scores separate
+    (0.906 against 3e-5). AUC 0.944 against 0.958 for the current
+    embeddings, at 0.75 s a pair (526 s for 700 pairs). Not usable for
+    an interactive hop on that host.
+  - Qwen3-Embedding-0.6B: AUC 0.929 against 0.958, and 32.4 s against
+    6.4 s per 100 documents. The current embedding model stays.
+  - One planner sampled many times against a pool of models, at equal
+    sample counts: 15 samples of the 35B planner tie the five-model
+    pool (weighted recall 0.514 each). At 9 samples a mix of the 8B,
+    14B and 35B reaches 0.514 where the 35B alone reaches 0.36 to
+    0.43. The 0.6B and 1.7B add nothing to a pool. So mixing strong
+    models gets there with fewer samples, and one loaded planner
+    avoids model reloads on a host that holds two models.
+  - The serve forwards `/v1/embeddings` and not `/v1/rerank`, so a
+    reranker seat is reachable only from a script on the serve's host.
 - An oracle for probe ask 6 (a change across several files), so a
   multi-file round can be measured at the seat level before it is
   built.
