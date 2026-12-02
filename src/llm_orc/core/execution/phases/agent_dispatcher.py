@@ -7,6 +7,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from llm_orc.core.execution.effects import EffectPending
 from llm_orc.core.execution.node_events import NodeEventSink, NodePath
 from llm_orc.core.execution.phases.agent_execution_coordinator import (
     AgentExecutionCoordinator,
@@ -18,6 +19,7 @@ from llm_orc.core.execution.scripting.agent_runner import reports_failure
 from llm_orc.core.execution.utils import resolve_agent_timeout
 from llm_orc.schemas.agent_config import (
     AgentConfig,
+    ClientEffectAgentConfig,
     DynamicDispatchAgentConfig,
     EnsembleAgentConfig,
     LlmAgentConfig,
@@ -183,6 +185,8 @@ class AgentDispatcher:
             return "loop"
         if isinstance(agent_config, DynamicDispatchAgentConfig):
             return "dynamic_dispatch"
+        if isinstance(agent_config, ClientEffectAgentConfig):
+            return "client"
         return None
 
     async def _execute_single_agent_in_phase(
@@ -255,11 +259,14 @@ class AgentDispatcher:
         agent_name: str,
         phase_input: str | dict[str, str],
     ) -> tuple[str, AgentResult]:
-        """Run one agent; an exception becomes its failed result."""
+        """Run one agent; an exception becomes its failed result, and a call
+        waiting on the client its suspended one."""
         try:
             return await self._execute_agent_with_monitoring(
                 agent_config, agent_name, phase_input
             )
+        except EffectPending as pending:
+            return await self._handle_agent_suspension(agent_config, pending)
         except Exception as e:
             return await self._handle_agent_execution_failure(agent_config, e)
 
@@ -322,7 +329,7 @@ class AgentDispatcher:
         timeouts an agent never experienced. Measured: 20 agents over 16
         slots reported timeouts after 10ms of work.
         """
-        if isinstance(agent_config, ScriptAgentConfig):
+        if isinstance(agent_config, ScriptAgentConfig | ClientEffectAgentConfig):
             return None
         enhanced_config = await self._resolve_profile(agent_config)
         return resolve_agent_timeout(enhanced_config, self._performance_config)
@@ -371,3 +378,25 @@ class AgentDispatcher:
             status="failed",
             error=message,
         )
+
+    async def _handle_agent_suspension(
+        self, agent_config: AgentConfig, pending: EffectPending
+    ) -> tuple[str, AgentResult]:
+        """Record a node waiting on the client's answer: neither done nor failed.
+
+        A child run's own failure stays on the node as its response."""
+        self._emit_event(
+            "agent_completed",
+            {
+                "agent_name": agent_config.name,
+                "timestamp": time.time(),
+                "duration_ms": 0,
+                "suspended": True,
+            },
+        )
+        response = (
+            json.dumps(pending.child_result)
+            if pending.child_result is not None
+            else None
+        )
+        return agent_config.name, AgentResult(status="suspended", response=response)

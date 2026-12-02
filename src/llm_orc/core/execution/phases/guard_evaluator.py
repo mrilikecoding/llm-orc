@@ -11,13 +11,59 @@ from typing import Any
 
 from llm_orc.core.execution.outcome import Outcome, is_blocking, outcome_of
 from llm_orc.core.execution.phases import predicate
-from llm_orc.core.execution.phases.reference import resolve_reference
+from llm_orc.core.execution.phases.reference import (
+    reference_node,
+    resolve_reference,
+)
 from llm_orc.core.execution.utils import dep_name, result_succeeded
-from llm_orc.schemas.agent_config import AgentConfig
+from llm_orc.schemas.agent_config import (
+    AgentConfig,
+    ClientEffectAgentConfig,
+    DynamicDispatchAgentConfig,
+)
 
 
 class GuardEvaluator:
     """Decides whether a node runs, given accumulated upstream results."""
+
+    def is_suspended(
+        self, agent_config: AgentConfig, results_dict: dict[str, Any]
+    ) -> bool:
+        """True when a dependency, or a node the ``when:`` or a ``${}``
+        reference of the node's command, arguments or dispatch target reads,
+        is suspended: the node waits on the same client answer, so it is
+        recorded suspended before the cascade rule, ``on_dependency_failure:
+        run`` or the predicate apply (a join must not run on partial input,
+        nor a guard read an answer that has not arrived)."""
+        names = [dep_name(d) for d in agent_config.depends_on]
+        if agent_config.when is not None:
+            names.extend(self._when_nodes(agent_config.when))
+        names.extend(self._reference_nodes(agent_config))
+        return any(
+            outcome_of(results_dict.get(name)) is Outcome.SUSPENDED for name in names
+        )
+
+    @staticmethod
+    def _reference_nodes(agent_config: AgentConfig) -> list[str]:
+        """Nodes a client node's ``command`` and ``args`` or a dispatch
+        node's target read through ``${node.field}``."""
+        tokens: list[Any] = []
+        if isinstance(agent_config, ClientEffectAgentConfig):
+            tokens = [agent_config.command, agent_config.args]
+        elif isinstance(agent_config, DynamicDispatchAgentConfig):
+            tokens = [agent_config.dispatch]
+        nodes = [reference_node(t) for t in tokens if isinstance(t, str)]
+        return [node for node in nodes if node is not None]
+
+    @staticmethod
+    def _when_nodes(when: str) -> list[str]:
+        """Node names a ``when:`` reads; none when it cannot be parsed (the
+        predicate's own error surfaces where it is evaluated)."""
+        try:
+            refs = predicate.references(when)
+        except predicate.PredicateError:
+            return []
+        return [ref.partition(".")[0].partition("[")[0] for ref in refs]
 
     def should_run(
         self,

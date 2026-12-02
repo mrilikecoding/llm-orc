@@ -5,7 +5,7 @@ from typing import Any
 
 from llm_orc.core.execution.fan_out.expander import FanOutExpander
 from llm_orc.core.execution.fan_out.gatherer import FanOutGatherer
-from llm_orc.core.execution.outcome import is_ok
+from llm_orc.core.execution.outcome import Outcome, is_ok, outcome_of
 from llm_orc.core.execution.utils import dep_name
 from llm_orc.schemas.agent_config import AgentConfig
 
@@ -143,6 +143,7 @@ class FanOutCoordinator:
                 result=result.get("response"),
                 success=success,
                 error=result.get("error"),
+                suspended=outcome_of(result) is Outcome.SUSPENDED,
             )
 
         return self._gatherer.gather_results(original_agent_name)

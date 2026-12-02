@@ -206,6 +206,19 @@ class TestValidateModelProfiles:
 
         assert result["valid"] is True
 
+    async def test_client_effect_agent_is_skipped(self) -> None:
+        """Client-effect agents bypass profile validation."""
+        from llm_orc.schemas.agent_config import ClientEffectAgentConfig
+
+        agent = ClientEffectAgentConfig(name="run", client="run", command="pytest")
+        config = _make_config([agent])
+
+        handler = _make_handler(find_ensemble_result=config, available_profiles={})
+
+        result = await handler.validate_ensemble({"ensemble_name": "x"})
+
+        assert result["valid"] is True
+
     async def test_missing_model_profile_is_reported(self) -> None:
         """Non-script agent without model_profile gets an error (lines 105-106).
 

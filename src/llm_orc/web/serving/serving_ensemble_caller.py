@@ -31,6 +31,7 @@ import yaml
 from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.core.execution.executor_factory import ExecutorFactory
 from llm_orc.core.session.identity_salt import hash_identity_for_wire
+from llm_orc.web.serving import client_effects
 from llm_orc.web.serving.chunks import (
     ClientToolCall,
     Completion,
@@ -38,6 +39,7 @@ from llm_orc.web.serving.chunks import (
     OrchestratorChunk,
     ToolCallInvocation,
 )
+from llm_orc.web.serving.client_effects import client_tool as _client_tool
 from llm_orc.web.serving.grep_render import (
     _GLOB_STEM_RE,
     _GREP_INCLUDE,
@@ -86,28 +88,10 @@ _READ_TOOL = "read"
 # issue #83 tool mapping: resolve emit outcomes against the client's
 # advertised tool names; candidates cover the common client vocabularies.
 _WRITE_TOOL_CANDIDATES = ("write", "write_file", "Write")
-_BASH_TOOL = "bash"
-_BASH_TOOL_CANDIDATES = ("bash", "shell", "terminal", "Bash")
 _GLOB_TOOL = "glob"
 _GLOB_TOOL_CANDIDATES = ("glob", "Glob")
 _GREP_TOOL = "grep"
 _GREP_TOOL_CANDIDATES = ("grep", "Grep")
-
-
-def _client_tool(
-    tools: Sequence[Any], candidates: tuple[str, ...], fallback: str
-) -> str:
-    """The first advertised candidate tool name, else the fallback."""
-    advertised = set()
-    for tool in tools or ():
-        function = tool.get("function", {}) if isinstance(tool, dict) else {}
-        name = function.get("name")
-        if isinstance(name, str):
-            advertised.add(name)
-    for candidate in candidates:
-        if candidate in advertised:
-            return candidate
-    return fallback
 
 
 # Conversation-context caps (memory design §Rung 1/2'): bounded render,
@@ -977,7 +961,7 @@ def _run_blocks(post_user: Sequence[Any]) -> list[str]:
     (the answering tool_call sits in the same slice as its result)."""
     commands = _call_field_map(post_user, _is_run_shaped, "command")
     blocks: list[str] = []
-    for message in post_user:
+    for message in client_effects.legacy_only(post_user):
         if getattr(message, "role", None) != "tool":
             continue
         command = commands.get(getattr(message, "tool_call_id", None) or "")
@@ -1114,6 +1098,8 @@ def _resumes_turn(call: Any) -> bool:
     """Read, run, glob, and grep continuations resume the turn (issue
     #83; #121) — their results belong in context for another pipeline
     pass."""
+    if client_effects.is_effect_call(call):
+        return True
     arguments = _parsed_arguments(call)
     return arguments is not None and (
         _is_read_shaped(arguments)
@@ -1233,6 +1219,9 @@ def _tool_result_ack(messages: Sequence[Any]) -> str | None:
             return _write_continuation_ack(messages, attempted)
         if getattr(message, "role", None) == "user":
             break
+    orphan = client_effects.orphan_text(last, _this_turn(messages))
+    if orphan is not None:
+        return orphan
     content = getattr(last, "content", None)
     return content if isinstance(content, str) and content.strip() else "Done."
 
@@ -1514,6 +1503,8 @@ def _outcome_chunks(
     tools: Sequence[Any],
     reject_prefixes: _RejectPrefixes = _NO_REJECT_PREFIXES,
 ) -> list[OrchestratorChunk]:
+    if "effects" in outcome:
+        return client_effects.effect_chunks(outcome["effects"], tools)
     if outcome.get("finish"):
         return [
             ContentDelta(content=str(outcome.get("content", "Done."))),
@@ -1535,7 +1526,7 @@ def _outcome_chunks(
     if run:
         invocation = ToolCallInvocation(
             id=f"call_{uuid.uuid4().hex[:8]}",
-            name=_client_tool(tools, _BASH_TOOL_CANDIDATES, _BASH_TOOL),
+            name=client_effects.bash_tool(tools),
             arguments=json.dumps({"command": str(run), "description": "Run tests"}),
         )
         return [ClientToolCall(tool_calls=(invocation,))]
@@ -1775,6 +1766,7 @@ class ServingEnsembleCaller:
                 self_read_round=round_index,
                 read_paths=_read_paths_this_turn(context.messages) + list(self_reads),
                 execution_id=hash_identity_for_wire(context.state.identity.value),
+                messages=context.messages,
             )
             requested = _self_read_requests(outcome)
             if not requested:
@@ -1799,11 +1791,13 @@ class ServingEnsembleCaller:
         self_read_round: int = 0,
         read_paths: list[str] | None = None,
         execution_id: str | None = None,
+        messages: Sequence[Any] = (),
     ) -> dict[str, Any]:
         config = self._load_config()
         executor = ExecutorFactory.create_root_executor(
             project_dir=self._project_dir, execution_id=execution_id
         )
+        turn = client_effects.attach(executor, messages, _latest_user_index(messages))
         times = TurnNodeTimes(self._trace_root)  # node-times.jsonl, written live
         result = await times.run(
             executor,
@@ -1847,4 +1841,4 @@ class ServingEnsembleCaller:
             # from a partial context. Discard it; never ship an answer
             # silently grounded in less than the user thinks it saw.
             return _truncation_refusal_outcome()
-        return _serve_outcome(result)
+        return client_effects.outcome(result, _serve_outcome(result), turn)

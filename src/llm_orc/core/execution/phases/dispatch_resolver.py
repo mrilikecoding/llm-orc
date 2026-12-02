@@ -13,7 +13,11 @@ from __future__ import annotations
 from typing import Any
 
 from llm_orc.core.execution.phases.reference import resolve_reference
-from llm_orc.schemas.agent_config import AgentConfig, DynamicDispatchAgentConfig
+from llm_orc.schemas.agent_config import (
+    AgentConfig,
+    ClientEffectAgentConfig,
+    DynamicDispatchAgentConfig,
+)
 
 
 class DispatchResolver:
@@ -26,13 +30,31 @@ class DispatchResolver:
 
         Dispatch nodes are replaced with a runtime copy carrying the resolved
         ensemble name (``dispatch_resolved``); other agents pass through
-        unchanged. The originals are not mutated.
+        unchanged. A client-effect node likewise gets a runtime copy with its
+        ``command`` and ``args`` resolved (a literal passes through). The
+        originals are not mutated.
         """
         resolved: list[AgentConfig] = []
         for agent in phase_agents:
             if isinstance(agent, DynamicDispatchAgentConfig):
                 target = resolve_reference(agent.dispatch, results_dict)
                 resolved.append(agent.model_copy(update={"dispatch_resolved": target}))
+            elif isinstance(agent, ClientEffectAgentConfig):
+                resolved.append(
+                    agent.model_copy(update=_effect_update(agent, results_dict))
+                )
             else:
                 resolved.append(agent)
         return resolved
+
+
+def _effect_update(
+    agent: ClientEffectAgentConfig, results_dict: dict[str, Any]
+) -> dict[str, Any]:
+    args = agent.args
+    if isinstance(args, str):
+        args = resolve_reference(args, results_dict)
+    return {
+        "command_resolved": resolve_reference(agent.command, results_dict),
+        "args_resolved": args,
+    }

@@ -20,8 +20,8 @@ from llm_orc.services.handlers.run_preparation import not_loadable_reason
 def _is_non_llm_agent(agent: Any) -> bool:
     """Check if agent does not require a model profile.
 
-    Script, ensemble-reference, loop, and dynamic-dispatch agents
-    do not use LLM inference and therefore do not need model_profile.
+    Script, ensemble-reference, loop, dynamic-dispatch, and client-effect
+    agents do not use LLM inference and therefore do not need model_profile.
     """
     return (
         _get_agent_attr(agent, "type") == "script"
@@ -29,6 +29,7 @@ def _is_non_llm_agent(agent: Any) -> bool:
         or _get_agent_attr(agent, "ensemble") is not None
         or _get_agent_attr(agent, "loop") is not None
         or _get_agent_attr(agent, "dispatch") is not None
+        or _get_agent_attr(agent, "client") is not None
     )
 
 

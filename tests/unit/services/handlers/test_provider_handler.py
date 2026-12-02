@@ -128,6 +128,31 @@ class TestCheckEnsembleRunnableNonLlmAgents:
         assert agent_result["provider"] == "dispatch"
         assert agent_result["status"] == AgentStatus.AVAILABLE.value
 
+    async def test_client_effect_agent_runnable(self) -> None:
+        """Client-effect agents report provider='client' and status AVAILABLE."""
+        from llm_orc.providers.status_types import AgentStatus
+        from llm_orc.schemas.agent_config import ClientEffectAgentConfig
+
+        config = MagicMock()
+        config.name = "client-ens"
+        config.agents = [
+            ClientEffectAgentConfig(name="run", client="run", command="pytest")
+        ]
+
+        handler = _make_handler(find_ensemble_return=config)
+
+        with patch.object(
+            handler, "get_provider_status", new_callable=AsyncMock
+        ) as mock_status:
+            mock_status.return_value = {"providers": {}}
+            result = await handler.check_ensemble_runnable(
+                {"ensemble_name": "client-ens"}
+            )
+
+        agent_result = result["agents"][0]
+        assert agent_result["provider"] == "client"
+        assert agent_result["status"] == AgentStatus.AVAILABLE.value
+
 
 class TestLlamaServerStatusCarriesCache:
     async def test_status_reports_models_and_cached_sources(self) -> None:

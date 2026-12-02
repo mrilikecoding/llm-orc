@@ -18,6 +18,8 @@ class FanOutGatherer:
         self._expander = expander
         # Map: original_agent_name -> {index: (result, success, error)}
         self._results: dict[str, dict[int, tuple[Any, bool, str | None]]] = {}
+        # Map: original_agent_name -> indices of instances waiting on the client
+        self._suspended: dict[str, set[int]] = {}
 
     def record_instance_result(
         self,
@@ -25,6 +27,7 @@ class FanOutGatherer:
         result: Any,
         success: bool,
         error: str | None = None,
+        suspended: bool = False,
     ) -> None:
         """Record result from a single fan-out instance.
 
@@ -33,6 +36,7 @@ class FanOutGatherer:
             result: Result from the instance execution
             success: Whether the execution succeeded
             error: Error message if failed
+            suspended: Whether the instance waits on the client's answer
         """
         original_name = self._expander.get_original_agent_name(instance_name)
         index = self._expander.get_instance_index(instance_name)
@@ -45,6 +49,8 @@ class FanOutGatherer:
             self._results[original_name] = {}
 
         self._results[original_name][index] = (result, success, error)
+        if suspended:
+            self._suspended.setdefault(original_name, set()).add(index)
 
     def has_instance_result(self, instance_name: str) -> bool:
         """Check if a result has been recorded for an instance.
@@ -95,11 +101,17 @@ class FanOutGatherer:
         instances: list[dict[str, Any]] = []
         success_count = 0
         fail_count = 0
+        suspended_count = 0
 
         for index in sorted_indices:
             result, success, error = instance_data[index]
 
-            if success:
+            if index in self._suspended.get(original_agent_name, set()):
+                # None, or the child run's own result when it also failed
+                response.append(result)
+                suspended_count += 1
+                instances.append({"index": index, "status": "suspended"})
+            elif success:
                 response.append(result)
                 success_count += 1
                 instances.append({"index": index, "status": "success"})
@@ -114,8 +126,12 @@ class FanOutGatherer:
                     }
                 )
 
-        # Determine overall status
-        if fail_count == 0:
+        # Determine overall status. An instance waiting on the client makes the
+        # aggregate suspended whatever the others did: the answer is still
+        # owed, and nothing downstream may run on part of the instances.
+        if suspended_count > 0:
+            status = "suspended"
+        elif fail_count == 0:
             status = "success"
         elif success_count == 0:
             status = "failed"
@@ -225,3 +241,4 @@ class FanOutGatherer:
         """
         if original_agent_name in self._results:
             del self._results[original_agent_name]
+        self._suspended.pop(original_agent_name, None)

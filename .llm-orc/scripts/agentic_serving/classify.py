@@ -29,6 +29,7 @@ skeleton (AS-11).
 # files = [
 #   "_helpers.py",
 #   "chain_plan.py",
+#   "_commands.py",
 # ]
 # ///
 
@@ -42,6 +43,8 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from _commands import read_ask as _read_ask
+from _commands import test_files_to_run as _test_files_to_run
 from _helpers import BUILD_RE as _BUILD_RE
 from _helpers import FILE_RE as _FILE_RE
 from _helpers import FIX_VERB_RE as _FIX_VERB_RE
@@ -57,7 +60,6 @@ from _helpers import embed_block as _embed_block
 from _helpers import glob_listing_root as _glob_listing_root
 from _helpers import latest_ran_block as _latest_ran_block
 from _helpers import listing_is_established as _listing_is_established
-from _helpers import named_test_files as _named_test_files
 from _helpers import raw_workspace_entries as _raw_workspace_entries
 from _helpers import resolve_workspace_entries as _resolve_workspace_entries
 from _helpers import tests_companion_file as _tests_companion_file
@@ -266,26 +268,16 @@ _READ_CAP_KB = 96
 # over-budget refusal's wording (below) speaks in plain terms and does
 # not display the raw figure.
 _READ_TOKEN_BUDGET = 35000
-# issue #83 run half: an imperative run verb with a tests object later in
-# the same sentence fragment ("run the unit tests", "rerun pytest", "run
-# every single one of the unit tests"). A named test_*.py file with a run
-# verb also qualifies ("run test_calc.py"). Composite turns are kept off
-# the run path by verb suppression, not the window: any build or edit verb
-# in the turn ("write tests ... and run them", "fix ... and rerun the
-# tests") routes build-first — the follow-on run is the user's next turn
+# issue #83 run half: the run phrasings live in _commands.py (the intent
+# table classify and the run-command shape share). Composite turns are kept
+# off the run path by verb suppression, not the phrasing window: any build or
+# edit verb in the turn ("write tests ... and run them", "fix ... and rerun
+# the tests") routes build-first — the follow-on run is the user's next turn
 # (review finding 2026-07-09: the run route must never swallow a build).
-_RUN_VERB_RE = re.compile(r"\b(?:re-?run|run|execute)\b", re.IGNORECASE)
-_RUN_TESTS_RE = re.compile(
-    r"\b(?:re-?run|run|execute)\b[^.!?\n]{0,60}?\b(?:tests?|pytest|suite)\b",
-    re.IGNORECASE,
-)
 _RAN_HEADER_RE = re.compile(r"^assistant: \[ran ", re.MULTILINE)
-# Defense in depth on top of _FILE_RE's already-safe charset: an argument
-# that could carry shell metacharacters never reaches the command template.
-_SAFE_ARG_RE = re.compile(r"^[\w./-]+$")
 # issue #83 discovery: the exact rung-1 module-stem phrasings ("<stem>
 # module", "module <stem>", "tests for <stem>"). The captured stem is
-# identifier-ish — a strict charset subset of _SAFE_ARG_RE, so the glob
+# identifier-ish — a strict charset subset of the run argument charset, so the glob
 # pattern template downstream stays metacharacter-free (the run-command
 # discipline).
 _STEM_RES = (
@@ -389,8 +381,7 @@ def _run_test_command(task: str) -> str:
     filenames already restricted to ``_FILE_RE``'s metacharacter-free
     charset, re-asserted here.
     """
-    named = [path for path in _named_test_files(task) if _SAFE_ARG_RE.match(path)]
-    return " ".join(["pytest", "-q", *named]).strip()
+    return " ".join(["pytest", "-q", *_test_files_to_run(task)]).strip()
 
 
 def _attempt_reason(variant: str, visible: set[str], client: bool = True) -> str:
@@ -3166,13 +3157,9 @@ def main() -> None:
         and not leading_explain
         and not _BUILD_RE.search(task)
         and not _EXISTING_RE.search(task)
-        and (
-            bool(_RUN_TESTS_RE.search(task))
-            or (bool(_RUN_VERB_RE.search(task)) and bool(_named_test_files(task)))
-        )
+        and bool(_read_ask(task).command)
     )
     conversation_raw = str(turn.get("context", ""))
-    has_run_block = bool(_RAN_HEADER_RE.search(conversation_raw))
 
     # #82 deep recall: an ordinal-recall query resolves deterministically over
     # the caller's chronological ledger. A non-grounded case (nothing shipped,
@@ -3387,7 +3374,6 @@ def main() -> None:
         explain_ungrounded=explain_ungrounded,
         run_signal=run_signal,
         fix_chain=fix_chain,
-        has_run_block=has_run_block,
         needs_another_run=needs_another_run,
         has_refixed=has_refixed,
         failure_shape=failure_shape,
@@ -3474,7 +3460,10 @@ def main() -> None:
             f"Conversation so far:\n{conversation}\n\n{map_section}"
             f"Current request: {dispatch_input}"
         )
-    if target == "run-verdict":
+    if target == "run-command":
+        # the select node reads the ask alone, never the conversation
+        dispatch_input = asked
+    elif target == "run-verdict":
         # The verdict derives from the run block alone. The raw task is
         # multiline user text appended AFTER the context — a forged
         # column-0 [ran ...] block in it would win the latest-block scan

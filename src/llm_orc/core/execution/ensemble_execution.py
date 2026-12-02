@@ -20,6 +20,7 @@ from llm_orc.core.config.state import (
     resolve_state_dir,
 )
 from llm_orc.core.execution.artifact_manager import ArtifactManager
+from llm_orc.core.execution.effects import EffectContext
 from llm_orc.core.execution.fan_out.coordinator import FanOutCoordinator
 from llm_orc.core.execution.fan_out.expander import FanOutExpander
 from llm_orc.core.execution.fan_out.gatherer import FanOutGatherer
@@ -57,6 +58,7 @@ from llm_orc.core.execution.results_processor import (
     finalize_result,
     resolve_deliverable,
 )
+from llm_orc.core.execution.runners.client_effect_runner import ClientEffectRunner
 from llm_orc.core.execution.runners.dynamic_dispatch_runner import (
     DynamicDispatchRunner,
 )
@@ -82,6 +84,7 @@ from llm_orc.core.validation import (
 from llm_orc.models.base import ModelInterface
 from llm_orc.schemas.agent_config import (
     AgentConfig,
+    ClientEffectAgentConfig,
     DynamicDispatchAgentConfig,
     EnsembleAgentConfig,
     LlmAgentConfig,
@@ -176,6 +179,9 @@ async def _run_validation(
     agent_outputs = {}
     for agent_name, agent_result in result.results.items():
         response = agent_result.get("response", {})
+        if response is None:
+            # a failed, skipped or suspended node has no output to validate
+            continue
         # If response is a string, try to parse as JSON first
         if isinstance(response, str):
             try:
@@ -331,6 +337,11 @@ class EnsembleExecutor:
             depth_limit=depth_limit,
         )
         self._dispatch_resolver = DispatchResolver()
+        # A serve's request: answered client calls in, pending calls out. Child
+        # runs share the root's context; the path is where this run sits.
+        self._effect_context: EffectContext | None = None
+        self._effect_path: NodePath = ()
+        self._client_effect_runner = ClientEffectRunner()
 
         # Initialize execution coordinator with agent executor function
         # Use a wrapper that goes through _execute_agent for test patchability
@@ -376,6 +387,15 @@ class EnsembleExecutor:
         self._node_sink = sink
         self._node_path = path
         self._agent_dispatcher.attach_node_sink(sink, path)
+
+    def attach_effect_context(
+        self, context: EffectContext | None, path: NodePath = ()
+    ) -> None:
+        """Answer ``client:`` nodes from ``context``; child runs share it, with
+        ``path`` extended by the node that started them."""
+        self._effect_context = context
+        self._effect_path = path
+        self._client_effect_runner.attach_context(context, path)
 
     def attach_loop_recorder(self, recorder: LoopRecorder | None) -> None:
         """Share the root run's loop recorder with this child run (#183)."""
@@ -660,7 +680,8 @@ class EnsembleExecutor:
         A skip caused by dependency cascading (fail-closed-composition rule
         1 — no dependency succeeded) carries a ``reason`` naming each
         upstream agent and its status; a plain ``when:``-false skip does
-        not (there is nothing to name).
+        not (there is nothing to name). A node with a suspended dependency
+        is recorded ``suspended`` before any of that is decided.
 
         Returns ``(active, handled_failures)``: the second element pairs
         the name of every active agent that is about to run ONLY because
@@ -677,6 +698,15 @@ class EnsembleExecutor:
         active: list[AgentConfig] = []
         handled_failures: list[tuple[str, str]] = []
         for agent_config in phase_agents:
+            if self._guard_evaluator.is_suspended(agent_config, results_dict):
+                results_dict[agent_config.name] = stamp_outcome(
+                    {
+                        "response": None,
+                        "status": "suspended",
+                        "model_substituted": False,
+                    }
+                )
+                continue
             if self._guard_evaluator.should_run(agent_config, results_dict, base_input):
                 active.append(agent_config)
                 if self._guard_evaluator.handled_failure(agent_config, results_dict):
@@ -1081,20 +1111,29 @@ class EnsembleExecutor:
         # Get collected usage and adaptive stats, then finalize result using processor
         agent_usage = self._usage_collector.get_agent_usage()
         adaptive_stats = self._agent_executor.get_adaptive_stats()
+        suspended = any(
+            outcome_of(r) is Outcome.SUSPENDED for r in result.results.values()
+        )
         final_result = finalize_result(
-            result, agent_usage, has_errors, start_time, adaptive_stats
+            result, agent_usage, has_errors, start_time, adaptive_stats, suspended
         )
 
         # ADR-035 D1: resolve the single-deliverable contract here, where
         # the config's depends_on graph is known — downstream consumers
         # (substrate write, handler projections) read the field instead of
         # reconstructing the terminal node from the results dict.
-        final_result.deliverable = resolve_deliverable(
-            final_result.results, config.agents
-        )
+        # A suspended run has none: the answer is still to come, and an
+        # unrelated terminal's output must not stand in for it.
+        if suspended:
+            final_result.pending = self._pending_calls()
+        else:
+            final_result.deliverable = resolve_deliverable(
+                final_result.results, config.agents
+            )
 
-        # Run validation if config is present
-        if config.validation is not None:
+        # Run validation if config is present; a suspended run has no outputs
+        # to validate yet
+        if config.validation is not None and not suspended:
             validation_result = await _run_validation(config, final_result, start_time)
             final_result.validation_result = validation_result
 
@@ -1120,6 +1159,15 @@ class EnsembleExecutor:
 
         return final_result
 
+    def _pending_calls(self) -> list[dict[str, Any]]:
+        """The calls the run waits on, as the result and saved record show them."""
+        if self._effect_context is None:
+            return []
+        return [
+            {"id": c.id, "kind": c.kind, "command": c.args.get("command")}
+            for c in self._effect_context.pending
+        ]
+
     def create_child_executor(
         self, depth: int, path: NodePath = ()
     ) -> "EnsembleExecutor":
@@ -1139,6 +1187,14 @@ class EnsembleExecutor:
             child.attach_node_sink(self._node_sink, (*self._node_path, *path))
         if self._loop_recorder is not None:
             child.attach_loop_recorder(self._loop_recorder.under(path))
+        # A loop iteration (its number is an int in the path) gets no context:
+        # suspending inside a loop is not supported yet, so a call nested
+        # below a loop body fails as having no client to ask.
+        loop_iteration = any(isinstance(part, int) for part in path)
+        if self._effect_context is not None and not loop_iteration:
+            child.attach_effect_context(
+                self._effect_context, (*self._effect_path, *path)
+            )
         return child
 
     async def _execute_agent(
@@ -1155,6 +1211,8 @@ class EnsembleExecutor:
             return await self._loop_agent_runner.execute(agent_config, input_data)
         if isinstance(agent_config, DynamicDispatchAgentConfig):
             return await self._dynamic_dispatch_runner.execute(agent_config, input_data)
+        if isinstance(agent_config, ClientEffectAgentConfig):
+            return await self._client_effect_runner.execute(agent_config, input_data)
         raise ValueError(
             f"Agent '{agent_config.name}' has unknown type: "
             f"{type(agent_config).__name__}"

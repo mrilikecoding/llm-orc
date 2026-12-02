@@ -19,13 +19,21 @@ def finalize_result(
     has_errors: bool,
     start_time: float,
     adaptive_stats: dict[str, Any] | None = None,
+    suspended: bool = False,
 ) -> ExecutionResult:
-    """Finalize execution result with metadata and usage summary."""
+    """Finalize execution result with metadata and usage summary.
+
+    A run with a suspended node is ``suspended``: it is waiting on the client,
+    so it is neither completed nor failed (``has_errors`` still says whether a
+    node failed).
+    """
     usage_summary = calculate_usage_summary(agent_usage)
 
     # Finalize result
     end_time = time.time()
     result.status = "completed_with_errors" if has_errors else "completed"
+    if suspended:
+        result.status = "suspended"
     result.has_errors = has_errors
     result.metadata.duration = f"{(end_time - start_time):.2f}s"
     result.metadata.completed_at = end_time

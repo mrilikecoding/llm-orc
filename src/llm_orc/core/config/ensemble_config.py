@@ -10,6 +10,7 @@ import yaml
 
 from llm_orc.schemas.agent_config import (
     AgentConfig,
+    ClientEffectAgentConfig,
     DynamicDispatchAgentConfig,
     EnsembleAgentConfig,
     LoopAgentConfig,
@@ -174,6 +175,15 @@ def _check_missing_dependencies(agents: list[AgentConfig]) -> None:
                 )
 
 
+def _phase_of(agents: list[AgentConfig]) -> dict[str, int]:
+    """The execution phase each node runs in."""
+    # imported here: core.execution imports this module at package load
+    from llm_orc.core.execution.phases.dependency_analyzer import DependencyAnalyzer
+
+    phases = DependencyAnalyzer().get_execution_phases(agents)
+    return {name: index for index, names in enumerate(phases) for name in names}
+
+
 def _check_predicates(agents: list[AgentConfig], ensemble: str | None = None) -> None:
     """Check every `when:` and `until:` against the predicate grammar.
 
@@ -191,10 +201,8 @@ def _check_predicates(agents: list[AgentConfig], ensemble: str | None = None) ->
     """
     # imported here: core.execution imports this module at package load
     from llm_orc.core.execution.phases import predicate
-    from llm_orc.core.execution.phases.dependency_analyzer import DependencyAnalyzer
 
-    phases = DependencyAnalyzer().get_execution_phases(agents)
-    phase_of = {name: index for index, names in enumerate(phases) for name in names}
+    phase_of = _phase_of(agents)
     fan_out = {agent.name for agent in agents if agent.fan_out is True}
     for agent in agents:
         try:
@@ -207,6 +215,69 @@ def _check_predicates(agents: list[AgentConfig], ensemble: str | None = None) ->
         except predicate.PredicateError as exc:
             where = f"Ensemble '{ensemble}': " if ensemble else ""
             raise ValueError(f"{where}Agent '{agent.name}': {exc}") from exc
+
+
+def _check_effect_commands(
+    agents: list[AgentConfig], ensemble: str | None = None
+) -> None:
+    """A ``client:`` node may not fan out, and a literal ``command`` of one
+    must name a registry entry.
+
+    A ``${dep.field}`` command is checked when it is resolved, at run time.
+    """
+    from llm_orc.core.execution.effect_commands import COMMANDS
+
+    for agent in agents:
+        if not isinstance(agent, ClientEffectAgentConfig):
+            continue
+        if agent.fan_out is True:
+            where = f"Ensemble '{ensemble}': " if ensemble else ""
+            raise ValueError(
+                f"{where}Agent '{agent.name}': fan_out on a client node is "
+                "not supported yet"
+            )
+        if "${" in agent.command or agent.command in COMMANDS:
+            continue
+        where = f"Ensemble '{ensemble}': " if ensemble else ""
+        raise ValueError(
+            f"{where}Agent '{agent.name}': unknown command {agent.command!r}; "
+            f"known: {', '.join(sorted(COMMANDS))}"
+        )
+
+
+def _check_reference_phases(
+    agents: list[AgentConfig], ensemble: str | None = None
+) -> None:
+    """A ``${node.field}`` in a client node's ``command`` or ``args`` must name
+    a node of an earlier phase: the same rule a ``when:`` reference follows, so
+    the node it reads has run (or is suspended) when the reference is resolved.
+
+    A ``dispatch:`` target is not checked: existing ensembles name a node of the
+    same phase there (it resolves to nothing and the dispatch fails at run
+    time), and refusing them would change ensembles without effect nodes.
+    """
+    from llm_orc.core.execution.phases.reference import reference_node
+
+    phase_of = _phase_of(agents)
+    where = f"Ensemble '{ensemble}': " if ensemble else ""
+    effects = [a for a in agents if isinstance(a, ClientEffectAgentConfig)]
+    for agent in effects:
+        for token in (t for t in (agent.command, agent.args) if isinstance(t, str)):
+            node = reference_node(token)
+            problem = node and _reference_problem(node, phase_of, phase_of[agent.name])
+            if problem:
+                raise ValueError(f"{where}Agent '{agent.name}': {token!r} {problem}")
+
+
+def _reference_problem(node: str, phase_of: dict[str, int], phase: int) -> str | None:
+    if node not in phase_of:
+        return f"names no node '{node}' of this ensemble"
+    if phase_of[node] >= phase:
+        return (
+            f"reads node '{node}', which would not have run yet when it is "
+            "resolved (it runs in the same phase or later); add it to depends_on"
+        )
+    return None
 
 
 _FAN_OUT_INSTANCE = re.compile(r"^(.+)\[\d+\]$")
@@ -621,6 +692,8 @@ class EnsembleLoader:
         _validate_fan_out_dependencies(agents)
         assert_no_cycles(agents)
         _check_predicates(agents, ensemble)
+        _check_effect_commands(agents, ensemble)
+        _check_reference_phases(agents, ensemble)
 
     def _find_ensemble_in_dirs(
         self,

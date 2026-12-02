@@ -158,12 +158,33 @@ class DynamicDispatchAgentConfig(BaseAgentConfig):
     dispatch_resolved: str | None = Field(default=None, exclude=True)
 
 
+class ClientEffectAgentConfig(BaseAgentConfig):
+    """Config for a client-effect agent: ask the client of the serve to run a
+    command from the closed registry, and suspend until it has answered.
+
+    ``command`` names a registry entry, literally or as a ``${dep.field}``
+    template; ``args`` is the command's parameters, a literal mapping or a
+    ``${dep.field}`` template. Templates are resolved at the phase layer like
+    a dispatch target. A model never supplies command text.
+    """
+
+    client: Literal["run"]  # read, write and glob come later
+    command: str
+    args: dict[str, Any] | str = Field(default_factory=dict)
+
+    # Runtime-only: ``command`` and ``args`` resolved at the phase layer from
+    # accumulated results (set by DispatchResolver, read by the runner).
+    command_resolved: Any = Field(default=None, exclude=True)
+    args_resolved: Any = Field(default=None, exclude=True)
+
+
 AgentConfig = (
     LlmAgentConfig
     | ScriptAgentConfig
     | EnsembleAgentConfig
     | LoopAgentConfig
     | DynamicDispatchAgentConfig
+    | ClientEffectAgentConfig
 )
 
 
@@ -174,9 +195,12 @@ def parse_agent_config(data: dict[str, Any]) -> AgentConfig:
     - 'script' -> ScriptAgentConfig
     - 'loop' -> LoopAgentConfig
     - 'dispatch' -> DynamicDispatchAgentConfig
+    - 'client' -> ClientEffectAgentConfig
     - 'ensemble' -> EnsembleAgentConfig
     - 'model_profile' or 'model' -> LlmAgentConfig
     """
+    if "client" in data:
+        return ClientEffectAgentConfig(**data)
     if "script" in data:
         return ScriptAgentConfig(**data)
     if "loop" in data:

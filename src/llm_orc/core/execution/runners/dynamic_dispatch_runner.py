@@ -15,6 +15,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from llm_orc.core.config.ensemble_config import EnsembleConfig
+from llm_orc.core.execution.effects import raise_if_suspended
 from llm_orc.core.execution.utils import terminal_failure_summary
 from llm_orc.models.base import ModelInterface
 from llm_orc.schemas.agent_config import DynamicDispatchAgentConfig
@@ -82,6 +83,7 @@ class DynamicDispatchRunner:
         )
         child_result = await child_executor.execute(child_config, input_data)
 
+        raise_if_suspended(child_result, target)
         failure = terminal_failure_summary(
             child_config.agents, child_result.get("results", {})
         )

@@ -33,7 +33,8 @@ from typing import Any
 
 
 class Outcome(StrEnum):
-    """The six things that can happen to a node (addendum table)."""
+    """The seven things that can happen to a node (addendum table, plus
+    ``suspended`` for a node waiting on an answer from the client)."""
 
     SUCCEEDED = "succeeded"
     PARTIAL = "partial"
@@ -41,6 +42,7 @@ class Outcome(StrEnum):
     SKIPPED_BY_FAILURE = "skipped_by_failure"
     SKIPPED_BY_GUARD = "skipped_by_guard"
     HANDLED_FAILURE = "handled_failure"
+    SUSPENDED = "suspended"
 
 
 #: ok = succeeded | partial (a gathered fan-out with >=1 instance ok).
@@ -51,6 +53,8 @@ BLOCKING_OUTCOMES = frozenset(
 )
 #: neutral = skipped_by_guard.
 NEUTRAL_OUTCOMES = frozenset({Outcome.SKIPPED_BY_GUARD})
+#: suspended is in none of the three sets: not ok (nothing to read yet),
+#: not blocking (nothing failed), not neutral (the node is not skipped).
 
 
 def _attr(result: Any, key: str) -> Any:
@@ -81,6 +85,8 @@ def compute_outcome(result: Any) -> Outcome | None:
         return Outcome.PARTIAL
     if status == "failed":
         return Outcome.FAILED
+    if status == "suspended":
+        return Outcome.SUSPENDED
     if status == "skipped":
         reason = _attr(result, "reason")
         return (

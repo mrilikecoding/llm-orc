@@ -54,6 +54,9 @@ def _serialize_agent(agent: Any) -> dict[str, Any]:
         "provider",
         "loop",
         "dispatch",
+        "client",
+        "command",
+        "args",
     )
     for attr in fields:
         val = getattr(agent, attr, None)

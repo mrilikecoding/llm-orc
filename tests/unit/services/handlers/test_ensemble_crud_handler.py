@@ -1412,3 +1412,31 @@ class TestRefusalsHideHostPaths:
             )
 
         assert str(tmp_path) not in str(raised.value)
+
+
+class TestClientEffectTemplateCopy:
+    """A template copy of a client-effect agent still loads."""
+
+    def test_the_copied_agent_parses_back_to_the_same_agent(self) -> None:
+        from llm_orc.schemas.agent_config import (
+            ClientEffectAgentConfig,
+            parse_agent_config,
+        )
+
+        agent = ClientEffectAgentConfig(
+            name="run",
+            client="run",
+            command="${pick.command}",
+            args="${pick.args}",
+            depends_on=["pick"],
+        )
+        template = MagicMock()
+        template.description = "d"
+        template.agents = [agent]
+        handler = _make_handler(find_ensemble_return=template)
+
+        agents, _, _ = handler._copy_from_template("tmpl", "")
+
+        copied = parse_agent_config(agents[0])
+        assert isinstance(copied, ClientEffectAgentConfig)
+        assert (copied.command, copied.args) == (agent.command, agent.args)

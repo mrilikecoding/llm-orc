@@ -488,6 +488,10 @@ def build_turn_trace(ensemble_name: str, result_dict: dict[str, Any]) -> dict[st
         "execution_order": result_dict.get("execution_order", []),
         "nodes": nodes,
     }
+    if result_dict.get("status") == "suspended":
+        # the turn waits on the client: the calls it asked for, by id
+        trace["status"] = "suspended"
+        trace["pending"] = [c.get("id") for c in result_dict.get("pending") or []]
     chain_plan = _chain_plan(classify_response)
     if chain_plan is not None:
         trace["chain_plan"] = chain_plan

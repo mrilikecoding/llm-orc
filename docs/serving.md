@@ -72,6 +72,62 @@ catches wrong code, the judge catches trivial or under-covering tests; neither
 alone suffices. On reject, the client owns the retry loop (the response says
 another round is needed and writes nothing).
 
+Run turns ("run the tests", "run ruff check on the project") route to the
+**run-command shape** (`run-command.yaml`): `select` maps the ask to an entry of
+the engine's command registry (`pytest`, `ruff_check`) from a small closed
+intent table, `run` is a `client: run` node, and `verdict` reads the answer
+(pytest through the same parser as the fix chain's run, ruff through its own
+reader). No model is called. The run happens on the client's machine, so the
+first request ends suspended: the caller sends the pending call as a tool call
+whose id is a hash of the turn and the command (`call_fx` plus 24 hex
+characters), and the client's result arrives in the next request. That request
+runs `serving.yaml` again from the top; the caller builds a ledger from the
+message history (the assistant's tool call joined to its tool result by id,
+only after the turn's latest user message), and the `run` node finds its answer
+there. Same history, same ids; the same ask twice in a session gets different
+ids (the turn salt includes the ask's place among the user messages); a call
+the client never answered is sent again under the same id. A result whose
+echoed command differs from the one issued ends the turn with a refusal and is
+never passed on. The client-specific part (tool names, argument names, the
+ledger and salt) is `src/llm_orc/web/serving/client_effects.py`. The fix
+chain's own run still uses the older path (`need-run`, a random call id, the
+`[ran ...]` block grammar and `run-verdict`).
+
+What the run-command shape will and will not do. It runs `pytest -q` or
+`ruff check .` and nothing else. The word `ruff` in a run ask picks ruff, else
+pytest. A pytest ask runs what it ran before the shape: `pytest -q` plus the
+`test_*.py` files the ask names, so "run test_calc.py" runs
+`pytest -q test_calc.py` and "run the tests, I think calc.py is broken" runs
+`pytest -q`. Directories, options and test node ids in a pytest ask are not
+read ("run tests/" and "run pytest -v" run `pytest -q`). A ruff ask always runs
+`ruff check .`: no path or option in it is read, and the reply says "(the whole
+project)" so a stated target that was not used is never silent. Three asks are
+refused by name and nothing is run: `ruff format` (this serve runs `ruff check`
+only), both `ruff` and `pytest` in one ask ("run the tests and ruff" is the one
+case where ruff wins: only `ruff check .` runs), and a test file name the
+registry refuses (non-ASCII, for instance). A ruff ask must lead with the run
+verb ("run ruff check", "please run ruff"): "should I run ruff?" and "don't
+run ruff" go to the decider as they did before the shape. The pytest phrasings
+are unchanged, so "should I run the tests?" and "don't run the tests" still run.
+
+When the answer does not match what was asked the turn ends and nothing is
+reported. A call whose result never came is sent again, same id, as often as
+the client asks. Once the turn holds a tool result the ledger cannot match (a
+client that renames the call ids, a result under another id, a result before
+its call, a result with no call), the reply is "The client did not return the
+call the serve issued, so nothing was reported." and no call is sent. A lone
+tool result with an effect id, or with no assistant call in the turn, gets the
+same reply instead of being echoed, and so does a turn where the serve issued
+two calls and the client answered only one. A client that advertises tools but none
+that can run a command is told the serve found no tool it knows how to run
+commands with, naming the tool names it looks for (`bash`, `shell`, `terminal`,
+`Bash`). A run's output enters the record as its last 4096 characters (from a
+whole line), the bound the fix chain's `[ran ...]` block uses, so a very long
+output still gets a verdict. The ruff reader reports "all checks passed" only
+from a line of its own with no `Found N errors.` line and no ruff failure
+(`ruff failed`, an `error:` line or a traceback); anything else it cannot read
+says so and shows the tail.
+
 A streaming turn sends nothing while its pipeline runs, and the coding
 client aborts a stream that is silent for 300 s. So while a turn has no
 chunk to send, the endpoint writes an SSE comment line, `: keepalive`
@@ -112,6 +168,7 @@ no such channel (#183).
 |---------|------|
 | HTTP endpoint / OpenAI compat | `src/llm_orc/web/api/v1_chat_completions.py`, `v1_models.py`, `sse_format.py` |
 | Per-turn caller (endpoint → ensemble) | `src/llm_orc/web/serving/serving_ensemble_caller.py` |
+| Client effects (ledger, turn salt, tool-call mapping) | `src/llm_orc/web/serving/client_effects.py` |
 | Chunk vocabulary / session-start contract | `src/llm_orc/web/serving/chunks.py`, `session_start.py` |
 | Serving ensemble + seats | `.llm-orc/ensembles/agentic-serving/` (shipped in the wheel as `llm_orc/serving_project/`) |
 | Registry: Topaz-keyed parts, shape catalog, admission | `src/llm_orc/core/serving/` |
@@ -133,9 +190,12 @@ start (ISO 8601, seconds), so a row's wall-clock time is `ts + t`; that is how
 an unmatched `start` in a hung or killed turn is aged. `path` is the node's place from the root run, with a loop iteration as
 its own element, e.g. `["seat", "round", 1, "dispatch", "code_writer"]`. Two
 rows per turn have an empty path: `turn_start` and `turn_end` (the run's own
-`elapsed_s`, and `completed`, `failed` or `cancelled`). `completed` means the
-run returned, not that every node succeeded: a run whose nodes failed still
-ends `completed`, and the node rows carry `failed`. Nodes the engine skips
+`elapsed_s`, and `completed`, `suspended`, `failed` or `cancelled`).
+`completed` means the run returned, not that every node succeeded: a run whose
+nodes failed still ends `completed`, and the node rows carry `failed`.
+`suspended` is a run that ended waiting on the client's answer to a tool call
+(a `client:` node); the same turn's row in `turns.jsonl` has `status:
+"suspended"` and `pending`, the call ids. Nodes the engine skips
 (guard-skipped or dependency-skipped) and a fan-out's original node write no
 rows, so after a `completed` turn an absent node was skipped, while after a
 cancelled or killed turn it may simply not have been reached. `turn` is the

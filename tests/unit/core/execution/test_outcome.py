@@ -147,6 +147,25 @@ class TestStampOutcome:
         assert stamp_outcome(record) is record
 
 
+class TestSuspended:
+    """A node waiting on an answer from the client is neither ok, nor
+    blocking, nor neutral, and it is not an error."""
+
+    def test_suspended_status_is_suspended(self) -> None:
+        assert compute_outcome({"status": "suspended"}) is Outcome.SUSPENDED
+
+    def test_suspended_is_in_no_predicate(self) -> None:
+        result = {"status": "suspended", "response": None}
+        assert not is_ok(result)
+        assert not is_blocking(result)
+        assert not is_neutral(result)
+
+    def test_stamp_leaves_has_errors_false(self) -> None:
+        stamped = stamp_outcome({"status": "suspended", "response": None})
+        assert stamped["outcome"] == "suspended"
+        assert stamped["has_errors"] is False
+
+
 class TestChildHasErrors:
     """Whether a child ensemble/dispatch/loop execution's own subtree had
     a blocking outcome anywhere in it, read from the child's own result

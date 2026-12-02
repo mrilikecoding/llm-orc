@@ -29,7 +29,6 @@ _DEFAULTS: dict[str, Any] = {
     "explain_ungrounded": False,
     "run_signal": False,
     "fix_chain": False,
-    "has_run_block": False,
     "needs_another_run": False,
     "has_refixed": False,
     "failure_shape": "",
@@ -101,19 +100,12 @@ def test_row3_fix_cont_falls_through_to_run_verdict() -> None:
     )
 
 
-def test_row4_run_with_run_block_is_run_verdict() -> None:
-    assert _decide(run_signal=True, has_run_block=True) == (
-        "run-verdict",
-        "run_verdict",
-        False,
-        False,
-    )
-
-
-def test_row5_run_without_run_block_needs_run() -> None:
-    assert _decide(run_signal=True, has_run_block=False) == (
-        "need-run",
-        "need_run",
+def test_row4_run_signal_is_the_run_command_shape() -> None:
+    # one row for the asking and the answering request alike: where the turn
+    # stands is read from the effect ledger, not from rendered run blocks
+    assert _decide(run_signal=True) == (
+        "run-command",
+        "run_command",
         False,
         False,
     )
@@ -380,7 +372,6 @@ def test_fix_chain_outranks_every_other_signal() -> None:
         fix_chain=True,
         needs_another_run=True,
         run_signal=True,
-        has_run_block=True,
         is_explain=True,
         explain_ungrounded=True,
         needs_glob="storage",
@@ -394,14 +385,13 @@ def test_fix_chain_outranks_every_other_signal() -> None:
 def test_run_signal_outranks_explain_and_build_when_not_fix_chain() -> None:
     decision = _decide(
         run_signal=True,
-        has_run_block=True,
         is_explain=True,
         explain_ungrounded=True,
         needs_glob="storage",
         tests_primary=True,
         has_build_signal=True,
     )
-    assert decision == ("run-verdict", "run_verdict", False, False)
+    assert decision == ("run-command", "run_command", False, False)
 
 
 def test_explain_outranks_build_when_not_fix_chain_or_run() -> None:

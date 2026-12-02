@@ -56,7 +56,9 @@ def _wire_fake_executor(
     monkeypatch: pytest.MonkeyPatch, result: dict[str, Any]
 ) -> None:
     fake_executor = types.SimpleNamespace(
-        execute=AsyncMock(return_value=result), attach_node_sink=lambda _sink: None
+        execute=AsyncMock(return_value=result),
+        attach_node_sink=lambda _sink: None,
+        attach_effect_context=lambda _context: None,
     )
     monkeypatch.setattr(
         ExecutorFactory,

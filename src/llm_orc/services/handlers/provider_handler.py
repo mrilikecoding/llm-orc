@@ -497,8 +497,8 @@ def _in_closure_order(
 
 def _agent_provider(agent: Any, by_key: dict[Key, DependencyReport]) -> str:
     """The label the old result carried: 'script' / 'ensemble' / 'loop'
-    / 'dispatch' for non-LLM agents, the profile's provider otherwise."""
-    for label in ("script", "ensemble", "loop", "dispatch"):
+    / 'dispatch' / 'client' for non-LLM agents, the profile's provider otherwise."""
+    for label in ("script", "ensemble", "loop", "dispatch", "client"):
         value = _get_agent_attr(agent, label)
         if value is not None and value != "":
             return label

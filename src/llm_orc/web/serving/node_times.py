@@ -104,7 +104,8 @@ class TurnNodeTimes:
         status = "failed"
         try:
             result: dict[str, Any] = await executor.execute(config, input_data)
-            status = "completed"
+            suspended = result.get("status") == "suspended"
+            status = "suspended" if suspended else "completed"
             return result
         except asyncio.CancelledError:
             status = "cancelled"

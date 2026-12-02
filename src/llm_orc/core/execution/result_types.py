@@ -33,7 +33,7 @@ class AgentResult:
     "success", "response": "FABRICATED"}`` used to report success).
     """
 
-    status: Literal["success", "failed"]
+    status: Literal["success", "failed", "suspended"]
     response: str | None = None
     error: str | None = None
     model_substituted: bool = False
@@ -103,7 +103,8 @@ class ExecutionResult:
     """
 
     ensemble: str
-    status: str  # "running", "completed", "completed_with_errors"
+    # "running", "completed", "completed_with_errors", "suspended"
+    status: str
     input: dict[str, str]
     results: dict[str, Any]
     metadata: ExecutionMetadata
@@ -111,6 +112,8 @@ class ExecutionResult:
     execution_order: list[str] = field(default_factory=list)
     validation_result: Any = None
     has_errors: bool = False
+    # calls waiting on the client (id, kind, command); only a suspended run
+    pending: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to dict for artifact saving and API responses.
@@ -143,4 +146,6 @@ class ExecutionResult:
             result["execution_order"] = self.execution_order
         if self.validation_result is not None:
             result["validation_result"] = self.validation_result
+        if self.pending:
+            result["pending"] = self.pending
         return result

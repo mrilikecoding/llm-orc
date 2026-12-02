@@ -14,7 +14,7 @@ so the transpose cannot silently reorder anything.
 
 Run outranks marker-based explain (``run_signal`` is already false on an
 interrogative or marker-led turn), so "run the tests and tell me what
-failed" delegates the run instead of narrating one — the run rows sit ahead
+failed" delegates the run instead of narrating one — the run row sits ahead
 of the explain rows below for that reason.
 
 ``classify.main()`` builds a ``SignalBundle`` from its already-computed
@@ -46,7 +46,6 @@ class SignalBundle:
     explain_ungrounded: bool
     run_signal: bool
     fix_chain: bool
-    has_run_block: bool
     needs_another_run: bool
     has_refixed: bool
     failure_shape: str
@@ -168,14 +167,11 @@ def _fix_cont_run_verdict(bundle: SignalBundle) -> bool:
     return bundle.fix_chain
 
 
-def _run_run_verdict(bundle: SignalBundle) -> bool:
-    """issue #83 run half: the client ran the command — the deliverable is
-    the deterministic verdict, one run round per turn."""
-    return bundle.run_signal and bundle.has_run_block
-
-
-def _run_need_run(bundle: SignalBundle) -> bool:
-    """issue #83 run half: delegate one closed-template test run."""
+def _run_command(bundle: SignalBundle) -> bool:
+    """A turn that asks for a command run. ``run_signal`` is a function of the
+    task alone and disjoint from the fix chain, so the answering request
+    routes here exactly as the asking one did: the run-command shape reads
+    the client's answer from the effect ledger, not from rendered text."""
     return bundle.run_signal
 
 
@@ -329,17 +325,10 @@ CHAIN_RUN = Chain(
     steps=(
         Step(
             chain_label="run",
-            target="run-verdict",
-            kind="run_verdict",
+            target="run-command",
+            kind="run_command",
             build=False,
-            guard=_run_run_verdict,
-        ),
-        Step(
-            chain_label="run",
-            target="need-run",
-            kind="need_run",
-            build=False,
-            guard=_run_need_run,
+            guard=_run_command,
         ),
     ),
 )

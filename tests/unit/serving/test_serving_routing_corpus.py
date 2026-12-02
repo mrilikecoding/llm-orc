@@ -141,7 +141,7 @@ CORPUS: list[tuple[str, str, bool, bool, str, str]] = [
         "",
         _ORIGIN_MAIN,
     ),
-    ("run the tests", "need-run", False, False, "", _ORIGIN_MAIN),
+    ("run the tests", "run-command", False, False, "", _NEW_BEHAVIOR),
     (
         "write tests for the metrics module",
         "need-glob",

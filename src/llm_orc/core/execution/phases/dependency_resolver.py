@@ -8,6 +8,7 @@ from llm_orc.core.execution.outcome import is_ok
 from llm_orc.core.execution.utils import dep_name
 from llm_orc.schemas.agent_config import (
     AgentConfig,
+    ClientEffectAgentConfig,
     DynamicDispatchAgentConfig,
     EnsembleAgentConfig,
     LlmAgentConfig,
@@ -83,8 +84,12 @@ class DependencyResolver:
         context about previous agent results.
         """
         return {
-            agent_config.name: self._compute_agent_input(
-                agent_config, base_input, results_dict
+            agent_config.name: (
+                # a client effect reads no input: its command and arguments
+                # are resolved at the phase layer
+                ""
+                if isinstance(agent_config, ClientEffectAgentConfig)
+                else self._compute_agent_input(agent_config, base_input, results_dict)
             )
             for agent_config in dependent_agents
         }

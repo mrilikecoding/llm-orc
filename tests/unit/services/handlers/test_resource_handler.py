@@ -858,3 +858,23 @@ class TestDetermineSourceUsesTiers:
         sources = {e["name"]: e["source"] for e in entries}
         assert sources["serving"] == "packaged"
         assert sources["child"] == "packaged"
+
+
+class TestClientEffectSerialization:
+    """A client-effect agent keeps its kind, command and args when read."""
+
+    def test_the_serialized_agent_keeps_client_command_and_args(self) -> None:
+        from llm_orc.schemas.agent_config import ClientEffectAgentConfig
+        from llm_orc.services.handlers.resource_handler import _serialize_agent
+
+        agent = ClientEffectAgentConfig(
+            name="run",
+            client="run",
+            command="pytest",
+            args={"paths": ["tests"]},
+            depends_on=["pick"],
+        )
+        serialized = _serialize_agent(agent)
+        assert serialized["client"] == "run"
+        assert serialized["command"] == "pytest"
+        assert serialized["args"] == {"paths": ["tests"]}

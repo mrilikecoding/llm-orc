@@ -150,6 +150,9 @@ def serving_project(tmp_path: Path) -> Path:
     shutil.copy(
         REAL_AGENTIC_SERVING / "run-verdict.yaml", ensembles / "run-verdict.yaml"
     )
+    shutil.copy(
+        REAL_AGENTIC_SERVING / "run-command.yaml", ensembles / "run-command.yaml"
+    )
     shutil.copy(REAL_AGENTIC_SERVING / "re-fix.yaml", ensembles / "re-fix.yaml")
     shutil.copy(
         REAL_AGENTIC_SERVING / "not-grounded.yaml", ensembles / "not-grounded.yaml"
@@ -1149,6 +1152,26 @@ def test_failed_read_refuses_honestly_without_relooping(
     assert "could not read calc.py" in choice["message"]["content"]
 
 
+def _run_exchange(client: TestClient, task: str, output: str) -> list[dict[str, Any]]:
+    """The wire history of a run turn: the ask, the serve's own run call (as
+    the client got it, so its id is the serve's) and the client's answer."""
+    tools = [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF]
+    first = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "ensemble-agent",
+            "messages": [{"role": "user", "content": task}],
+            "tools": tools,
+        },
+    ).json()["choices"][0]["message"]
+    call = first["tool_calls"][0]
+    return [
+        {"role": "user", "content": task},
+        {"role": "assistant", "content": None, "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": call["id"], "content": output},
+    ]
+
+
 def test_run_turn_emits_a_bash_tool_call_with_the_closed_command(
     serving_client: TestClient,
 ) -> None:
@@ -1176,36 +1199,14 @@ def test_run_continuation_ships_the_deterministic_verdict(
     serving_client: TestClient,
 ) -> None:
     """Pass 2 (issue #83 run half): the bash result re-enters the pipeline
-    and the run-verdict shape replies with pytest's own summary."""
+    and the run-command shape replies with pytest's own summary."""
     resp = serving_client.post(
         "/v1/chat/completions",
         json={
             "model": "ensemble-agent",
-            "messages": [
-                {"role": "user", "content": "run the tests"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call_b1",
-                            "type": "function",
-                            "function": {
-                                "name": "bash",
-                                "arguments": (
-                                    '{"command": "pytest -q",'
-                                    ' "description": "Run tests"}'
-                                ),
-                            },
-                        }
-                    ],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "call_b1",
-                    "content": ".....\n5 passed in 0.12s",
-                },
-            ],
+            "messages": _run_exchange(
+                serving_client, "run the tests", ".....\n5 passed in 0.12s"
+            ),
             "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
         },
     )
@@ -1222,36 +1223,16 @@ def test_failing_run_verdict_carries_the_failure_lines(
 ) -> None:
     """An honest red verdict: counts from pytest's summary plus the FAILED
     lines — never a silent success, never a second run request."""
+    output = (
+        "..F\n"
+        "FAILED test_calc.py::test_divide - ZeroDivisionError\n"
+        "1 failed, 2 passed in 0.05s"
+    )
     resp = serving_client.post(
         "/v1/chat/completions",
         json={
             "model": "ensemble-agent",
-            "messages": [
-                {"role": "user", "content": "run the tests"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call_b1",
-                            "type": "function",
-                            "function": {
-                                "name": "bash",
-                                "arguments": '{"command": "pytest -q"}',
-                            },
-                        }
-                    ],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "call_b1",
-                    "content": (
-                        "..F\n"
-                        "FAILED test_calc.py::test_divide - ZeroDivisionError\n"
-                        "1 failed, 2 passed in 0.05s"
-                    ),
-                },
-            ],
+            "messages": _run_exchange(serving_client, "run the tests", output),
             "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
         },
     )
@@ -3089,33 +3070,14 @@ def test_a_crashed_non_build_seat_refuses_instead_of_shipping_the_crash_dump(
     real shape -> form_gate -> emit chain (a node-level pin does not prove
     the chain — #155's lesson). `run-verdict` is a non-build target with no
     `seat_contract:` block, so nothing upstream of shape catches this."""
-    client = _traceback_crashed_client(serving_project, monkeypatch, "run_verdict.py")
+    client = _traceback_crashed_client(
+        serving_project, monkeypatch, "command_verdict.py"
+    )
     resp = client.post(
         "/v1/chat/completions",
         json={
             "model": "ensemble-agent",
-            "messages": [
-                {"role": "user", "content": "run the tests"},
-                {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call_b1",
-                            "type": "function",
-                            "function": {
-                                "name": "bash",
-                                "arguments": '{"command": "pytest -q"}',
-                            },
-                        }
-                    ],
-                },
-                {
-                    "role": "tool",
-                    "tool_call_id": "call_b1",
-                    "content": ".....\n5 passed in 0.12s",
-                },
-            ],
+            "messages": _run_exchange(client, "run the tests", ".....\n5 passed"),
             "tools": [_WRITE_TOOL, _READ_TOOL_DEF, _BASH_TOOL_DEF],
         },
     )

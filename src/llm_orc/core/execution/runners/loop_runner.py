@@ -25,7 +25,7 @@ from llm_orc.core.execution.phases.loop_controller import (
 )
 from llm_orc.core.execution.utils import terminal_failure_summary
 from llm_orc.models.base import ModelInterface
-from llm_orc.schemas.agent_config import LoopAgentConfig
+from llm_orc.schemas.agent_config import ClientEffectAgentConfig, LoopAgentConfig
 
 if TYPE_CHECKING:
     from llm_orc.core.execution.ensemble_execution import EnsembleExecutor
@@ -78,6 +78,7 @@ class LoopAgentRunner:
         spec = agent_config.loop
         body_config = self._resolve(spec.body)
         parent = self._parent
+        self._refuse_effects(spec.body, body_config)
 
         last_child_result: dict[str, Any] = {}
         iteration_failures: list[dict[str, Any]] = []
@@ -160,6 +161,16 @@ class LoopAgentRunner:
             response["iteration_failures"] = prior_failures
 
         return (json.dumps(response), None, False)
+
+    @staticmethod
+    def _refuse_effects(body: str, body_config: EnsembleConfig) -> None:
+        for body_agent in body_config.agents:
+            if isinstance(body_agent, ClientEffectAgentConfig):
+                msg = (
+                    f"Loop body '{body}' holds client effect "
+                    f"'{body_agent.name}': effects in a loop are not supported yet"
+                )
+                raise RuntimeError(msg)
 
     @staticmethod
     def _terminal_output(child_result: dict[str, Any]) -> dict[str, Any]:

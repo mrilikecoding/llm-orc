@@ -52,6 +52,9 @@ _PRESERVED_FIELDS = (
     "provider",
     "loop",
     "dispatch",
+    "client",
+    "command",
+    "args",
 )
 
 

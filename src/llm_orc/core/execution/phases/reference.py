@@ -16,6 +16,13 @@ from typing import Any
 _REF = re.compile(r"^\$\{([^.}]+)\.([^}]+)\}$")
 
 
+def reference_node(token: str) -> str | None:
+    """The node a ``${dep.field}`` token reads (a fan-out instance
+    ``scan[0]`` as ``scan``), or None when ``token`` is not such a reference."""
+    match = _REF.match(token)
+    return match.group(1).partition("[")[0] if match else None
+
+
 def resolve_reference(token: str, results_dict: dict[str, Any]) -> Any:
     """Resolve a ``${dep.field}`` token against accumulated upstream results.
 

@@ -1,0 +1,25 @@
+name: run-command
+description: |
+  Run a command on the client and report what it printed. select maps the ask
+  to a registry command (no model); run is a client effect, which suspends the
+  turn until the client's answer is in the next request; verdict reads that
+  answer (pytest through the run-verdict parser, ruff through its own reader).
+  Zero model calls end to end.
+serves: run-command
+agents:
+  - name: select
+    script: scripts/agentic_serving/command_select.py
+
+  - name: run
+    client: run
+    command: "${select.command}"
+    args: "${select.args}"
+    depends_on: [select]
+    when: ${select.ok}
+
+  - name: verdict
+    script: scripts/agentic_serving/command_verdict.py
+    depends_on: [select, run]
+    # a refused ask, a mismatched record or a missing client each end the turn
+    # with their own sentence, so verdict reads the dependency that failed
+    on_dependency_failure: run
