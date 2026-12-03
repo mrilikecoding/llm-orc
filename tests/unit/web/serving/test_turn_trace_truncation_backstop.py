@@ -304,3 +304,41 @@ def test_build_turn_trace_omits_truncation_fields_when_not_detected() -> None:
 
     assert "truncation_detected" not in trace
     assert "truncation_detail" not in trace
+
+
+def test_build_turn_trace_flags_truncation_inside_a_suspended_seat() -> None:
+    # a child that waits on the client keeps its node results on the seat, so
+    # a model node that ran on this request is checked on this request
+    classify_response = json.dumps(
+        {
+            "target": "explainer",
+            "chain": "explain",
+            "step_index": 0,
+            "dispatch_input": "word " * 30000,
+        }
+    )
+    child_result = {
+        "ensemble": "explain",
+        "status": "suspended",
+        "results": {
+            "explainer": {"response": "an answer", "status": "success"},
+            "run": {"response": None, "status": "suspended"},
+        },
+        "metadata": {"usage": {"agents": {"explainer": {"prompt_eval_count": 5000}}}},
+    }
+    result = {
+        "status": "suspended",
+        "pending": [{"id": "call_fx0"}],
+        "results": {
+            "classify": {"status": "success", "response": classify_response},
+            "seat": {"status": "suspended", "response": json.dumps(child_result)},
+        },
+    }
+
+    trace = build_turn_trace("serving", result)
+
+    assert trace["truncation_detected"] is True
+    assert trace["truncation_detail"]["prompt_eval_counts"] == [5000]
+    assert trace["status"] == "suspended"
+    seat = next(n for n in trace["nodes"] if n["node"] == "seat")
+    assert [e["node"] for e in seat["seat"]] == ["explainer", "run"]

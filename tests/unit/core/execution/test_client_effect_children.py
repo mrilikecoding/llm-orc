@@ -166,6 +166,130 @@ class TestSuspendedChildWithFailure:
         assert run.result["has_errors"] is False
 
 
+class TestSuspendedChildRecords:
+    """A suspended child's node results stay on the parent node, in the shape
+    a completed child's do: the child's result as JSON in ``response``."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("parent", PARENTS)
+    async def test_the_parent_keeps_the_nodes_that_ran_and_the_suspended_one(
+        self, parent: Any, tmp_path: Path
+    ) -> None:
+        _write_child(tmp_path)
+        run = await run_ensemble(parent(), _context(), project_dir=tmp_path)
+        node = run.results["seat"]
+        assert node["status"] == "suspended"
+        child = json.loads(node["response"])
+        assert child["status"] == "suspended"
+        assert child["results"]["c-pick"]["status"] == "success"
+        assert json.loads(child["results"]["c-pick"]["response"])["command"] == (
+            "pytest"
+        )
+        assert child["results"]["c-run"]["status"] == "suspended"
+        assert child["results"]["c-run"]["response"] is None
+        assert child["results"]["c-after"]["status"] == "suspended"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("parent", PARENTS)
+    async def test_keeping_the_child_changes_nothing_else(
+        self, parent: Any, tmp_path: Path
+    ) -> None:
+        _write_child(tmp_path)
+        run = await run_ensemble(parent(), _context(), project_dir=tmp_path)
+        node = run.results["seat"]
+        assert node["outcome"] == "suspended"
+        assert node["has_errors"] is False
+        assert run.result["status"] == "suspended"
+        assert run.result["has_errors"] is False
+        assert run.context is not None
+        assert [c.id for c in run.context.pending] == [_call_id()]
+        assert run.result["pending"] == [
+            {"id": _call_id(), "kind": "run", "command": RENDERED}
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_suspended_grandchild_is_kept_inside_the_child(
+        self, tmp_path: Path
+    ) -> None:
+        _write_child(tmp_path)
+        (tmp_path / "ensembles" / "wrapper.yaml").write_text(
+            yaml.dump(
+                {
+                    "name": "wrapper",
+                    "description": "holds the seat",
+                    "agents": [
+                        {"name": "w-first", "script": "echo first"},
+                        {"name": "inner", "ensemble": "seat"},
+                    ],
+                }
+            )
+        )
+        ensemble = _parent({"ensemble": "wrapper"}, name="outer")
+        run = await run_ensemble(ensemble, _context(), project_dir=tmp_path)
+        assert run.status("outer") == "suspended"
+        child = json.loads(run.results["outer"]["response"])
+        assert child["results"]["w-first"]["status"] == "success"
+        assert child["results"]["inner"]["status"] == "suspended"
+        grandchild = json.loads(child["results"]["inner"]["response"])
+        assert grandchild["results"]["c-pick"]["status"] == "success"
+        assert grandchild["results"]["c-run"]["status"] == "suspended"
+
+    @pytest.mark.asyncio
+    async def test_a_suspended_fan_out_instance_keeps_its_child(
+        self, tmp_path: Path
+    ) -> None:
+        _write_child(tmp_path)
+        ensemble = _parent({"ensemble": "seat", "fan_out": True})
+        ensemble["agents"][0] = {"name": "pick", "script": "echo '[\"a\"]'"}
+        run = await run_ensemble(ensemble, _context(), project_dir=tmp_path)
+        assert run.status("seat") == "suspended"
+        instances = run.results["seat"]["response"]
+        assert len(instances) == 1
+        child = json.loads(instances[0])
+        assert child["results"]["c-pick"]["status"] == "success"
+        assert child["results"]["c-run"]["status"] == "suspended"
+
+
+class TestCompletedChildRecord:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("parent", PARENTS)
+    async def test_a_completed_child_is_kept_as_its_result_json(
+        self, parent: Any, tmp_path: Path
+    ) -> None:
+        _write_child(tmp_path)
+        context = _context(answer(_call_id(), "1 passed"))
+        run = await run_ensemble(parent(), context, project_dir=tmp_path)
+        node = run.results["seat"]
+        child = json.loads(node["response"])
+        assert sorted(child) == [
+            "deliverable",
+            "ensemble",
+            "execution_order",
+            "has_errors",
+            "input",
+            "metadata",
+            "results",
+            "status",
+        ]
+        assert sorted(node) == [
+            "has_errors",
+            "model_substituted",
+            "outcome",
+            "response",
+            "status",
+        ]
+        assert sorted(child["results"]["c-pick"]) == [
+            "agent_requests",
+            "has_errors",
+            "model_substituted",
+            "outcome",
+            "response",
+            "status",
+        ]
+        assert child["status"] == "completed"
+        assert list(child["results"]) == ["c-pick", "c-run", "c-after"]
+
+
 class TestAnsweredChild:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("parent", PARENTS)

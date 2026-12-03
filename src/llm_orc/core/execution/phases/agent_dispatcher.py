@@ -498,7 +498,7 @@ class AgentDispatcher:
     ) -> tuple[str, AgentResult]:
         """Record a node waiting on the client's answer: neither done nor failed.
 
-        A child run's own failure stays on the node as its response."""
+        A child run's result stays on the node as its response."""
         self._emit_event(
             "agent_completed",
             {

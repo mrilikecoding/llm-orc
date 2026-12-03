@@ -107,7 +107,7 @@ class FanOutGatherer:
             result, success, error = instance_data[index]
 
             if index in self._suspended.get(original_agent_name, set()):
-                # None, or the child run's own result when it also failed
+                # the suspended child run's own result (None for a plain node)
                 response.append(result)
                 suspended_count += 1
                 instances.append({"index": index, "status": "suspended"})

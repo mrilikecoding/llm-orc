@@ -79,8 +79,9 @@ class EffectPending(Exception):  # noqa: N818 - a signal, not an error
     """The node waits for the client's answer; its call is already pending.
 
     ``child_result`` is the suspended child run of an ``ensemble:`` or
-    ``dispatch:`` node, kept on the node when that run has a failed node, so
-    the failure is not lost while the answer is still owed.
+    ``dispatch:`` node. The node keeps it as its response, so what the child's
+    other nodes returned (and any failure among them) is not lost while the
+    answer is still owed.
     """
 
     def __init__(self, message: str, child_result: dict[str, Any] | None = None):
@@ -118,11 +119,11 @@ def raise_if_suspended(child_result: dict[str, Any], ensemble: str) -> None:
     A suspended record is not a failure, so without this a parent would read
     the child as a success (its terminal has a response of ``None``) or fail
     it for having no successful terminal. The child's pending calls are
-    already in the shared context. A child run that also has a failure is
-    handed to the exception, so the parent node can keep it.
+    already in the shared context. The child run is always handed to the
+    exception, so the parent node keeps what the child's nodes returned, as a
+    completed child's node does.
     """
     results = child_result.get("results", {})
     if any(outcome_of(r) is Outcome.SUSPENDED for r in results.values()):
         msg = f"Ensemble '{ensemble}' waits on calls to the client"
-        failed = child_result.get("has_errors") is True
-        raise EffectPending(msg, child_result if failed else None)
+        raise EffectPending(msg, child_result)
