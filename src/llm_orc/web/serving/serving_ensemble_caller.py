@@ -32,6 +32,7 @@ from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.core.execution.executor_factory import ExecutorFactory
 from llm_orc.core.session.identity_salt import hash_identity_for_wire
 from llm_orc.web.serving import client_effects
+from llm_orc.web.serving.aux_reply import aux_reply
 from llm_orc.web.serving.chunks import (
     ClientToolCall,
     Completion,
@@ -310,17 +311,6 @@ def _latest_user_index(messages: Sequence[Any]) -> int:
         if getattr(items[index], "role", None) == "user" and (content or "").strip():
             return index
     return -1
-
-
-def _aux_reply(messages: Sequence[Any]) -> str:
-    """A short plain-text reply for OpenCode's toolless meta calls (title /
-    summary) — the last user message's subject, never the build pipeline."""
-    for message in reversed(list(messages)):
-        content = getattr(message, "content", None)
-        if getattr(message, "role", None) == "user" and isinstance(content, str):
-            words = content.strip().strip('"').split()
-            return " ".join(words[:6]) if words else "Task"
-    return "Task"
 
 
 def _render_context(
@@ -1717,7 +1707,7 @@ class ServingEnsembleCaller:
 
     async def run(self, context: SessionContext) -> AsyncIterator[OrchestratorChunk]:
         if not context.tools:
-            yield ContentDelta(content=_aux_reply(context.messages))
+            yield ContentDelta(content=aux_reply(context.messages))
             yield Completion(finish_reason="stop")
             return
         continuation = _read_continuation(context.messages)
