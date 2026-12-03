@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -266,21 +267,35 @@ _EXPECTED_REFUSALS = {
 }
 
 
+_Reading = tuple[dict[str, Any], dict[str, Any], dict[str, Any] | None]
+
+
+def _readings(main_classify: Path, ask: str) -> _Reading:
+    """Main's routing of ``ask``, this tree's, and this tree's selection
+    when both run it. Each is one script run in its own process."""
+    on_main = _classify(main_classify, ask)
+    here = _classify(SCRIPTS / "classify.py", ask)
+    both_run = on_main["target"] == "need-run" and here["target"] == "run-command"
+    selected = _select(here["dispatch_input"]) if both_run else None
+    return on_main, here, selected
+
+
 def test_every_ask_main_runs_gets_main_command_and_no_other_ask_routes_to_a_run(
     main_classify: Path,
 ) -> None:
     assert len(_CORPUS) >= 150
     assert all("ruff" not in ask.lower() for ask in _CORPUS)
+    # about 450 script runs: side by side they take seconds, in a row minutes
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        readings = list(pool.map(lambda ask: _readings(main_classify, ask), _CORPUS))
     main_runs = matched = refused = 0
-    for ask in _CORPUS:
-        on_main = _classify(main_classify, ask)
-        here = _classify(SCRIPTS / "classify.py", ask)
+    for ask, (on_main, here, selected) in zip(_CORPUS, readings, strict=True):
         if on_main["target"] != "need-run":
             assert here["target"] != "run-command", ask
             continue
         main_runs += 1
         assert here["target"] == "run-command", ask
-        selected = _select(here["dispatch_input"])
+        assert selected is not None
         if ask in _EXPECTED_REFUSALS:
             assert selected["ok"] is False, ask
             assert _EXPECTED_REFUSALS[ask] in selected["reason"], ask
