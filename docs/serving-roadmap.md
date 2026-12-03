@@ -227,14 +227,26 @@ computed afterwards. So:
   serve draws a random nonce on the first request of a turn, embeds it
   in every effect call id, and reads it back from those ids on later
   requests. This changes the effect id format released in v0.30.0.
-- **Next: the serving half.** The nonce and the id format (read it only
-  from ids after the turn boundary; decide which wins if two appear;
-  check the id length clients accept); the memo attached under the
-  state directory and pruned at startup; `run-command`'s `select` as a
-  model seat filling the registry's closed form, reading a script's
-  output so its input is the same on every request of the turn. Live:
-  probe asks 4 and 5, a ladder, and a ruff ask that names a path, with
-  a memo hit asserted on the second request (copy
+- **Serving half, slice 1: on main (`0b03eeb6`), not released.** Effect
+  call ids are `call_fx`, a 12-hex nonce, then a 20-hex digest (39
+  characters). The serve reads the nonce only from assistant tool calls
+  after the turn boundary; none means a new one; two different ones or
+  a malformed id end the turn with the unmatched text. The memo is
+  attached to every serve run with the scope `nonce:self-read round`
+  (the self-read loop runs the serve up to four times a request and one
+  node reads the same input each round), under `memo/` in the state
+  directory, pruned at startup. One independent review round and a fix
+  wave. Not checked live: that the real client returns 39-character ids
+  (recorded traffic shows only the old 31).
+- **In progress: slice 2**, branch `feat/run-targets-seat`. A model seat
+  in `run-command` proposes the paths a ruff ask names; a script
+  accepts a path only when it is a token of the ask and passes the
+  registry's path rule, and otherwise runs the whole project as today.
+  The script keeps choosing the command and the refusals, and pytest
+  asks keep zero model calls. Then the seat is measured on the ruff
+  rows with the local models, and the live check runs: probe asks 4 and
+  5, a ladder, and a ruff ask that names a path, with a memo hit
+  asserted on the second request (copy
   `/Users/Shared/llm-orc-runs/2026-12-02-client-effect-final/run.sh`).
   Review after that run.
 - Known gaps: a model node downstream of a `dispatch:` node misses on
@@ -403,6 +415,16 @@ Beyond Doctrine and the Operating notes; the stories are in the
   (`brew update`) before the deploy script sees it.
 - The command guard may refuse a push or an ssh deploy even after the
   practitioner's go; say so and hand the command over.
+- The suite is about five and a half minutes in parallel, not two
+  (measured 2026-12-02 with nothing else running). No one test
+  dominates: about 25 serving chain tests take 8 to 18 s each, because
+  every script node is a new interpreter process.
+  `serving_ensemble_caller.py` sits about 200 tokens under the 35,000-token budget
+  `test_real_repo_files_admit_or_refuse_at_current_size` pins (the
+  budget keeps the file readable whole by the serve); move code out
+  before adding to it.
+- CI's macOS jobs were cancelled twice on 2026-12-02 with "not acquired
+  by Runner"; a rerun of the failed job passed both times.
 
 ### Gated on the practitioner
 
@@ -463,8 +485,8 @@ Each was paid for; the stories are in the archive.
 - A release is verified by a clean install from PyPI, never from the
   checkout.
 - After a fix wave check the suite's wall time and `--durations`, not
-  only the passed count. The suite is about two minutes in parallel
-  (`make test`).
+  only the passed count. The suite is about five and a half
+  minutes in parallel (`make test`, measured 2026-12-02).
 - A suite that is green in a subagent's clean worktree is not yet green
   on main. Merge one branch at a time with `--squash`, and run
   `make test` and `make lint` on main before committing.
