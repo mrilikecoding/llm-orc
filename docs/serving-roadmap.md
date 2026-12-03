@@ -316,9 +316,25 @@ computed afterwards. So:
     split by run name was wrong too (run names do not sort in the order
     the runs ran); `rates --since` now goes by request time and every
     answer says how many commits it spans.
-  - Open from it: what makes the refused `complete_todo` and persist
-    inputs hard (a read of the recorded inputs,
-    `HARD-INPUTS.md` beside the results).
+  - A read of the recorded inputs (`HARD-INPUTS.md` beside the
+    results; no model calls; every code-first claim rests on 3 turns).
+    On the code-first tree 3 ladder turns of 16 were refused:
+    `complete_todo` 2 of 8, persist 1 of 8. For `complete_todo` nothing
+    in the input separates refused from accepted: one byte-identical
+    input went 5 accepted and 5 refused, so there the gap is sampling,
+    and what differs is the generated tests (tests that contradict each
+    other in 6 of 13 refused turns across both eras; dict fixtures for
+    a workspace that stores strings). 8 of those 13 refusals discarded
+    a candidate the oracle calls correct, all on the tests-first round.
+    The one persist refusal comes from turn 6: its `storage.py` fails
+    on a bare filename and was accepted anyway. Round 2 holds round 1's
+    tests even when the tests caused the refusal: 2 of the 3 held files
+    on the code-first tree cannot be passed by a natural implementation,
+    and the held round dropped `add_todo` in 7 of 13 refused turns.
+  - So one defect is named and not built: do not hold the tests when
+    the tests are what failed. On the ladder it is worth about a
+    quarter of a turn; the ladder has two edit asks, so its rate says
+    little about a battery of edits.
 - A seat bake-off (practitioner agreed 2026-12-02): purpose-trained
   models against the current seats on the recorded inputs, judged by
   the edit-shapes oracles. Test-writer: ReasonFlux-Coder 7B or 14B
