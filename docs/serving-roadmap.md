@@ -182,6 +182,9 @@ computed afterwards. So:
   situation occurs, and how often the change would flip the outcome
   when it does. If the product is under about one turn per ladder, do
   not build it.
+  Read them on the gate that is about to change (`rates --since`):
+  a rate pooled over commits sent a three-hour experiment after a loss
+  an earlier fix had already closed.
 - **Three tiers of evidence, each filtering for the next.** Replay on
   recorded rounds (seconds, no model). Seat-level reruns on recorded
   inputs at about 30 calls a shape, judged by an oracle (no client).
@@ -287,16 +290,35 @@ computed afterwards. So:
   bucket; the per-ladder share assumes one build request is one ladder
   turn. The table still has only 14 distinct asks, so a wider battery
   comes before any shape router.
-- Fresh samples in place of the second round (practitioner agreed
-  2026-12-02). On recorded refused rounds, compare K new candidates
-  drawn from a clean context through the same gate against the
-  recorded round 2, and a different seat as a third arm. Seat level,
-  no client. Why: the records (9 of 85) match the literature, where
-  self-repair gains are small (arXiv 2306.09896), a model errs more
-  with its own earlier errors in context (arXiv 2509.09677), and
-  sampling through an execution verifier keeps scaling (arXiv
-  2407.21787). Report wrong accepts separately: more candidates
-  through the same tests is more chances for a wrong one to pass.
+- **Done 2026-12-03, and the answer is no: a clean redraw in place of
+  the second round is not built.** 160 redraws of recorded refused
+  rounds on local seats (`/Users/Shared/llm-orc-runs/2026-12-03-retry-redraw/RESULTS.md`,
+  harness on `spike/retry-redraw`).
+  - Tests-only asks: on today's gate the retry as built already
+    converts 43 of 45 (a clean redraw 45 of 45). The recorded 0 of 9
+    came from before the drop rule and the whole-file run.
+  - Edits, 8 draws an arm: `complete_todo` clean 2 correct and 1 wrong
+    against 0 as built; persist 0 against 1; `storage.py` 7 against 6.
+    The edit arms reran the round shape each unit was recorded with.
+  - Inputs that failed mostly fail again on a redraw and inputs that
+    passed mostly pass again, so a refused turn is mostly a hard input,
+    not sampling luck.
+  - What the records say once read by request time: since the
+    code-first round (requests from 2026-11-30T17), 8 ladders had 4
+    two-round turns, 1 converted: 0.5 a ladder, about 0.4 refused after
+    two. Round 1 on that tree is accepted 6 to 8 times of 8 on every
+    ladder ask. The second round is not where today's loss is, and the
+    ladder is close to its ceiling.
+  - The numbers this entry replaces were pooled over gates: "a second
+    round 1.6 times a ladder" and "11 of 114" count rounds that
+    today's gate no longer refuses, and 20 of the 22 retried code-first
+    rounds are probe asks 2 and 6, which no retry can convert. A first
+    split by run name was wrong too (run names do not sort in the order
+    the runs ran); `rates --since` now goes by request time and every
+    answer says how many commits it spans.
+  - Open from it: what makes the refused `complete_todo` and persist
+    inputs hard (a read of the recorded inputs,
+    `HARD-INPUTS.md` beside the results).
 - A seat bake-off (practitioner agreed 2026-12-02): purpose-trained
   models against the current seats on the recorded inputs, judged by
   the edit-shapes oracles. Test-writer: ReasonFlux-Coder 7B or 14B
