@@ -1,21 +1,44 @@
 name: run-command
 description: |
   Run a command on the client and report what it printed. select maps the ask
-  to a registry command (no model); run is a client effect, which suspends the
-  turn until the client's answer is in the next request; verdict reads that
-  answer (pytest through the run-verdict parser, ruff through its own reader).
-  Zero model calls end to end.
+  to a registry command (no model) and says whether it is a ruff ask; for a
+  ruff ask only, the targets seat (a model) proposes the files or directories
+  the ask names, and resolve (no model) keeps the proposal only when every path
+  in it is one the user typed and the registry accepts, else it runs the whole
+  project. run is a client effect, which suspends the turn until the client's
+  answer is in the next request; verdict reads that answer (pytest through the
+  run-verdict parser, ruff through its own reader). Pytest asks and refused
+  asks make zero model calls.
 serves: run-command
 agents:
   - name: select
     script: scripts/agentic_serving/command_select.py
 
+  - name: targets
+    model_profile: agentic-tier-cheap-summary
+    system_prompt: |
+      You read a request to run ruff. The input is a JSON object; its "ask"
+      field is the request. Answer with one JSON object and nothing else:
+      {"paths": [...]}. List, exactly as the request writes them, the files or
+      directories the request names as what to check. If it names none, or
+      means the whole project, answer {"paths": []}. Do not invent a path, do
+      not list an option or a command, and do not explain.
+    depends_on: [select]
+    # the seat reads select's output and no wrapper text, the same on every
+    # request of a turn, so the memo can replay it
+    input_scope: dependencies
+    when: ${select.ask_targets}
+
+  - name: resolve
+    script: scripts/agentic_serving/command_resolve.py
+    depends_on: [select, targets]
+
   - name: run
     client: run
-    command: "${select.command}"
-    args: "${select.args}"
-    depends_on: [select]
-    when: ${select.ok}
+    command: "${resolve.command}"
+    args: "${resolve.args}"
+    depends_on: [resolve]
+    when: ${resolve.ok}
 
   - name: verdict
     script: scripts/agentic_serving/command_verdict.py

@@ -127,6 +127,52 @@ upstream of a client effect, and it fixes "no ruff target is honored".
   plus a ruff ask that names a path. Assert a memo hit on the second
   request of that turn. Review after that run.
 
+## As built: the targets seat (serving slice 2)
+
+`run-command` is now `select` (script) -> `targets` (model, profile
+`agentic-tier-cheap-summary`, `input_scope: dependencies`, `when:
+${select.ask_targets}`) -> `resolve` (script, `on_dependency_failure:
+run`) -> `run` -> `verdict`. Nothing under `src/` changed.
+
+- `select` still reads the ask once for the command and the refusals
+  and adds `ask_targets` (true only for a ruff ask that is not refused)
+  and `ask`. Pytest asks and refused asks never reach the seat; the
+  190-ask parity test is unchanged.
+- The seat's input is select's output, the same on every request of a
+  turn, so request two replays it from the memo (a `memo_hit` row in
+  `node-times.jsonl`).
+- `resolve` uses a proposal only when it is `{"paths": [strings]}` and
+  every path is a whole token of the ask and passes the registry's path
+  rule. Else `ruff check .`, with `rejected` set to one of
+  `seat_unavailable`, `not_closed_form`, `not_in_ask`, `not_a_path`
+  (empty when the proposal was used or was an empty list).
+- `verdict` is unchanged: a rejected proposal ran the whole project and
+  the reply says so.
+- Tests: `tests/unit/serving/test_serving_command_resolve.py` (script
+  level, with the per-row oracle for the ruff rows) and
+  `tests/unit/web/test_serving_run_targets_flow.py` (real caller, stub
+  model).
+- Abstaining: select does not ask the seat when the ask also reads as
+  the pytest phrasing or holds an exclusion word (except, excluding,
+  exclude, without, not, skip, ignore). Those asks run `ruff check .`.
+  Matching compares the proposal and the ask's tokens after dropping a
+  leading `./` and a trailing `/` on both sides.
+- `resolve` has no `on_dependency_failure`: it runs without it when the
+  seat is skipped or fails. `input_scope: dependencies` stays, with a
+  flow test that the seat's input is select's block and the same on
+  both requests.
+- Measured with the real 1.7B seat through a local serve, on the
+  oracle: the oracle's command was issued in 102 of 105 requests; the
+  three misses ran the whole project; none ran a wrong target; no
+  reply was code-fenced. Records: `/Users/Shared/llm-orc-runs/2026-12-02-targets-seat/`.
+- Latency: a ruff ask's first request went from no model call to about
+  6 s at the median, and up to the seat's 90 s timeout if the model
+  hangs. The second request replays from the memo.
+- Limit that stays: a loose word that is both a token and a valid path
+  is accepted if the seat proposes it (`tests` for "run ruff on the
+  tests"; that exact ask now abstains, others may not). The reply names
+  the command that ran.
+
 ## Open
 
 - The memo with the real gated build seat (minutes a call) is still not

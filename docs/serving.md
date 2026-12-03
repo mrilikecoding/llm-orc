@@ -77,7 +77,10 @@ Run turns ("run the tests", "run ruff check on the project") route to the
 the engine's command registry (`pytest`, `ruff_check`) from a small closed
 intent table, `run` is a `client: run` node, and `verdict` reads the answer
 (pytest through the same parser as the fix chain's run, ruff through its own
-reader). No model is called. The run happens on the client's machine, so the
+reader). A pytest ask and a refused ask call no model. A ruff ask calls one:
+the `targets` seat proposes the paths the ask names, and `resolve` (a script)
+keeps them only when each is a whole token the user typed and the registry's
+path rule accepts. The run happens on the client's machine, so the
 first request ends suspended: the caller sends the pending call as a tool call
 whose id is the prefix `call_fx`, the turn's nonce (12 hex characters) and a
 digest of the turn, the nonce and the command (20 hex characters, 39 in all),
@@ -116,9 +119,25 @@ pytest. A pytest ask runs what it ran before the shape: `pytest -q` plus the
 `test_*.py` files the ask names, so "run test_calc.py" runs
 `pytest -q test_calc.py` and "run the tests, I think calc.py is broken" runs
 `pytest -q`. Directories, options and test node ids in a pytest ask are not
-read ("run tests/" and "run pytest -v" run `pytest -q`). A ruff ask always runs
-`ruff check .`: no path or option in it is read, and the reply says "(the whole
-project)" so a stated target that was not used is never silent. Three asks are
+read ("run tests/" and "run pytest -v" run `pytest -q`). A ruff ask runs
+`ruff check .` unless the seat proposes paths and every one passes `resolve`:
+a path must appear verbatim in the ask as a whole token (quotes, backticks and
+sentence punctuation around it are ignored, and so are a leading `./` and a
+trailing `/` on both sides, so `src` matches `src/`; nothing else is: no case
+folding, no `github` for `.github`), and must pass the registry's path rule (so `../x.py`,
+an absolute path and a non-ASCII name are not run). One path that fails sends
+the whole proposal back to the whole project, never a narrowing to the paths
+that passed. The seat is not asked, and the whole project runs, when the ask also reads as
+the pytest phrasing ("run the tests and ruff", "run ruff on src/ and tests")
+or holds an exclusion word (except, excluding, exclude, without, not, skip,
+ignore), since a word the user typed can name a path and mean something else.
+A seat that fails, times out, answers in anything but
+`{"paths": [...]}`, or names nothing also gives the whole project. The model's
+text never reaches a command or a reply. No option in a ruff ask is read, and
+the reply says "(the whole project)" when the whole project ran, so a stated
+target that was not used is never silent. The seat is the memo's first
+consumer: the turn's second request replays its answer, so the turn ends on
+the proposal the first request ran. Three asks are
 refused by name and nothing is run: `ruff format` (this serve runs `ruff check`
 only), both `ruff` and `pytest` in one ask ("run the tests and ruff" is the one
 case where ruff wins: only `ruff check .` runs), and a test file name the
@@ -784,7 +803,8 @@ green and red both). A turn naming a file the serve can't see delegates a
 materializes into the gate sandbox and stays retrievable in later turns.
 A run turn delegates one closed-template `pytest` command through the
 same seam and replies with a deterministic verdict parsed from pytest's
-own summary — zero model calls end to end
+own summary — zero model calls end to end for pytest (a ruff ask adds one
+bounded seat that proposes its targets)
 (`docs/plans/2026-07-09-client-run-delegation-design.md`). Remaining
 frontier on the execution surface: discovery of files the turn doesn't
 name, and chaining write → run inside one fix turn. Context older than

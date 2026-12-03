@@ -10,11 +10,15 @@ from a live ladder (2026-11-30), the ruff outputs are hand-written.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 
+from llm_orc.core.execution.runners.llm_runner import LlmAgentRunner
+from tests.unit.core.execution.memo_helpers import Sampler
 from tests.unit.web.test_serving_ensemble_endpoint import (  # noqa: F401
     _BASH_TOOL_DEF,
     _READ_TOOL_DEF,
@@ -47,6 +51,16 @@ _RUFF_FINDINGS = (
     "Found 1 error.\n"
     "[*] 1 fixable with the `--fix` option.\n"
 )
+
+
+@pytest.fixture(autouse=True)
+def _seat_names_no_path() -> Iterator[Sampler]:
+    """A ruff ask asks the targets seat, a model. Here it says the ask names
+    no path, so these tests read the shape as it ran before the seat; the
+    seat's own tests are in test_serving_run_targets_flow."""
+    stub = Sampler(reply='{"paths": []}')
+    with patch.object(LlmAgentRunner, "execute", stub.execute):
+        yield stub
 
 
 def _post(client: TestClient, messages: list[dict[str, Any]]) -> dict[str, Any]:
@@ -309,7 +323,7 @@ def test_an_ask_the_serve_refuses_runs_nothing_and_says_so(
     assert choice["message"]["content"] == reply
 
 
-def test_a_stated_ruff_target_is_not_read_and_the_reply_says_so(
+def test_a_stated_ruff_target_the_seat_does_not_name_is_the_whole_project(
     serving_client: TestClient,  # noqa: F811
 ) -> None:
     task = "run ruff check src/"
