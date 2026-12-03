@@ -237,6 +237,22 @@ def _first_commit(path: Path) -> str | None:
     return match.group(1)[:8] if match else None
 
 
+_REQUEST_TIME = re.compile(r"(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-\d+")
+
+
+def request_time(request_id: str) -> str | None:
+    """When a request was made, from its id (``YYYYMMDD-HHMMSS-nnn``, the
+    serve's clock), as ``YYYY-MM-DDTHH:MM:SS``; None when the id is no time.
+
+    The run directory's name is not used: runs of one day do not sort in the
+    order they ran."""
+    match = _REQUEST_TIME.fullmatch(request_id)
+    if match is None:
+        return None
+    y, mo, d, h, mi, s = match.groups()
+    return f"{y}-{mo}-{d}T{h}:{mi}:{s}"
+
+
 def _commit_for(run_dir: Path, serve: str) -> str | None:
     return _first_commit(run_dir / serve / "commit.txt") or _first_commit(
         run_dir / "commit.txt"
@@ -352,6 +368,7 @@ def _finish_request(request: _Request, run_dir: Path, serve: str, ladder: bool) 
         row.update(
             run=run,
             date=run[:10],
+            at=request_time(str(row.get("request_id") or "")),
             commit=commit,
             source="live",
             serve=serve,
@@ -437,6 +454,7 @@ def _edit_shape_rows(run_dir: Path, runs_dir: Path, extraction: Extraction) -> N
         row.update(
             run=run,
             date=run[:10],
+            at=None,
             commit=commit,
             source="edit-shapes",
             serve="serve",
@@ -567,6 +585,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     rates.add_argument("--target-file")
     rates.add_argument("--ask-contains")
     rates.add_argument(
+        "--since",
+        help="only requests made at or after this time, for example "
+        "2026-11-30T12 (read from the request id; run names do not sort in time)",
+    )
+    rates.add_argument(
         "--traffic",
         choices=["ladder", "probe", "edit-shapes", "unclassified"],
         help="only rows from this kind of serve (default all)",
@@ -597,6 +620,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ask_contains=args.ask_contains,
         traffic=args.traffic,
         source=None if args.source == "all" else args.source,
+        since=args.since,
     )
     print(format_rates(rows, filters, meta))
     return 0

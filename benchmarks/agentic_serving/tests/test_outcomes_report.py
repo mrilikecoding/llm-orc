@@ -434,3 +434,97 @@ def test_round_filter_labels_the_turn_line_as_final_outcome() -> None:
 
     assert "turns ended accepted: " in plain
     assert "turns ended accepted (final outcome, any round): " in rounded
+
+
+def _timed_row(
+    turn: str, run: str, commit: str, at: str, accept: bool
+) -> dict[str, Any]:
+    row = _row(turn, ladder=f"{run}/serve-1", accept=accept)
+    return {**row, "run": run, "commit": commit, "at": f"2026-11-30T{at}"}
+
+
+def _two_era_rows() -> list[dict[str, Any]]:
+    # the run names sort the other way round from the times: a run's name
+    # says nothing reliable about when it ran within a day
+    return [
+        _timed_row("old-1", "2026-11-30-z", "aaaa1111", "02:02:51", False),
+        _timed_row("old-2", "2026-11-30-z", "aaaa1111", "02:40:00", False),
+        _timed_row("new-1", "2026-11-30-a", "bbbb2222", "20:15:00", True),
+    ]
+
+
+TWO_ERA_META = {
+    "ladders": ["2026-11-30-z/serve-1", "2026-11-30-a/serve-1"],
+    "ladder_turns": 13,
+}
+
+
+def test_rates_say_which_times_and_commits_the_scope_spans() -> None:
+    text = format_rates(_two_era_rows(), Filters(), TWO_ERA_META)
+
+    assert (
+        "runs in scope: 2, requests from 2026-11-30T02:02:51 to "
+        "2026-11-30T20:15:00, 2 commits; rates pooled over runs of different "
+        "commits can mix different gates"
+    ) in text
+
+
+def test_rates_do_not_warn_about_pooling_within_one_commit() -> None:
+    text = format_rates(
+        _two_era_rows(), Filters(since="2026-11-30T12:00"), TWO_ERA_META
+    )
+
+    assert "runs in scope: 1, requests from 2026-11-30T20:15:00" in text
+    assert "1 commit" in text
+    assert "pooled" not in text
+
+
+def test_rates_since_narrows_the_scope_and_the_ladder_denominator() -> None:
+    text = format_rates(
+        _two_era_rows(), Filters(since="2026-11-30T12:00"), TWO_ERA_META
+    )
+
+    assert "situation: since=2026-11-30T12:00" in text
+    assert "scope: 1 live rounds, 1 turns" in text
+    assert "rounds matching: 1 of 1" in text
+    # one ladder is left, so the share is over 13 turns, not 26
+    assert "1 of 13 ladder turns (1 ladders of 13)" in text
+    assert "turns ended accepted: 1/1" in text
+
+
+def test_rates_since_goes_by_request_time_not_by_run_name() -> None:
+    # "2026-11-30-z" sorts after "2026-11-30-a" but ran first
+    text = format_rates(
+        _two_era_rows(), Filters(since="2026-11-30T12:00"), TWO_ERA_META
+    )
+
+    assert "turns ended accepted: 1/1" in text
+
+
+def test_rates_since_that_leaves_nothing_is_refused() -> None:
+    with pytest.raises(ValueError, match="no request at or after '2027-01-01'"):
+        format_rates(_two_era_rows(), Filters(since="2027-01-01"), TWO_ERA_META)
+
+
+def test_rates_rows_without_a_time_are_counted_as_their_own_bucket() -> None:
+    rows = [*_two_era_rows(), _row("notime")]
+
+    text = format_rates(rows, Filters(), TWO_ERA_META)
+
+    assert "1 row(s) carry no request time and are left in scope" in text
+
+    text = format_rates(rows, Filters(since="2026-11-30T12:00"), TWO_ERA_META)
+
+    assert "1 row(s) carry no request time and are left out by the since start" in text
+
+
+def test_rates_since_through_the_cli(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "rounds.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in _two_era_rows()))
+    outcomes.meta_path(path).write_text(json.dumps(TWO_ERA_META))
+
+    assert outcomes.main(["rates", str(path), "--since", "2026-11-30T12:00"]) == 0
+
+    assert "scope: 1 live rounds, 1 turns" in capsys.readouterr().out

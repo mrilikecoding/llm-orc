@@ -63,8 +63,15 @@ python -m benchmarks.agentic_serving.outcomes rates ROWS.jsonl --ask-kind edit-k
   under the system temp directory, outside the repository. Rows carry ask text
   and file names, so do not commit them. A `.meta.json` next to the rows holds
   the skip counts and the ladder list.
+- Read a rate on the gate you are about to change. Every `rates` answer says
+  how many runs and commits its scope spans and over what request times;
+  `--since 2026-11-30T17` keeps only requests made at or after that time
+  (ladders included). A rate pooled over commits mixed a gate that could
+  refuse with one that no longer can, and sent an experiment after a loss
+  that was already fixed. Run directory names do not sort in the order the
+  runs ran; the time is read from each request's id.
 - `rates` filters: `--shape`, `--ask-kind`, `--round`, `--reason-class`,
-  `--target-file`, `--ask-contains`, `--source`. It prints matching rounds and
+  `--target-file`, `--ask-contains`, `--source`, `--since`. It prints matching rounds and
   turns out of the total, the matching turns split by traffic (ladder, probe,
   edit-shapes, unclassified; `--traffic` selects one), the share of a 13-turn
   ladder when the ladder list is known (it says so when not), how many matching

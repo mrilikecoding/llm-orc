@@ -496,3 +496,23 @@ def test_load_rows_names_a_bad_line(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="line 2"):
         load_rows(path)
+
+
+def test_a_row_carries_the_time_of_its_request(tmp_path: Path) -> None:
+    write_request(tmp_path, RUN, "serve-1", "20261130-100000-001", [routed_round(1)])
+
+    rows = extract_runs(tmp_path).rows
+
+    assert rows[0]["at"] == "2026-11-30T10:00:00"
+
+
+@pytest.mark.parametrize("request_id", ["latest-copy", "2026113-100000-001", "x"])
+def test_a_request_id_that_is_no_time_gives_no_time(
+    tmp_path: Path, request_id: str
+) -> None:
+    write_request(tmp_path, RUN, "serve-1", request_id, [routed_round(1)])
+
+    rows = extract_runs(tmp_path).rows
+
+    # no guess from the run name: a row that cannot be placed says so
+    assert rows[0]["at"] is None

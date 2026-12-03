@@ -237,11 +237,17 @@ class Filters:
     ask_contains: str | None = None
     traffic: str | None = None
     source: str | None = "live"
+    #: Only requests made at or after this time (the row's ``at``, read from
+    #: the request id; a prefix such as ``2026-11-30T12`` is enough). It
+    #: narrows the SCOPE, ladders included, so a rate is not pooled over runs
+    #: of an older gate. Run names are not used: they do not sort in time.
+    since: str | None = None
 
     def describe(self) -> str:
         parts = [
             f"{name}={value}"
             for name, value in (
+                ("since", self.since),
                 ("shape", self.shape),
                 ("ask kind", self.ask_kind),
                 ("round", self.round_number),
@@ -314,6 +320,65 @@ def _ladder_share(
     return "\n".join(lines)
 
 
+def _at(row: Row) -> str:
+    return str(row.get("at") or "")
+
+
+def _since(rows: Sequence[Row], since: str | None) -> tuple[list[Row], str]:
+    """The rows at or after ``since`` and a line about rows with no time.
+
+    A row with no request time cannot be placed: it stays in scope when no
+    start is asked for and is left out when one is, and is counted either way.
+    """
+    unplaced = sum(1 for r in rows if not _at(r))
+    if since is None:
+        note = (
+            f"  {unplaced} row(s) carry no request time and are left in scope"
+            if unplaced
+            else ""
+        )
+        return list(rows), note
+    kept = [r for r in rows if _at(r) and _at(r) >= since]
+    if not kept:
+        times = sorted(_at(r) for r in rows if _at(r))
+        span = f"{times[0]} to {times[-1]}" if times else "none"
+        raise ValueError(f"no request at or after {since!r}; requests span {span}")
+    note = (
+        f"  {unplaced} row(s) carry no request time and are left out by the since start"
+        if unplaced
+        else ""
+    )
+    return kept, note
+
+
+def _runs_line(scope: Sequence[Row]) -> str:
+    """How many runs and commits the scope spans and over what time, on every
+    query: a rate pooled over commits can mix gates that refuse different
+    things."""
+    runs = {str(r["run"]) for r in scope if r.get("run")}
+    times = sorted(_at(r) for r in scope if _at(r))
+    if not runs:
+        return "runs in scope: unknown (no row names a run)"
+    commits = {str(r["commit"]) for r in scope if r.get("commit")}
+    span = f"requests from {times[0]} to {times[-1]}" if times else "times unknown"
+    line = (
+        f"runs in scope: {len(runs)}, {span}, "
+        f"{len(commits)} commit{'' if len(commits) == 1 else 's'}"
+    )
+    if len(commits) > 1:
+        line += "; rates pooled over runs of different commits can mix different gates"
+    return line
+
+
+def _ladders_in(meta: Meta | None, scope: Sequence[Row]) -> Meta | None:
+    """``meta`` with only the ladders that have a row in ``scope``."""
+    if meta is None:
+        return meta
+    present = {r.get("ladder_id") for r in scope}
+    ladders = [ladder for ladder in meta.get("ladders") or [] if ladder in present]
+    return {**meta, "ladders": ladders}
+
+
 def _asks_matched(matched: Sequence[Row]) -> list[str]:
     counts = Counter(str(r["ask"]) for r in matched)
     shown = counts.most_common(MAX_ASKS_SHOWN)
@@ -345,6 +410,9 @@ def format_rates(rows: Sequence[Row], filters: Filters, meta: Meta | None) -> st
     only the turn line carries an interval.
     """
     scope = [r for r in rows if filters.source in (None, r["source"])]
+    scope, unplaced_note = _since(scope, filters.since)
+    if filters.since is not None:
+        meta = _ladders_in(meta, scope)
     _check_values(scope, filters)
     matched = [r for r in scope if filters.matches(r)]
     by_turn: dict[str, list[Row]] = defaultdict(list)
@@ -386,6 +454,8 @@ def format_rates(rows: Sequence[Row], filters: Filters, meta: Meta | None) -> st
     lines = [
         f"situation: {filters.describe()}",
         f"scope: {len(scope)} {label} rounds, {len(scope_turns)} turns",
+        _runs_line(scope),
+        *([unplaced_note] if unplaced_note else []),
         f"rounds matching: {len(matched)} of {len(scope)}",
         f"turns matching: {len(by_turn)} of {len(scope_turns)} (a turn matches "
         f"when {rule})",
