@@ -131,8 +131,8 @@ upstream of a client effect, and it fixes "no ruff target is honored".
 
 `run-command` is now `select` (script) -> `targets` (model, profile
 `agentic-tier-cheap-summary`, `input_scope: dependencies`, `when:
-${select.ask_targets}`) -> `resolve` (script, `on_dependency_failure:
-run`) -> `run` -> `verdict`. Nothing under `src/` changed.
+${select.ask_targets}`) -> `resolve` (script) -> `run` -> `verdict`.
+Nothing under `src/` changed.
 
 - `select` still reads the ask once for the command and the refusals
   and adds `ask_targets` (true only for a ruff ask that is not refused)
@@ -164,7 +164,11 @@ run`) -> `run` -> `verdict`. Nothing under `src/` changed.
 - Measured with the real 1.7B seat through a local serve, on the
   oracle: the oracle's command was issued in 102 of 105 requests; the
   three misses ran the whole project; none ran a wrong target; no
-  reply was code-fenced. Records: `/Users/Shared/llm-orc-runs/2026-12-02-targets-seat/`.
+  reply was code-fenced. Records:
+  `/Users/Shared/llm-orc-runs/2026-12-02-targets-seat/`. This was taken
+  before the abstaining rule and the two-sided normalization; with them
+  two oracle rows changed to the whole project and one of the three
+  misses (`src/` for `./src/`) would be accepted.
 - Latency: a ruff ask's first request went from no model call to about
   6 s at the median, and up to the seat's 90 s timeout if the model
   hangs. The second request replays from the memo.
@@ -173,8 +177,31 @@ run`) -> `run` -> `verdict`. Nothing under `src/` changed.
   tests"; that exact ask now abstains, others may not). The reply names
   the command that ran.
 
+## Live check (2026-12-02, real client, local seats)
+
+Run on the slice 2 branch (`02198a5e`), independently scored from
+workspace truth; records and `score.md` in
+`/Users/Shared/llm-orc-runs/2026-12-02-memo-live/`.
+
+- The client returned all 6 serve-issued call ids unchanged at 39
+  characters.
+- Three memo hits, all on the targets seat on the second request of its
+  turn (6.6 s, 2.0 s and 4.1 s on request one, 0.001 s on request two).
+  No build or test-writer seat was answered from the memo.
+- "Run ruff check on todo/ and report what it finds." ran
+  `ruff check todo`; probe ask 5 ran `ruff check .`; both replies match
+  the client's output.
+- Ladder 12 of 13 (11 correct, turn 2 refused, turn 9's expected
+  refusal), nothing shipped wrong; probe 4 of 7 (asks 1, 4, 5, 7). One
+  ladder and one probe: ask 3 passes about one run in three and missed
+  here.
+
 ## Open
 
+- A turn that suspends on a client call leaves the child shape's node
+  results out of `execution.json`, so a rejection reason of `resolve`
+  cannot be read from the serve's records. The seat's raw replies were
+  read from the memo entries for the measurement above.
 - The memo with the real gated build seat (minutes a call) is still not
   measured; it comes with the fix chain as a shape.
 - A model node downstream of a `dispatch:` node misses on every run:

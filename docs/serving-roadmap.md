@@ -114,6 +114,7 @@ plan note or an issue cites a row from it; do not read it on entry.
   | v0.27.0 (`07f203bb`) | 5 of 5 | 11, 11, 11 | 3 (1, 4, 7) | independent, strict turn-7 oracle |
   | v0.28.0 (`e9070ee3`) | 4 of 5 | 12, 10, 13 | 3 (1, 4, 7) | independent; shipped wrong 3 of 29 |
   | v0.30.0 (`68c6d92b`) | | 13 turns as before | 5 (1, 3, 4, 5, 7) | from transcripts, NOT independent; ask 3 by sampling |
+  | main `02198a5e` (memo, targets seat) | | 12 | 4 (1, 4, 5, 7) | independent; nothing shipped wrong |
 
   The comparators went 7 of 7 on the probe on 2026-09-11 and have not
   been rerun. Records are under `/Users/Shared/llm-orc-runs/`.
@@ -238,21 +239,30 @@ computed afterwards. So:
   directory, pruned at startup. One independent review round and a fix
   wave. Not checked live: that the real client returns 39-character ids
   (recorded traffic shows only the old 31).
-- **In progress: slice 2**, branch `feat/run-targets-seat`. A model seat
-  in `run-command` proposes the paths a ruff ask names; a script
-  accepts a path only when it is a token of the ask and passes the
-  registry's path rule, and otherwise runs the whole project as today.
-  The script keeps choosing the command and the refusals, and pytest
-  asks keep zero model calls. Then the seat is measured on the ruff
-  rows with the local models, and the live check runs: probe asks 4 and
-  5, a ladder, and a ruff ask that names a path, with a memo hit
-  asserted on the second request (copy
-  `/Users/Shared/llm-orc-runs/2026-12-02-client-effect-final/run.sh`).
-  Review after that run.
+- **Serving half, slice 2: on main (`e1a511de`), not released.** In
+  `run-command` a model seat (the 1.7B tier) proposes the paths a ruff
+  ask names, and a script keeps a path only when it is a token of the
+  ask (after dropping `./` and a trailing `/` on both sides) and passes
+  the registry's path rule; otherwise the whole project runs as before.
+  The script still chooses the command and the refusals; pytest asks
+  make no model call. The seat is not asked when a ruff ask also reads
+  as the pytest phrasing or holds an exclusion word. One independent
+  review round and a fix wave. As built, the seat measurement (102 of
+  105 on the oracle, no wrong target) and the limit that stays (a loose
+  word that is both a token and a valid path) are in the design note.
+- **Live check 2026-12-02** (real client, local seats, independently
+  scored; `/Users/Shared/llm-orc-runs/2026-12-02-memo-live/score.md`):
+  the client returned all six 39-character ids unchanged; three memo
+  hits, each on the targets seat on the second request of its turn (2
+  to 7 s, then 0.001 s), none on a build seat; a ruff ask that names a
+  path ran `ruff check todo`. Ladder 12 of 13 with nothing shipped
+  wrong; probe 4 of 7 (asks 1, 4, 5, 7).
 - Known gaps: a model node downstream of a `dispatch:` node misses on
   every run (the dispatch result carries timestamps); the memo with
   the real build seat is not measured; entries are pruned only at
-  startup.
+  startup; a turn that suspends on a client call leaves the child
+  shape's node results out of `execution.json`; a ruff ask's first
+  request now takes about 6 s where it made no model call.
 - Then, in order: the fix chain as a shape (write effects,
   `key: path`); effects in loops; the edit verified in a client-side
   scratch copy; a second client's tool and argument names. The search
