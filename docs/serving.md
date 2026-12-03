@@ -79,8 +79,9 @@ intent table, `run` is a `client: run` node, and `verdict` reads the answer
 (pytest through the same parser as the fix chain's run, ruff through its own
 reader). No model is called. The run happens on the client's machine, so the
 first request ends suspended: the caller sends the pending call as a tool call
-whose id is a hash of the turn and the command (`call_fx` plus 24 hex
-characters), and the client's result arrives in the next request. That request
+whose id is the prefix `call_fx`, the turn's nonce (12 hex characters) and a
+digest of the turn, the nonce and the command (20 hex characters, 39 in all),
+and the client's result arrives in the next request. That request
 runs `serving.yaml` again from the top; the caller builds a ledger from the
 message history (the assistant's tool call joined to its tool result by id,
 only after the turn's latest user message), and the `run` node finds its answer
@@ -92,6 +93,22 @@ never passed on. The client-specific part (tool names, argument names, the
 ledger and salt) is `src/llm_orc/web/serving/client_effects.py`. The fix
 chain's own run still uses the older path (`need-run`, a random call id, the
 `[ran ...]` block grammar and `run-verdict`).
+
+The turn's nonce is drawn at random on the request of a turn whose assistant
+messages carry no effect call yet, and it is the same in every effect call id
+of the turn. A later request reads it back from those ids (only the assistant
+tool calls after the turn's latest user message, never a tool result's id and
+never an earlier turn's call). It is also the scope of the model node memo:
+every request of the turn runs the ensemble again, and a model node answers
+from its first result, kept under `<state dir>/memo` and removed after a day
+(when the serve starts). A new conversation, a new turn, or a first request
+sent again carries no effect id, so it draws a new nonce and its model nodes
+sample again. Self-read rounds inside one request are separate runs, so the
+round number is part of the scope. If the turn's effect ids show two nonces,
+or an id with the effect prefix is not shaped like one of ours, nothing is run
+and the turn ends with the unmatched-answer reply below. Every run of the
+serving ensemble keeps its model nodes' results in the memo directory, a turn
+with no client node included; those entries are never read.
 
 What the run-command shape will and will not do. It runs `pytest -q` or
 `ruff check .` and nothing else. The word `ruff` in a run ask picks ruff, else
@@ -168,7 +185,7 @@ no such channel (#183).
 |---------|------|
 | HTTP endpoint / OpenAI compat | `src/llm_orc/web/api/v1_chat_completions.py`, `v1_models.py`, `sse_format.py` |
 | Per-turn caller (endpoint → ensemble) | `src/llm_orc/web/serving/serving_ensemble_caller.py` |
-| Client effects (ledger, turn salt, tool-call mapping) | `src/llm_orc/web/serving/client_effects.py` |
+| Client effects (ledger, turn salt, turn nonce, tool-call mapping) | `src/llm_orc/web/serving/client_effects.py` |
 | Chunk vocabulary / session-start contract | `src/llm_orc/web/serving/chunks.py`, `session_start.py` |
 | Serving ensemble + seats | `.llm-orc/ensembles/agentic-serving/` (shipped in the wheel as `llm_orc/serving_project/`) |
 | Registry: Topaz-keyed parts, shape catalog, admission | `src/llm_orc/core/serving/` |

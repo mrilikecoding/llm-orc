@@ -19,6 +19,7 @@ from tests.unit.core.execution.effect_helpers import (
 )
 
 SALT = "turn-1"
+NONCE = "0123456789ab"
 CHILD_AGENTS: list[dict[str, Any]] = [
     {"name": "c-pick", "script": f"echo '{PICK}'"},
     {
@@ -73,11 +74,11 @@ def _ensemble_parent() -> dict[str, Any]:
 
 
 def _call_id(parent_node: str = "seat") -> str:
-    return effect_id(SALT, (parent_node, "c-run"), {"command": RENDERED})
+    return effect_id(SALT, NONCE, (parent_node, "c-run"), {"command": RENDERED})
 
 
 def _context(*records: EffectRecord) -> EffectContext:
-    return EffectContext(ledger={r.id: r for r in records}, turn_salt=SALT)
+    return EffectContext(ledger={r.id: r for r in records}, turn_salt=SALT, nonce=NONCE)
 
 
 def _statuses(run: Run) -> dict[str, str]:

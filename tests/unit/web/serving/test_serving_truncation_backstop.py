@@ -59,6 +59,7 @@ def _wire_fake_executor(
         execute=AsyncMock(return_value=result),
         attach_node_sink=lambda _sink: None,
         attach_effect_context=lambda _context: None,
+        attach_memo_context=lambda _context: None,
     )
     monkeypatch.setattr(
         ExecutorFactory,
@@ -79,7 +80,9 @@ async def test_deep_truncation_discards_the_answer_and_refuses(
     )
     _wire_fake_executor(monkeypatch, result)
 
-    outcome = await caller._serve(task="explain big.py", conversation="")
+    outcome = await caller._serve(
+        task="explain big.py", conversation="", nonce="0123456789ab"
+    )
 
     assert outcome["finish"] is True
     assert "context window overflow" in outcome["content"]
@@ -101,7 +104,9 @@ async def test_discard_signature_discards_the_answer_and_refuses(
     )
     _wire_fake_executor(monkeypatch, result)
 
-    outcome = await caller._serve(task="explain big.py", conversation="")
+    outcome = await caller._serve(
+        task="explain big.py", conversation="", nonce="0123456789ab"
+    )
 
     assert outcome["finish"] is True
     assert "context window overflow" in outcome["content"]
@@ -120,6 +125,8 @@ async def test_in_window_call_answers_normally_no_refusal(
     )
     _wire_fake_executor(monkeypatch, result)
 
-    outcome = await caller._serve(task="explain big.py", conversation="")
+    outcome = await caller._serve(
+        task="explain big.py", conversation="", nonce="0123456789ab"
+    )
 
     assert outcome == {"finish": True, "content": _WITHHELD_ANSWER}

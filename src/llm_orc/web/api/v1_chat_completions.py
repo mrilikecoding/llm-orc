@@ -40,7 +40,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from llm_orc.core.config.config_manager import ConfigurationManager
-from llm_orc.core.config.state import TRACE_DIRNAME, resolve_state_dir
+from llm_orc.core.config.state import MEMO_DIRNAME, TRACE_DIRNAME, resolve_state_dir
+from llm_orc.core.execution.memo import prune
 from llm_orc.core.session.registry import SessionRegistry
 from llm_orc.web.api.sse_format import OpenAiSseFormatter, encode_tool_call_for_message
 from llm_orc.web.serving.chunks import (
@@ -135,10 +136,22 @@ def get_serving_ensemble_caller() -> ServingEnsembleCaller:
     root = config_manager.serving_root()
     caller = _SHARED_CALLERS.get(root)
     if caller is None:
-        trace_root = resolve_state_dir(config_manager.local_config_dir) / TRACE_DIRNAME
-        caller = ServingEnsembleCaller(project_dir=root, trace_root=trace_root)
+        state_dir = resolve_state_dir(config_manager.local_config_dir)
+        caller = ServingEnsembleCaller(
+            project_dir=root,
+            trace_root=state_dir / TRACE_DIRNAME,
+            memo_root=state_dir / MEMO_DIRNAME,
+        )
         _SHARED_CALLERS[root] = caller
     return caller
+
+
+def prune_memo() -> None:
+    """Remove model node memo entries past their age. Called once when the
+    serve starts, so a serve that stays up keeps what it wrote until then."""
+    config_manager = ConfigurationManager(provision=False)
+    state_dir = resolve_state_dir(config_manager.local_config_dir)
+    prune(state_dir / MEMO_DIRNAME)
 
 
 class _ChatCompletionMessage(BaseModel):

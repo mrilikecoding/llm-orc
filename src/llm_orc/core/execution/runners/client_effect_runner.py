@@ -74,7 +74,7 @@ class ClientEffectRunner:
 
         call_args = {"command": rendered}
         node_path = (*self._path, agent_config.name)
-        call_id = effect_id(context.turn_salt, node_path, call_args)
+        call_id = effect_id(context.turn_salt, context.nonce, node_path, call_args)
         record = context.ledger.get(call_id)
         if record is None:
             context.pending.append(EffectCall(call_id, KIND, call_args))

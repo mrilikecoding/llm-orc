@@ -62,7 +62,9 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        """Keep the MCP session manager running for the app's lifetime."""
+        """Prune old memo entries once, then keep the MCP session manager
+        running for the app's lifetime."""
+        v1_chat_completions.prune_memo()
         async with mcp_server.session_manager.run():
             yield
 

@@ -16,14 +16,23 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from llm_orc.core.execution.node_events import NodePath
 from llm_orc.core.execution.outcome import Outcome, outcome_of
 
+# An id is the prefix, the caller's nonce, then a digest of the call:
+# ``call_fx`` + 12 + 20 = 39 characters. The total is kept under 40 as a
+# precaution; the real client's tolerance for id length is checked live. The
+# nonce sits at a fixed place so a caller can read it back from an id without
+# knowing anything else.
 ID_PREFIX = "call_fx"
-_ID_DIGITS = 24
+NONCE_LENGTH = 12
+_ID_DIGITS = 20
+_NONCE = re.compile(rf"[0-9a-f]{{{NONCE_LENGTH}}}")
+_ID = re.compile(rf"{ID_PREFIX}([0-9a-f]{{{NONCE_LENGTH}}})[0-9a-f]{{{_ID_DIGITS}}}")
 
 
 @dataclass(frozen=True)
@@ -49,17 +58,21 @@ class EffectRecord:
 class EffectContext:
     """The effect state of one run: answered calls in, pending calls out.
 
+    ``nonce`` is an opaque token of ``NONCE_LENGTH`` lowercase hex characters
+    that the caller supplies; it is carried in every call id this run makes.
     ``pending`` is non-empty exactly when some node of the run is suspended.
     """
 
     ledger: dict[str, EffectRecord]
     turn_salt: str
+    nonce: str
     pending: list[EffectCall] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not isinstance(self.turn_salt, str) or not self.turn_salt:
             msg = "turn_salt must be a non-empty string: it keeps call ids apart"
             raise ValueError(msg)
+        _check_nonce(self.nonce)
 
 
 class EffectPending(Exception):  # noqa: N818 - a signal, not an error
@@ -75,14 +88,28 @@ class EffectPending(Exception):  # noqa: N818 - a signal, not an error
         self.child_result = child_result
 
 
-def effect_id(salt: str, node_path: NodePath, args: dict[str, Any]) -> str:
+def _check_nonce(nonce: Any) -> None:
+    if not isinstance(nonce, str) or not _NONCE.fullmatch(nonce):
+        msg = f"nonce must be {NONCE_LENGTH} lowercase hex characters, not {nonce!r}"
+        raise ValueError(msg)
+
+
+def effect_id(salt: str, nonce: str, node_path: NodePath, args: dict[str, Any]) -> str:
     """The id of the call ``node_path`` issues with ``args`` in the turn
-    ``salt`` names: the same on every run, different if any of the three is."""
+    ``salt`` and ``nonce`` name: the same on every run, different if any of
+    the four is. The nonce is in the id and in what the digest covers."""
+    _check_nonce(nonce)
     payload = json.dumps(
-        [salt, list(node_path), args], sort_keys=True, separators=(",", ":")
+        [salt, nonce, list(node_path), args], sort_keys=True, separators=(",", ":")
     )
     digest = hashlib.sha256(payload.encode()).hexdigest()
-    return ID_PREFIX + digest[:_ID_DIGITS]
+    return ID_PREFIX + nonce + digest[:_ID_DIGITS]
+
+
+def nonce_of(call_id: Any) -> str | None:
+    """The nonce in an id ``effect_id`` made, or None for any other string."""
+    match = _ID.fullmatch(call_id) if isinstance(call_id, str) else None
+    return match.group(1) if match else None
 
 
 def raise_if_suspended(child_result: dict[str, Any], ensemble: str) -> None:

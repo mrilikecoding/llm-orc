@@ -5,6 +5,14 @@ lives here: which of its tools runs a command, the argument name that tool
 takes, how a ledger of answered calls is read back from the message history,
 and what keeps one turn's call ids apart from another's.
 
+A turn's nonce does two jobs. It is a random token the serve draws on the first
+request of a turn and carries in every effect call id it issues, and it is the
+scope of the memo that keeps a model node's first answer for the later
+requests of the turn. A later request reads the nonce back from the effect
+calls of the turn's assistant messages; a turn that shows two nonces, or an
+effect id of the wrong shape, is not guessed at and ends like an unmatched
+answer.
+
 The ledger joins an assistant tool call to its tool result by id, and only for
 calls after the turn boundary. A record's arguments are the command the client
 was asked to run, read from the assistant's own tool call in the history, so a
@@ -15,11 +23,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
-from llm_orc.core.execution.effects import ID_PREFIX, EffectContext, EffectRecord
+from llm_orc.core.execution.effects import (
+    ID_PREFIX,
+    NONCE_LENGTH,
+    EffectContext,
+    EffectRecord,
+    nonce_of,
+)
 from llm_orc.core.execution.ensemble_execution import EnsembleExecutor
+from llm_orc.core.execution.memo import MemoContext
 from llm_orc.web.serving.chunks import (
     ClientToolCall,
     Completion,
@@ -102,21 +119,64 @@ def turn_salt(messages: Sequence[Any], boundary: int) -> str:
     return hashlib.sha256(f"{ordinal}\n{content}".encode()).hexdigest()[:24]
 
 
+def turn_nonce(messages: Sequence[Any], boundary: int) -> str | None:
+    """The nonce of the turn after ``boundary``: the one its assistant effect
+    calls carry, or a new random one when it has issued none yet.
+
+    Only assistant tool calls after the boundary are read. A tool result's id
+    is not a source, and a call from before the boundary belongs to another
+    turn. Returns None, a turn that cannot be read, when the calls carry two
+    nonces or an id has the effect prefix and is not shaped like one of ours."""
+    found: set[str] = set()
+    for message in list(messages)[boundary + 1 :]:
+        for call in getattr(message, "tool_calls", ()) or ():
+            if not is_effect_call(call):
+                continue
+            nonce = nonce_of(call["id"])
+            if nonce is None:
+                return None
+            found.add(nonce)
+    if len(found) > 1:
+        return None
+    return found.pop() if found else secrets.token_hex(NONCE_LENGTH // 2)
+
+
+def unreadable_turn() -> dict[str, Any]:
+    """The outcome of a turn whose nonce could not be read: it ends like an
+    unmatched answer, and nothing runs from a guess."""
+    return {"finish": True, "content": UNMATCHED_TEXT}
+
+
 def attach(
-    executor: EnsembleExecutor, messages: Sequence[Any], boundary: int
+    executor: EnsembleExecutor,
+    messages: Sequence[Any],
+    boundary: int,
+    nonce: str,
+    memo_directory: Path,
+    round_index: int = 0,
 ) -> list[Any]:
-    """Answer ``client:`` nodes of this request's run from the history. Returns
-    the turn's messages (after the boundary), which ``outcome`` reads."""
-    executor.attach_effect_context(build_context(messages, boundary))
+    """Answer ``client:`` nodes of this request's run from the history, and
+    keep its model nodes' results under the turn's nonce. Returns the turn's
+    messages (after the boundary), which ``outcome`` reads.
+
+    ``round_index`` is the self-read round of the request: rounds are separate
+    runs of the ensemble that are not replays of each other, so each has its
+    own scope."""
+    executor.attach_effect_context(build_context(messages, boundary, nonce))
+    executor.attach_memo_context(
+        MemoContext(scope=f"{nonce}:{round_index}", directory=memo_directory)
+    )
     return list(messages)[boundary + 1 :]
 
 
-def build_context(messages: Sequence[Any], boundary: int) -> EffectContext:
+def build_context(messages: Sequence[Any], boundary: int, nonce: str) -> EffectContext:
     """The effect context of one request: the ledger of this turn's answered
-    calls and the turn's salt."""
+    calls, the turn's salt and the turn's nonce."""
     items = list(messages)
     return EffectContext(
-        ledger=_ledger(items[boundary + 1 :]), turn_salt=turn_salt(items, boundary)
+        ledger=_ledger(items[boundary + 1 :]),
+        turn_salt=turn_salt(items, boundary),
+        nonce=nonce,
     )
 
 

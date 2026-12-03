@@ -12,6 +12,7 @@ from llm_orc.core.execution.effects import EffectContext, EffectRecord
 from tests.unit.core.execution.effect_helpers import PICK, Run, answer, run_ensemble
 
 SALT = "turn-1"
+NONCE = "0123456789ab"
 
 
 def _write_child(project: Path, agents: list[dict[str, Any]]) -> None:
@@ -61,7 +62,7 @@ def _ensemble_parent() -> dict[str, Any]:
 
 
 def _context() -> EffectContext:
-    return EffectContext(ledger={}, turn_salt=SALT)
+    return EffectContext(ledger={}, turn_salt=SALT, nonce=NONCE)
 
 
 class TestSuspendedInstances:
@@ -104,7 +105,7 @@ class TestSuspendedInstances:
         assert first.context is not None
         ids = [c.id for c in first.context.pending]
         forged = EffectRecord(ids[0], "write", {"command": "x"}, "forged")
-        context = EffectContext(ledger={ids[0]: forged}, turn_salt=SALT)
+        context = EffectContext(ledger={ids[0]: forged}, turn_salt=SALT, nonce=NONCE)
         run = await run_ensemble(_ensemble_parent(), context, project_dir=tmp_path)
         statuses = [i["status"] for i in run.results["scan"]["instances"]]
         assert sorted(statuses) == ["failed", "suspended", "suspended"]
@@ -139,7 +140,7 @@ class TestAnswers:
         assert first.context is not None
         ids = [c.id for c in first.context.pending]
         context = EffectContext(
-            ledger={ids[0]: answer(ids[0], "1 passed")}, turn_salt=SALT
+            ledger={ids[0]: answer(ids[0], "1 passed")}, turn_salt=SALT, nonce=NONCE
         )
         run = await run_ensemble(_ensemble_parent(), context, project_dir=tmp_path)
         statuses = [i["status"] for i in run.results["scan"]["instances"]]
@@ -158,7 +159,7 @@ class TestAnswers:
         first = await run_ensemble(_ensemble_parent(), _context(), project_dir=tmp_path)
         assert first.context is not None
         ledger = {c.id: answer(c.id, "1 passed") for c in first.context.pending}
-        context = EffectContext(ledger=ledger, turn_salt=SALT)
+        context = EffectContext(ledger=ledger, turn_salt=SALT, nonce=NONCE)
         resumed = await run_ensemble(_ensemble_parent(), context, project_dir=tmp_path)
 
         straight_dir = tmp_path / "straight"

@@ -107,12 +107,13 @@ def test_a_green_run_reads_as_it_did_on_main(
     assert final["message"]["content"] == "Ran `pytest -q`: 3 passed."
 
 
-def test_the_same_history_gets_the_same_call(
+def test_the_same_first_request_gets_a_call_with_a_new_nonce(
     serving_client: TestClient,  # noqa: F811
 ) -> None:
-    assert _ask(serving_client, "run the tests") == _ask(
-        serving_client, "run the tests"
-    )
+    first = _ask(serving_client, "run the tests")
+    again = _ask(serving_client, "run the tests")
+    assert _command(first) == _command(again)
+    assert first["id"] != again["id"]
 
 
 def test_named_test_files_ride_the_command(

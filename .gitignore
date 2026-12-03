@@ -91,6 +91,7 @@ credentials.enc
 
 # Meta-repo context
 .llm-orc/.serve-trace/
+.llm-orc/memo/
 .llm-orc/profiles/*.local.yaml
 .llm-orc/llama-server.ini
 .llm-orc/pycache/

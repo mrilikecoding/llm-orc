@@ -253,7 +253,7 @@ class TestOnlyModelNodesAreStored:
     @pytest.mark.asyncio
     async def test_script_and_client_nodes_leave_no_entry(self, tmp_path: Path) -> None:
         memo = _memo(tmp_path)
-        effects = EffectContext(ledger={}, turn_salt="turn-1")
+        effects = EffectContext(ledger={}, turn_salt="turn-1", nonce="0123456789ab")
         await run_memo(effect_ensemble(), Sampler(), memo, effects=effects)
         assert _files(memo) == []
 
@@ -309,12 +309,14 @@ class TestReplayAcrossASuspension:
             self._ensemble(),
             sampler,
             memo,
-            effects=EffectContext(ledger={}, turn_salt="turn-1"),
+            effects=EffectContext(ledger={}, turn_salt="turn-1", nonce="0123456789ab"),
         )
         assert first["results"]["run"]["status"] == "suspended"
-        call = effect_id("turn-1", ("run",), {"command": RENDERED})
+        call = effect_id("turn-1", "0123456789ab", ("run",), {"command": RENDERED})
         answered = EffectContext(
-            ledger={call: answer(call, "3 passed")}, turn_salt="turn-1"
+            ledger={call: answer(call, "3 passed")},
+            turn_salt="turn-1",
+            nonce="0123456789ab",
         )
         second = await run_memo(self._ensemble(), sampler, memo, effects=answered)
         assert second["results"]["run"]["status"] == "success"

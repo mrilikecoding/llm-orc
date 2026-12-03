@@ -15,7 +15,9 @@ class TestSuspendedRunValidation:
     async def test_a_suspended_run_returns_its_result_without_validating(self) -> None:
         ensemble = effect_ensemble()
         ensemble["validation"] = VALIDATION
-        run = await run_ensemble(ensemble, EffectContext(ledger={}, turn_salt="s"))
+        run = await run_ensemble(
+            ensemble, EffectContext(ledger={}, turn_salt="s", nonce="0123456789ab")
+        )
         assert run.result["status"] == "suspended"
         assert run.result.get("validation_result") is None
         assert len(run.saved) == 1

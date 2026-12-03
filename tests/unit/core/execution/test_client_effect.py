@@ -7,7 +7,13 @@ from typing import Any
 
 import pytest
 
-from llm_orc.core.execution.effects import EffectContext, EffectRecord, effect_id
+from llm_orc.core.execution.effects import (
+    ID_PREFIX,
+    EffectContext,
+    EffectRecord,
+    effect_id,
+    nonce_of,
+)
 from tests.unit.core.execution.effect_helpers import (
     PICK,
     RENDERED,
@@ -19,11 +25,12 @@ from tests.unit.core.execution.effect_helpers import (
 )
 
 SALT = "turn-1"
-CALL_ID = effect_id(SALT, ("run",), {"command": RENDERED})
+NONCE = "0123456789ab"
+CALL_ID = effect_id(SALT, NONCE, ("run",), {"command": RENDERED})
 
 
 def _context(*records: EffectRecord) -> EffectContext:
-    return EffectContext(ledger={r.id: r for r in records}, turn_salt=SALT)
+    return EffectContext(ledger={r.id: r for r in records}, turn_salt=SALT, nonce=NONCE)
 
 
 class TestUnanswered:
@@ -85,38 +92,40 @@ class TestAnswered:
 
 class TestEffectId:
     def test_same_inputs_give_the_same_id(self) -> None:
-        assert effect_id("s", ("a", "b"), {"command": "x"}) == effect_id(
-            "s", ("a", "b"), {"command": "x"}
+        assert effect_id("s", NONCE, ("a", "b"), {"command": "x"}) == effect_id(
+            "s", NONCE, ("a", "b"), {"command": "x"}
         )
 
-    def test_the_id_has_the_call_fx_prefix_and_24_hex_digits(self) -> None:
-        call_id = effect_id("s", ("a",), {"command": "x"})
+    def test_the_id_has_the_call_fx_prefix_and_32_hex_digits(self) -> None:
+        call_id = effect_id("s", NONCE, ("a",), {"command": "x"})
         assert call_id.startswith("call_fx")
-        assert len(call_id) == len("call_fx") + 24
+        assert len(call_id) == len("call_fx") + 12 + 20
         int(call_id[len("call_fx") :], 16)
 
     def test_the_salt_changes_the_id(self) -> None:
-        assert effect_id("s1", ("a",), {"command": "x"}) != effect_id(
-            "s2", ("a",), {"command": "x"}
+        assert effect_id("s1", NONCE, ("a",), {"command": "x"}) != effect_id(
+            "s2", NONCE, ("a",), {"command": "x"}
         )
 
     def test_the_node_path_changes_the_id(self) -> None:
-        assert effect_id("s", ("a",), {"command": "x"}) != effect_id(
-            "s", ("p", "a"), {"command": "x"}
+        assert effect_id("s", NONCE, ("a",), {"command": "x"}) != effect_id(
+            "s", NONCE, ("p", "a"), {"command": "x"}
         )
 
     def test_the_arguments_change_the_id(self) -> None:
-        assert effect_id("s", ("a",), {"command": "x"}) != effect_id(
-            "s", ("a",), {"command": "y"}
+        assert effect_id("s", NONCE, ("a",), {"command": "x"}) != effect_id(
+            "s", NONCE, ("a",), {"command": "y"}
         )
 
     def test_argument_key_order_does_not_change_the_id(self) -> None:
-        assert effect_id("s", ("a",), {"a": 1, "b": 2}) == effect_id(
-            "s", ("a",), {"b": 2, "a": 1}
+        assert effect_id("s", NONCE, ("a",), {"a": 1, "b": 2}) == effect_id(
+            "s", NONCE, ("a",), {"b": 2, "a": 1}
         )
 
     def test_a_number_and_its_text_in_the_path_differ(self) -> None:
-        assert effect_id("s", ("a", 1), {}) != effect_id("s", ("a", "1"), {})
+        assert effect_id("s", NONCE, ("a", 1), {}) != effect_id(
+            "s", NONCE, ("a", "1"), {}
+        )
 
 
 class TestMismatchedRecord:
@@ -402,4 +411,54 @@ class TestTurnSalt:
     @pytest.mark.parametrize("salt", ["", None])
     def test_a_missing_or_empty_salt_is_refused(self, salt: Any) -> None:
         with pytest.raises(ValueError, match="turn_salt"):
-            EffectContext(ledger={}, turn_salt=salt)
+            EffectContext(ledger={}, turn_salt=salt, nonce=NONCE)
+
+
+class TestTurnNonce:
+    def test_the_id_is_the_prefix_the_nonce_and_a_digest(self) -> None:
+        call_id = effect_id(SALT, NONCE, ("run",), {"command": RENDERED})
+        assert call_id.startswith(ID_PREFIX + NONCE)
+        assert len(call_id) == 39
+        assert nonce_of(call_id) == NONCE
+
+    def test_same_nonce_path_and_args_give_the_same_id(self) -> None:
+        args = {"command": RENDERED}
+        assert effect_id(SALT, NONCE, ("run",), args) == effect_id(
+            SALT, NONCE, ("run",), args
+        )
+
+    def test_another_nonce_gives_another_id_and_another_digest(self) -> None:
+        args = {"command": RENDERED}
+        first = effect_id(SALT, NONCE, ("run",), args)
+        second = effect_id(SALT, "ba9876543210", ("run",), args)
+        assert first != second
+        assert first[len(ID_PREFIX) + len(NONCE) :] != second[len(ID_PREFIX) + 12 :]
+
+    @pytest.mark.parametrize(
+        "nonce", ["", None, "abc", "0123456789abc", "0123456789AB", "0123456789xy"]
+    )
+    def test_a_missing_or_malformed_nonce_is_refused(self, nonce: Any) -> None:
+        with pytest.raises(ValueError, match="nonce"):
+            EffectContext(ledger={}, turn_salt=SALT, nonce=nonce)
+        with pytest.raises(ValueError, match="nonce"):
+            effect_id(SALT, nonce, ("run",), {"command": RENDERED})
+
+    @pytest.mark.parametrize(
+        "call_id",
+        [
+            "call_1a2b3c4d",
+            ID_PREFIX + "a" * 24,
+            ID_PREFIX + NONCE + "z" * 20,
+            ID_PREFIX + NONCE.upper() + "a" * 20,
+            ID_PREFIX + NONCE + "a" * 21,
+            None,
+        ],
+    )
+    def test_an_id_that_is_not_ours_has_no_nonce(self, call_id: Any) -> None:
+        assert nonce_of(call_id) is None
+
+    @pytest.mark.asyncio
+    async def test_the_pending_call_carries_the_context_nonce(self) -> None:
+        run = await run_ensemble(effect_ensemble(), _context())
+        assert run.context is not None
+        assert [nonce_of(c.id) for c in run.context.pending] == [NONCE]

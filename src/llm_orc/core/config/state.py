@@ -1,6 +1,6 @@
 """Runtime state: where the serve writes (#196).
 
-Artifacts, the turn trace, the script cache and the rendered router
+Artifacts, the turn trace, the model node memo, the script cache and the rendered router
 preset are state, not configuration, and the packaged serving project is
 read-only. They land, in order of precedence:
 
@@ -24,6 +24,7 @@ ARTIFACTS_DIRNAME = "artifacts"
 TRACE_DIRNAME = ".serve-trace"
 CACHE_DIRNAME = "cache"
 PYCACHE_DIRNAME = "pycache"
+MEMO_DIRNAME = "memo"
 
 
 def resolve_state_dir(local_config_dir: Path | None) -> Path:

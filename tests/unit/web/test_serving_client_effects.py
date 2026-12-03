@@ -77,6 +77,7 @@ print(json.dumps({"finish": True, "content": content}))
 _FX_FAIL = "import sys\nsys.exit(1)\n"
 
 _ASK = "check the project"
+NONCE = "0123456789ab"
 _COMMAND = "pytest -q tests"
 
 
@@ -157,8 +158,10 @@ class TestFirstRequest:
         assert call["function"]["name"] == "bash"
         assert json.loads(call["function"]["arguments"])["command"] == _COMMAND
 
-    def test_the_same_history_gives_the_same_id(self, fx_client: TestClient) -> None:
-        assert _first_call(fx_client)["id"] == _first_call(fx_client)["id"]
+    def test_a_first_request_sent_again_gets_a_new_nonce_and_so_a_new_id(
+        self, fx_client: TestClient
+    ) -> None:
+        assert _first_call(fx_client)["id"] != _first_call(fx_client)["id"]
 
     def test_the_same_ask_twice_in_a_session_gives_different_ids(
         self, fx_client: TestClient
@@ -555,7 +558,9 @@ class TestLedger:
             {"role": "tool", "tool_call_id": call_id, "content": long},
         )
         result = (
-            client_effects.build_context(messages, boundary=0).ledger[call_id].result
+            client_effects.build_context(messages, boundary=0, nonce=NONCE)
+            .ledger[call_id]
+            .result
         )
         assert len(result) <= _RUN_OUTPUT_CAP
         assert result.endswith("3 passed in 0.1s")
@@ -572,7 +577,9 @@ class TestLedger:
             },
             {"role": "tool", "tool_call_id": call_id, "content": "  ok\n"},
         )
-        record = client_effects.build_context(messages, boundary=0).ledger[call_id]
+        record = client_effects.build_context(messages, boundary=0, nonce=NONCE).ledger[
+            call_id
+        ]
         assert record.result == "  ok\n"
 
     def test_a_result_before_its_call_is_not_an_answer(self) -> None:
@@ -586,7 +593,9 @@ class TestLedger:
                 "tool_calls": (_bash_call(call_id),),
             },
         )
-        assert client_effects.build_context(messages, boundary=0).ledger == {}
+        assert (
+            client_effects.build_context(messages, boundary=0, nonce=NONCE).ledger == {}
+        )
 
     def test_the_first_of_two_results_for_one_call_is_the_answer(self) -> None:
         call_id = "call_fx" + "2" * 24
@@ -600,7 +609,9 @@ class TestLedger:
             {"role": "tool", "tool_call_id": call_id, "content": "first"},
             {"role": "tool", "tool_call_id": call_id, "content": "second"},
         )
-        record = client_effects.build_context(messages, boundary=0).ledger[call_id]
+        record = client_effects.build_context(messages, boundary=0, nonce=NONCE).ledger[
+            call_id
+        ]
         assert record.result == "first"
 
     def test_only_calls_after_the_turn_boundary_are_answered(self) -> None:
@@ -611,7 +622,7 @@ class TestLedger:
             {"role": "tool", "tool_call_id": old_id, "content": "old"},
             {"role": "user", "content": "two"},
         )
-        context = client_effects.build_context(messages, boundary=3)
+        context = client_effects.build_context(messages, boundary=3, nonce=NONCE)
         assert context.ledger == {}
 
     def test_the_record_carries_the_command_the_client_was_asked_to_run(self) -> None:
@@ -625,7 +636,9 @@ class TestLedger:
             },
             {"role": "tool", "tool_call_id": call_id, "content": "out"},
         )
-        record = client_effects.build_context(messages, boundary=0).ledger[call_id]
+        record = client_effects.build_context(messages, boundary=0, nonce=NONCE).ledger[
+            call_id
+        ]
         assert (record.kind, record.args, record.result) == (
             "run",
             {"command": "pytest -q x"},
@@ -642,7 +655,9 @@ class TestLedger:
                 "tool_calls": (_bash_call(call_id),),
             },
         )
-        assert client_effects.build_context(messages, boundary=0).ledger == {}
+        assert (
+            client_effects.build_context(messages, boundary=0, nonce=NONCE).ledger == {}
+        )
 
     def test_two_identical_asks_have_different_salts(self) -> None:
         messages = _messages(

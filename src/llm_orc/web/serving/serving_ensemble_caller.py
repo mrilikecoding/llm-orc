@@ -1579,10 +1579,12 @@ class ServingEnsembleCaller:
         project_dir: Path,
         ensemble: str = "serving",
         trace_root: Path | None = None,
+        memo_root: Path | None = None,
     ) -> None:
         self._project_dir = Path(project_dir)
         self._ensemble = ensemble
         self._trace_root = trace_root or (self._project_dir / ".serve-trace")
+        self._memo_root = memo_root or self._trace_root.parent / "memo"
         # (path, mtime) -> loaded config: skips the YAML reload (and the
         # rglob fallback walk) on every turn while still picking up live
         # edits to the serving ensemble (issue #93)
@@ -1735,6 +1737,9 @@ class ServingEnsembleCaller:
             yield ContentDelta(content=ack)
             yield Completion(finish_reason="stop")
             return
+        nonce = client_effects.turn_nonce(
+            context.messages, _latest_user_index(context.messages)
+        )
         reject_prefixes = self._emit_reject_prefixes()
         task = _task_from(context.messages)
         # #144 self-read re-entry: a self-read outcome is satisfied
@@ -1757,6 +1762,7 @@ class ServingEnsembleCaller:
                 read_paths=_read_paths_this_turn(context.messages) + list(self_reads),
                 execution_id=hash_identity_for_wire(context.state.identity.value),
                 messages=context.messages,
+                nonce=nonce,
             )
             requested = _self_read_requests(outcome)
             if not requested:
@@ -1782,12 +1788,23 @@ class ServingEnsembleCaller:
         read_paths: list[str] | None = None,
         execution_id: str | None = None,
         messages: Sequence[Any] = (),
+        *,
+        nonce: str | None,
     ) -> dict[str, Any]:
+        if nonce is None:
+            return client_effects.unreadable_turn()
         config = self._load_config()
         executor = ExecutorFactory.create_root_executor(
             project_dir=self._project_dir, execution_id=execution_id
         )
-        turn = client_effects.attach(executor, messages, _latest_user_index(messages))
+        turn = client_effects.attach(
+            executor,
+            messages,
+            _latest_user_index(messages),
+            nonce,
+            self._memo_root,
+            self_read_round,
+        )
         times = TurnNodeTimes(self._trace_root)  # node-times.jsonl, written live
         result = await times.run(
             executor,
