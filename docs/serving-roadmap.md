@@ -370,6 +370,21 @@ computed afterwards. So:
     `/Users/Shared/llm-orc-runs/2026-12-04-edit-battery-comparator/`.
     So on this battery the distance to the comparator is 8 asks of 15,
     and about a factor of eight in time on the asks the serve passes.
+    The smallest hosted model of the same family, run the same way:
+    15 of 15, 11 to 35 s an ask (`run-haiku-1` beside the first). So
+    both ends of that family clear the battery; the serve's 8 misses
+    are kinds of ask it has no working route for, not asks that need a
+    large model. The scorer first read that run's "already there"
+    reply as no (its sentence split broke on the dot in a file name and
+    its negation rule skipped whole sentences); fixed and pinned on the
+    two recorded replies, and the serve's three runs score the same
+    under the fixed rule.
+  - **Agreed with the practitioner (2026-12-04):** comparator rows on
+    this battery come from subagents on the hosted subscription and
+    need no separate go, and they stay rough (no sandbox, the
+    instruction-file confound, a different harness) until the serve is
+    within a turn or two of the comparator. Paid API runs keep their
+    gate.
   - **A shipped-wrong the ladder never showed.** On "rename
     TodoStore.complete to mark_done ... and update every caller,
     including the tests" the serve renamed the method in
