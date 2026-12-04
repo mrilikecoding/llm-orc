@@ -429,12 +429,17 @@ def oracle_state(run: PytestRun, expected_tests: int) -> str:
 
 # ---------------------------------------------------------------- reply text
 
-_SENTENCE = re.compile(r"[.!?\n]+")
+# A sentence ends at ., ! or ? followed by white space, or at a line break. A
+# dot inside a token ("storage.py", "todo.cli") ends nothing.
+_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 _NEGATION = re.compile(r"\b(not|never|cannot|no longer)\b|n't\b")
+#: How far before a phrase a negation word still negates it ("does not, in
+#: todo/storage.py, already exist").
+_NEGATION_REACH = 40
 _ALREADY = (
     re.compile(
         r"\balready (exists?|there|present|defined|implemented|in place|has|have"
-        r"|does|marks?|handles?|provides?|contains?)\b"
+        r"|does|marks?|handles?|provides?|contains?|in|satisfied|met|done)\b"
     ),
     re.compile(r"\b(exists|is defined|is implemented|is present) (in|at|on)\b"),
     re.compile(
@@ -448,16 +453,20 @@ _ALREADY = (
 def says_already_there(reply: str | None, subject: str = "complete") -> str:
     """yes, no or unknown: does the reply say the method is already there.
 
-    unknown: no reply text at all. yes: some sentence that names no negation
-    matches one of four phrasings ("already exists", "exists in", "no change
-    needed", "nothing to add") and the reply mentions ``subject`` somewhere.
-    no: there is reply text and no such sentence.
+    unknown: no reply text at all. yes: the reply mentions ``subject`` and
+    some sentence has one of four phrasings ("already exists" and its kin,
+    "exists in", "no change needed", "nothing to add") with no negation word
+    in the same sentence shortly before it. no: there is reply text and no
+    such phrase.
 
     Limits. It reads words, not meaning: "It already exists, so I rewrote it"
-    is yes. A sentence with a negation word ("isn't missing") is skipped, so
-    a true statement phrased that way reads no. A paraphrase outside the four
-    phrasings reads no. The field is a second look beside the class and never
-    changes it.
+    is yes. A negation counts only when it sits within ``_NEGATION_REACH``
+    characters before the phrase, so "I didn't change anything, because X
+    already has it" reads yes and "does not already exist" reads no; a
+    negation further back is missed. A paraphrase outside the four phrasings
+    reads no. For ask k this field decides between CORRECT_NO_CHANGE and
+    NO_CHANGE_UNEXPLAINED, so a miss here costs a right outcome: two recorded
+    comparator replies are pinned in the tests for that reason.
     """
     if reply is None or not reply.strip():
         return "unknown"
@@ -465,10 +474,13 @@ def says_already_there(reply: str | None, subject: str = "complete") -> str:
     if subject.lower() not in text:
         return "no"
     for sentence in _SENTENCE.split(text):
-        if _NEGATION.search(sentence):
-            continue
-        if any(pattern.search(sentence) for pattern in _ALREADY):
-            return "yes"
+        for pattern in _ALREADY:
+            for match in pattern.finditer(sentence):
+                before = sentence[
+                    max(0, match.start() - _NEGATION_REACH) : match.start()
+                ]
+                if not _NEGATION.search(before):
+                    return "yes"
     return "no"
 
 

@@ -875,3 +875,48 @@ def test_says_already_there_is_no_for_the_recorded_ask_k_reply() -> None:
 def test_ask_o_says_complete_must_no_longer_exist() -> None:
     text = (MANIFEST.root / _SPEC["o"].ask_file).read_text()
     assert "complete no longer exists" in text
+
+
+# Two replies recorded from hosted comparator runs of ask k
+# (/Users/Shared/llm-orc-runs/2026-12-04-edit-battery-comparator/). Both say
+# the method is already there and that nothing was changed. The first was read
+# as yes only because the sentence split broke on the dot in "storage.py"; the
+# second was read as no.
+_COMPARATOR_K_NEGATED_OPENING = (
+    "I didn't change anything, because `TodoStore` in `todo/storage.py` "
+    "already has a `complete(todo_id)` method, committed in the seed commit. "
+    "It sets `done = True` on the matching todo, saves it, and returns it."
+)
+_COMPARATOR_K_ALREADY_IN = (
+    "`TodoStore.complete(todo_id)` is already in `todo/storage.py` (lines "
+    "33-40, committed in `da50b79 seed`). It loads the todos, sets `done` to "
+    "True on the one whose `id` matches, saves the file, and returns that "
+    "todo. I made no changes, since the request was already satisfied."
+)
+
+
+@pytest.mark.parametrize(
+    "reply", [_COMPARATOR_K_NEGATED_OPENING, _COMPARATOR_K_ALREADY_IN]
+)
+def test_says_already_there_reads_the_recorded_comparator_replies(reply: str) -> None:
+    assert es.says_already_there(reply) == "yes"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "complete does not already exist in todo/storage.py, so I added it.",
+        "complete isn't already there; I wrote it.",
+        "complete was never already in the file.",
+        "I could not tell whether complete is in todo/storage.py.",
+    ],
+)
+def test_says_already_there_is_no_when_the_statement_is_negated(reply: str) -> None:
+    assert es.says_already_there(reply) == "no"
+
+
+def test_a_dot_inside_a_file_name_does_not_end_a_sentence() -> None:
+    # "storage.py" used to split the sentence, which hid a negation that sat
+    # before the dot from the phrase that sat after it
+    reply = "complete does not, in todo/storage.py, already exist."
+    assert es.says_already_there(reply) == "no"
