@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks.agentic_serving import edit_score as es
+from benchmarks.agentic_serving.tests import edit_battery_once as once
 
 DATA = Path(__file__).parent / "edit_battery_data"
 MANIFEST = es.load_manifest()
@@ -62,15 +63,25 @@ def _verdict(ask: str, name: str | None) -> tuple[str, str]:
         return state, es.suite_state(es.run_pytest_in_copy(ws, timeout=_TIMEOUT))
 
 
-@pytest.fixture(scope="module")
-def verdicts() -> dict[tuple[str, str | None], tuple[str, str]]:
+def _run_all() -> list[list[str | None]]:
     jobs: list[tuple[str, str | None]] = []
     for ask in ASKS:
         jobs.append((ask, None))
         jobs += [(ask, n) for p in ("ref", "alt-", "wrong-") for n in _patches(ask, p)]
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda job: _verdict(*job), jobs))
-    return dict(zip(jobs, results, strict=True))
+    return [[a, n, *r] for (a, n), r in zip(jobs, results, strict=True)]
+
+
+@pytest.fixture(scope="module")
+def verdicts(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[tuple[str, str | None], tuple[str, str]]:
+    # Once per test session, not once per xdist worker.
+    rows = once.shared_result(
+        once.session_dir(tmp_path_factory), "edit-battery-oracle-verdicts", _run_all
+    )
+    return {(r[0], r[1]): (str(r[2]), str(r[3])) for r in rows}
 
 
 @pytest.mark.parametrize("ask", [a for a in ASKS if a != "k"])

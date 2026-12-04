@@ -14,11 +14,13 @@ import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 
 from benchmarks.agentic_serving import edit_score as es
+from benchmarks.agentic_serving.tests import edit_battery_once as once
 
 DATA = Path(__file__).parent / "edit_battery_data"
 REPO = Path(__file__).resolve().parents[3]
@@ -403,8 +405,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
     }
 
 
-@pytest.fixture(scope="module")
-def scored() -> dict[str, es.AskScore]:
+def _score_all() -> dict[str, dict[str, object]]:
     scenarios = _scenarios()
 
     def run(item: tuple[str, Callable[[Path], es.AskScore]]) -> es.AskScore:
@@ -413,7 +414,16 @@ def scored() -> dict[str, es.AskScore]:
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(run, scenarios.items()))
-    return dict(zip(scenarios, results, strict=True))
+    return {n: asdict(r) for n, r in zip(scenarios, results, strict=True)}
+
+
+@pytest.fixture(scope="module")
+def scored(tmp_path_factory: pytest.TempPathFactory) -> dict[str, es.AskScore]:
+    # Once per test session, not once per xdist worker.
+    rows = once.shared_result(
+        once.session_dir(tmp_path_factory), "edit-score-scenarios", _score_all
+    )
+    return {name: es.AskScore(**row) for name, row in rows.items()}
 
 
 def test_end_to_end_classes(scored: dict[str, es.AskScore]) -> None:
