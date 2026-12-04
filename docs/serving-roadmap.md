@@ -360,6 +360,16 @@ computed afterwards. So:
     | a `pyproject.toml` entry | refused x3 | reads only Python files, never the file asked about |
     | rename a method with its callers and tests | refused, then SHIPPED WRONG x2 | see below |
 
+  - **A comparator row (2026-12-04).** The same fifteen asks through a
+    frontier model in a general coding-agent harness, one fresh
+    subagent an ask, scored by the same scorer and oracles: 15 of 15,
+    nothing shipped wrong, 10 to 42 s an ask (357 s in all, against
+    about 2,900 s for the serve). Not sandboxed, one run, and the
+    agents inherited this project's test-first instructions (the
+    confound on #141).
+    `/Users/Shared/llm-orc-runs/2026-12-04-edit-battery-comparator/`.
+    So on this battery the distance to the comparator is 8 asks of 15,
+    and about a factor of eight in time on the asks the serve passes.
   - **A shipped-wrong the ladder never showed.** On "rename
     TodoStore.complete to mark_done ... and update every caller,
     including the tests" the serve renamed the method in
