@@ -378,6 +378,58 @@ computed afterwards. So:
   - Limits: one small repository in one domain, Python, single-turn
     asks, small files. Not yet in it: a large file, an ask that names
     no file, a run-heavy task, a follow-up in the same session.
+- **The order of work the battery set (practitioner agreed
+  2026-12-04).** Each change gets a battery run after it.
+  1. An edit that passes its own round and breaks an existing test is
+     written, and the reply says which existing test now fails
+     (branch `fix/edit-existing-tests`, in rework). The first version
+     refused; review showed that refuses any behavior change a test
+     pins, and that the retry then steers the rename toward keeping
+     the old name, which contradicts the ask. Known bounds: only the
+     target's own test file is run; the listing is capped at 50 paths,
+     so on a repository with more Python files than that the check does
+     not run.
+  2. A round that delivers several files, first for an ask that names
+     them (design, replay and slices:
+     `docs/plans/2026-12-03-multi-file-round/README.md`). The replay
+     showed the code-writer already writes one labelled block per file
+     and the serve's extraction joins them; split by label and gated
+     together, the two-file ask's recorded first draws are accepted 3
+     of 3 with no wrong accept. Write effects are not needed for it.
+  3. Then the target's test file joins the set when a change breaks it
+     (what the rename needs), then a seat that proposes the files when
+     the ask names none.
+  4. Deferred: two decisions that need a closed-form seat, below.
+- **Parked 2026-12-04, not merged: `fix/already-there-and-test-target`**
+  (plan notes on the branch). Both halves read the user's meaning out
+  of the ask's words, and review stopped both:
+  - "Already there": when the candidate equals the file and the round's
+    tests pass, the reply said the asked-for name is already in the
+    file. Driven through the real chain it said so for a refactor ask,
+    "add a retry to complete(...)", "make complete() also log", a
+    method asked for in another class, and an edit-plus-tests ask whose
+    tests half was dropped. Today's reply ("the build left storage.py
+    exactly as it was") is true and stays.
+  - A fix ask that names a failing test: the route worked for the
+    battery's ask, but it widened the fix-verb reading for every ask
+    ("Add remove... Add tests for it... Fix anything that breaks." lost
+    its method and shipped only tests), rewrote the source when the ask
+    said to fix the test, and triggered on punctuation.
+  - What they need instead, each measured at the seat level first with
+    the reviewer's asks as the oracle: a seat that fills a closed form
+    ({fix the code, change the test, write new tests} for an ask that
+    names a test file and no source file; yes or no to "the file
+    already does what was asked" after a round that changes nothing and
+    passes), with deterministic checks around it. The ruff targets
+    seat is the pattern.
+- **Two gate weaknesses the replay showed, in the serve as it is**
+  (recorded on #84 and #85, not fixed): the gate runs the candidate and
+  the round's tests in one namespace, so a test with missing imports
+  can pass on names the candidate imports, and the verdict depends on
+  which file is treated as the solution; generated tests can write
+  fixed paths under the machine's temp directory, because the gate's
+  children get a private working directory and no private temp
+  directory, and a leftover file changed one recorded verdict.
 - A seat bake-off (practitioner agreed 2026-12-02): purpose-trained
   models against the current seats on the recorded inputs, judged by
   the edit-shapes oracles. Test-writer: ReasonFlux-Coder 7B or 14B
@@ -454,6 +506,15 @@ Beyond Doctrine and the Operating notes; the stories are in the
   was tried three times on run asks and did not converge. Either reuse
   main's reading unchanged, or use a model seat that fills a closed
   form backed by a deterministic validator.
+  It was tried twice more on 2026-12-04 (an "already there" reply and a
+  fix route for an ask that names a test) and both were stopped in
+  review the same way. So a brief for a route or a reply that depends
+  on what the ask means specifies the closed-form seat from the start,
+  and its first step is a seat-level measurement on asks written to
+  break it. Parity tests cover only asks someone wrote down.
+- Run at most two test-heavy agents at once. Four at a time on
+  2026-12-04 took reviews from ten minutes to over thirty and the three
+  serving test directories from five minutes to ten.
 - A free-text channel from code under test to the wire cannot be made
   safe by filtering; use a closed form (fixed kinds plus tokens from a
   strict alphabet).
