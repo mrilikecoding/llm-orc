@@ -335,6 +335,49 @@ computed afterwards. So:
     the tests are what failed. On the ladder it is worth about a
     quarter of a turn; the ladder has two edit asks, so its rate says
     little about a battery of edits.
+- **Done 2026-12-03, on main (`61b88dfe`): the edit battery, version
+  0.** Fifteen independent single-turn asks on the probe's `todo`
+  package (the workspace is reset to the seed before each ask), each
+  judged by a hidden test that is never in the workspace, scored into
+  closed classes (`benchmarks/agentic_serving/edit_battery.sh`,
+  `edit_score.py`, how to run in that directory's README). Each oracle
+  was validated against a reference, the untouched seed, wrong
+  solutions and alternate correct ones; two independent review rounds
+  found three wrong solutions that scored correct and two correct ones
+  that scored wrong, all fixed. About 50 minutes a run.
+  - **Three runs on main `4c5da80b`** (real client, local seats;
+    `/Users/Shared/llm-orc-runs/2026-12-03-edit-battery/`): 7 of 15 in
+    every run, the same seven.
+
+    | kind of ask | runs 1, 2, 3 | what happened |
+    |---|---|---|
+    | add a method; the probe's `remove`; change a method's behavior; an optional parameter; an edit plus tests; a new module with tests; a refactor | correct, 21 of 21 | about two minutes each |
+    | fix a planted bug that has a failing test | refused x3 | 35 s, no tool call: the ask names the test, not a file |
+    | add a CLI command | refused x3 | "tests did not pass" (the probe's ask 3) |
+    | a change across two files; across three (the probe's ask 6) | refused x3 each | "tests did not pass" |
+    | something that already exists | no change x3 | "the build left storage.py exactly as it was, so there is no change to accept" |
+    | a README section | refused x3 | no tool call; a gated build is run for a markdown edit |
+    | a `pyproject.toml` entry | refused x3 | reads only Python files, never the file asked about |
+    | rename a method with its callers and tests | refused, then SHIPPED WRONG x2 | see below |
+
+  - **A shipped-wrong the ladder never showed.** On "rename
+    TodoStore.complete to mark_done ... and update every caller,
+    including the tests" the serve renamed the method in
+    `todo/storage.py`, never read `tests/test_storage.py`, and replied
+    "Wrote todo/storage.py." The repository's own suite is red after
+    the turn (the test still calls `complete`). 2 of 2 on the final
+    wording. The gate accepted an edit without running the existing
+    tests that use the changed file, and the reply does not say so.
+  - **What it shows.** One shape works: an edit or an addition inside
+    one Python file. Every other kind fails the same way every run, so
+    these are not sampling misses. Seven kinds share one reply a user
+    cannot act on ("Another round needed: tests did not pass"), over
+    at least four causes: the right file is never opened; the change
+    spans files; the test-writer miscalls the CLI; "already there" is
+    treated as a failed build.
+  - Limits: one small repository in one domain, Python, single-turn
+    asks, small files. Not yet in it: a large file, an ask that names
+    no file, a run-heavy task, a follow-up in the same session.
 - A seat bake-off (practitioner agreed 2026-12-02): purpose-trained
   models against the current seats on the recorded inputs, judged by
   the edit-shapes oracles. Test-writer: ReasonFlux-Coder 7B or 14B
