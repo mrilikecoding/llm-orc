@@ -1,7 +1,7 @@
 # A round that delivers several files
 
-Status: design, not built. The option below is a recommendation waiting
-on the practitioner. Groundwork: a read of the code and of the edit
+Status: design, not built. Slice 0 (a replay) is done. The option below
+is a recommendation waiting on the practitioner. Groundwork: a read of the code and of the edit
 battery's records (2026-12-03), no model calls.
 
 ## The failure
@@ -106,6 +106,50 @@ the smaller.
 3. **Ask j: no file named.** A seat proposes the files as a closed form,
    each path required to be in the complete listing and read in full,
    the pattern `command_resolve.py` uses for ruff targets.
+
+## Slice 0 result (2026-12-04, no model calls)
+
+Twelve recorded rounds of asks i and j, split by label and replayed
+through the real gate code with the files overlaid
+(`/Users/Shared/llm-orc-runs/2026-12-04-multi-file-replay/RESULTS.md`,
+spike on `spike/multi-file-replay`).
+
+- **Ask i converts on plumbing alone.** All six split replies pass the
+  battery's hidden oracle. The gate accepts 4 of 6, all three first
+  draws, with no wrong accept; the two refusals are faults of the
+  recorded tests. Label forms seen in 29 blocks: a heading with the
+  path or the bare file name in backticks (17), a first-line `# path`
+  comment (7), a bold line (2), none (3, one reply).
+- **Ask j does not.** The replies are mostly fragments, the record has
+  no usable file set, and a whole test file the model wrote dropped the
+  three seed tests. It needs slices 2 and 3.
+- **The judge matters, and today's is fragile.** The gate's runner
+  executes the candidate and the tests in one namespace, so names the
+  solution file imports leak into the tests:
+
+  | judge, on ask i's six rounds | accepted, all correct | refused, all correct |
+  |---|---|---|
+  | today's runner, `storage.py` as the solution file | 4 | 2 |
+  | today's runner, `cli.py` as the solution file | 2 | 4 |
+  | the whole-file run under real pytest | 1 | 5 |
+
+  Three rounds pass only through a leaked `Path` or `json`; under real
+  pytest they fail with a NameError in the tests, though the code is
+  right. The serve's existing import repair did not change that in the
+  replay.
+- **Found on the way, in the serve as it is:** generated tests can write
+  fixed paths under the machine's temp directory, because the gate runs
+  its children with an empty environment and a private working
+  directory but no private temp directory. One recorded round read as
+  refused, and as accepted once the leftover file was removed.
+
+**So slice 1 keeps today's judge**: the first file the ask names is the
+solution file, as the single-file rule already has it, and the other
+files of the set are overlaid. That converts ask i on the recordings
+and changes nothing for single-file turns. Moving the gate to real
+pytest is separate work: it needs the import repair to cover the names
+the tests use, shown first on these recorded rounds, and it changes
+the fail-on-prior rule (per-test children and one code string today).
 
 ## Not settled
 
