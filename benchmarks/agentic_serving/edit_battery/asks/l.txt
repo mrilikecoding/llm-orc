@@ -1,0 +1,1 @@
+In todo/storage.py, extract the loop in TodoStore.complete that looks a todo up by id into a private method _find(self, todos, todo_id). It returns the todo with that id from the list todos and raises KeyError(todo_id) if there is none. Use _find in complete. Behavior must not change.

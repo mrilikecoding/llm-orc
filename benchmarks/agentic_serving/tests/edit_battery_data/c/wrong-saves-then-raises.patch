@@ -1,0 +1,13 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..5cf8eed 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -25,6 +25,8 @@ class TodoStore:
+         todo = {"id": len(todos) + 1, "text": text, "done": False}
+         todos.append(todo)
+         self._save(todos)
++        if not text.strip():
++            raise ValueError("empty")
+         return todo
+ 
+     def list(self) -> list[dict]:

@@ -1,0 +1,11 @@
+diff --git a/COMMANDS.md b/COMMANDS.md
+new file mode 100644
+index 0000000..e4fff88
+--- /dev/null
++++ b/COMMANDS.md
+@@ -0,0 +1,5 @@
++
++## Commands
++
++- `add` adds a todo
++- `list` shows every todo

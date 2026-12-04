@@ -1,0 +1,16 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 5d0f0f6..4f1ea94 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -1,8 +1,10 @@
+ [project]
+ name = "todo-cli"
+ version = "0.1.0"
+-requires-python = ">=3.11"
+ 
+ [tool.pytest.ini_options]
+ testpaths = ["tests"]
+ pythonpath = ["."]
++
++[project.scripts]
++todo = "todo.cli:main"

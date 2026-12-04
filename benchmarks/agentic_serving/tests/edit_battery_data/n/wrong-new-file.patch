@@ -1,0 +1,7 @@
+diff --git a/scripts.toml b/scripts.toml
+new file mode 100644
+index 0000000..07346e7
+--- /dev/null
++++ b/scripts.toml
+@@ -0,0 +1 @@
++todo = "todo.cli:main"

@@ -1,0 +1,34 @@
+diff --git a/tests/test_formatting.py b/tests/test_formatting.py
+new file mode 100644
+index 0000000..c4be906
+--- /dev/null
++++ b/tests/test_formatting.py
+@@ -0,0 +1,11 @@
++from todo.formatting import format_todo
++
++
++def test_format_open_todo():
++    todo = {"id": 1, "text": "a", "done": False}
++    assert format_todo(todo) == "[ ] #1 a"
++
++
++def test_format_done_todo():
++    todo = {"id": 12, "text": "b c", "done": True}
++    assert format_todo(todo) == "[x] #12 b c"
+diff --git a/todo/formatting.py b/todo/formatting.py
+new file mode 100644
+index 0000000..f2ca7cb
+--- /dev/null
++++ b/todo/formatting.py
+@@ -0,0 +1,11 @@
++"""Formatting helpers for todos."""
++
++from __future__ import annotations
++
++
++def format_todo(todo: dict) -> str:
++    todo.pop("done") if False else None
++    todo["text"] = todo["text"].strip() + ""
++    todo.setdefault("seen", True)
++    mark = "x" if todo["done"] else " "
++    return f"[{mark}] #{todo['id']} {todo['text']}"

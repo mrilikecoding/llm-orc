@@ -76,7 +76,14 @@ target-version = "py311"
 # tests/fixtures/outcome_probes/.llm-orc/scripts are subprocess probe scripts
 # copied verbatim from a captured review session (fail-closed-composition
 # addendum) — fixture data the executor pin test runs, not maintained source.
-extend-exclude = ["docs/plans", "tests/fixtures/outcome_probes/.llm-orc/scripts"]
+# benchmarks/agentic_serving/edit_battery/seed_a is the edit battery's seed
+# repository: fixture data that a model is asked to edit, so it is kept as it
+# was handed over and not held to project lint.
+extend-exclude = [
+    "docs/plans",
+    "tests/fixtures/outcome_probes/.llm-orc/scripts",
+    "benchmarks/agentic_serving/edit_battery/seed_a",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "PT", "C90"]
@@ -87,6 +94,7 @@ max-complexity = 10
 [tool.mypy]
 python_version = "3.11"
 strict = true
+exclude = ["benchmarks/agentic_serving/edit_battery/seed_a/"]
 warn_return_any = true
 warn_unused_configs = true
 

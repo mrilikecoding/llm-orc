@@ -1,0 +1,13 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..e81867f 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -30,7 +30,7 @@ class TodoStore:
+     def list(self) -> list[dict]:
+         return self._load()
+ 
+-    def complete(self, todo_id: int) -> dict:
++    def mark_done(self, todo_id: int) -> dict:
+         todos = self._load()
+         for todo in todos:
+             if todo["id"] == todo_id:

@@ -1,0 +1,22 @@
+diff --git a/tests/test_formatting.py b/tests/test_formatting.py
+new file mode 100644
+index 0000000..69a2822
+--- /dev/null
++++ b/tests/test_formatting.py
+@@ -0,0 +1,2 @@
++def test_nothing():
++    assert True
+diff --git a/todo/formatting.py b/todo/formatting.py
+new file mode 100644
+index 0000000..5802a6e
+--- /dev/null
++++ b/todo/formatting.py
+@@ -0,0 +1,8 @@
++"""Formatting helpers for todos."""
++
++from __future__ import annotations
++
++
++def format_todo(todo: dict) -> str:
++    mark = "x" if todo["done"] else " "
++    return f"[{mark}] #{todo['id']} {todo['text']}"

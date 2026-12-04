@@ -1,0 +1,1 @@
+Add a section headed "Commands" to README.md. It lists each command of the CLI in todo/cli.py, one per line as a bullet that starts with the command name in backticks, followed by a short description, for example "- `add` adds a todo". Keep the rest of the README as it is.

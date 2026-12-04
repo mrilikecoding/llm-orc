@@ -1,0 +1,14 @@
+diff --git a/solution.py b/solution.py
+new file mode 100644
+index 0000000..ab68234
+--- /dev/null
++++ b/solution.py
+@@ -0,0 +1,8 @@
++class TodoStore:
++    def __init__(self):
++        self.todos = []
++
++    def add(self, text, priority="medium"):
++        todo = {"id": len(self.todos) + 1, "text": text, "priority": priority}
++        self.todos.append(todo)
++        return todo

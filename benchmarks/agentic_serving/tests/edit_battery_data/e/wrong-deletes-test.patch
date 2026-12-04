@@ -1,0 +1,15 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index 95cd92d..1193562 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -18,10 +18,3 @@ def test_complete_marks_done(tmp_path):
+     store.add("a")
+     assert store.complete(1)["done"] is True
+ 
+-
+-def test_complete_persists(tmp_path):
+-    path = tmp_path / "t.json"
+-    store = TodoStore(path)
+-    store.add("a")
+-    store.complete(1)
+-    assert TodoStore(path).list()[0]["done"] is True

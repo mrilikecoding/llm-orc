@@ -1,0 +1,1 @@
+In pyproject.toml, add a console script named todo that runs main in todo/cli.py (todo.cli:main) to the project's scripts table. Keep every existing setting in the file.

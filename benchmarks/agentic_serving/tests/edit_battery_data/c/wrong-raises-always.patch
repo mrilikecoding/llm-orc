@@ -1,0 +1,12 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..ff7115e 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -21,6 +21,7 @@ class TodoStore:
+         self.path.write_text(json.dumps(todos, indent=2), encoding="utf-8")
+ 
+     def add(self, text: str) -> dict:
++        raise ValueError("text must not be empty")
+         todos = self._load()
+         todo = {"id": len(todos) + 1, "text": text, "done": False}
+         todos.append(todo)

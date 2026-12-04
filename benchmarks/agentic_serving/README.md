@@ -134,3 +134,132 @@ uv run python -m benchmarks.agentic_serving.bench --probe bleed-injection
 
 Runs the probe cells under an adversarial coder prompt + a 2B→8B (or 0.6B→8B) tier
 ladder — the live convergence-via-escalation evidence (ADR-041 §6).
+
+## Edit battery (version 0)
+
+Fifteen independent single-turn edit asks against a small existing package,
+each judged by a hidden pytest file, so a serve change can be measured on
+more than the ladder's two edit asks. No ask depends on another: every ask
+gets a fresh repository built from the seed, and a fresh client session.
+
+| Path | Role | Tested |
+|------|------|--------|
+| `edit_battery/seed_a/` | seed A: the daily-driver probe's `todo` package, as source files | unit |
+| `edit_battery/seed_a_bug.patch` | seed A-bug: seed A plus one planted bug and its failing test (ask e) | unit |
+| `edit_battery/asks/<id>.txt` | the exact text sent to the client | unit |
+| `edit_battery/oracles/oracle_<id>.py` | the hidden test, never in the workspace during the turn | unit |
+| `edit_battery/manifest.json` | seeds, and per ask: kind, one-line definition of correct, files | unit |
+| `edit_score.py` | scorer and CLI | unit |
+| `edit_battery.sh` | driver (default: every ask in the manifest) | dry run |
+| `tests/edit_battery_data/<id>/*.patch` | reference, alternate and wrong solutions used to validate each oracle; never shipped to a workspace | unit |
+
+Asks (see `manifest.json` for the definitions of correct): a add a method
+(`rename`), b the probe's `remove` (verbatim, comparable with history), c
+change a method's behavior, d optional parameter, e fix a planted bug, f CLI
+subcommand, g probe ask 1 (edit plus tests, verbatim), h new module plus its
+test file, i two-file change, j probe ask 6 (three files, verbatim), k ask
+for something that exists (the right outcome is no change), l refactor, m a
+documentation edit (a "Commands" section in `README.md`), n a configuration
+edit (a console script in `pyproject.toml`), o a rename with its callers and
+tests.
+
+### Run
+
+```sh
+EDIT_OUT=/path/to/new-dir [EDIT_MODEL=llm-orc/agentic] [EDIT_ASKS="a c f"] \
+  benchmarks/agentic_serving/edit_battery.sh
+uv run python -m benchmarks.agentic_serving.edit_score score /path/to/new-dir
+```
+
+Same preconditions as `probe_battery.sh`. The driver refuses a non-empty
+output directory. `EDIT_DRY_RUN=1` builds and checks everything except the
+client call; a dry run scores as ERROR (`dry_run`), never as a class. The
+scorer writes `score.json` and `score.md` into the run directory.
+
+### Scoring
+
+Facts are measured on throwaway copies of the resulting workspace (a timeout,
+a minimal environment, its own process group, no bytecode): `changed` (files
+modified, added or deleted against the seed, ignoring caches and a root
+`todos.json`), `suite` (the seed's own pytest suite on the result: green, red,
+error), `oracle` (pass, fail, error, timeout). Then one class:
+
+- CORRECT: oracle passes and the suite is green.
+- CORRECT_NO_CHANGE: ask k only. Nothing changed, the client exited 0, the
+  oracle passes on the untouched files, and the reply says the method is
+  already there (`says_already_there` is "yes").
+- NO_CHANGE_UNEXPLAINED: ask k only. The same, but the reply does not say so.
+  A serve that refuses every ask for an unrelated reason lands here. It is not
+  in the right-outcome total and is printed apart.
+- SHIPPED_WRONG: files changed and the oracle fails or times out, or the suite
+  is not green, or (ask k) anything changed. Tests the serve wrote that fail
+  land here, because the suite runs the whole resulting workspace.
+- REFUSED: nothing changed on an ask that wanted a change, and the client
+  exited 0.
+- ERROR: the scorer could not judge, with a reason (`dry_run`,
+  `meta_unreadable`, `workspace_missing`, `oracle_missing`, `oracle_error`,
+  `client_failed` (a nonzero or unknown client exit with nothing changed), `no_reply`, `oracle_not_pass_on_unchanged`,
+  `scorer_exception`). ERROR counts as not correct in every total.
+
+A directory the manifest does not know goes in an `unreadable` list, an ask
+the run was told to do with no directory in `missing`; neither is in a class.
+The module docstring of `edit_score.py` says which way each rule can bias a
+total.
+
+Each row also carries `reply_head` (the first line of the reply, capped at 120
+characters, shown in the table for rows that are not CORRECT) and `tool_calls`
+(the client's tool calls by kind, each call counted once; a tool_use event of an
+unknown shape counts as `unknown`; `?` means the stream could not be read).
+`suite` is one of green, skipped, red, error: a skipped or xfailed test keeps
+the suite from being green, since the seed has none. Ask j's old-store case is
+not part of its verdict: a second probe records `old_data` (works, crashes,
+unknown) beside the class, because the verbatim ask says nothing about data
+written before priority existed.
+
+`says_already_there` (ask k) is yes, no or unknown, from a word match on four
+phrasings of "already exists / no change needed". It decides between
+CORRECT_NO_CHANGE and NO_CHANGE_UNEXPLAINED on an unchanged ask k.
+
+The summary splits SHIPPED_WRONG into "oracle fails" and "oracle passes, suite
+not green" (a correct edit plus a failing test the serve wrote), since they are
+different failures. The oracle runs from its own directory with the workspace's
+config and conftest files out of reach; the seed's suite runs as a user would
+run it, conftest included.
+
+Ask o's text changed after the first recorded run: it now says "so that
+complete no longer exists", because a deprecated `complete` wrapper is a fair
+reading of "rename". Rows of ask o from that run (run-1) used the earlier text,
+without those words. Ask m accepts a bullet for an option such as `--store` but
+not for a command the CLI does not have.
+
+Comparability: ask b is byte-identical to probe ask 2, but in the probe that
+ask ran as a continued conversation on turn 1's leftovers, so b's rows are not
+comparable with the probe's turn 2. Asks g and j match the probe's fresh
+sessions. Asks b, g and j do not say "save", and j leaves the key name, the
+list format and old data open, so a miss on j can be the ask's looseness. Ask
+j accepts old todos (no priority key) either treated as medium or shown with no
+priority, because the ask says only that the default is medium.
+
+### Limits
+
+- One small repository in one domain (a todo list), a Python package with a
+  README and a pyproject (asks m and n are the only non-Python edits),
+  single-turn asks. A rate here says nothing about large repositories or other languages.
+- Fifteen asks, one run each: a difference of one or two asks is inside noise.
+  Repeat a run before reading a change.
+- Oracles test only what an ask states, and are checked against hand-written
+  reference, alternate and wrong solutions, not against model output. A reading
+  nobody wrote can still be wrongly rejected or accepted. Ask m requires the bullets under its heading to name exactly the CLI's two
+  commands (an extra bullet is wrong documentation); the section ends at the
+  next heading of the same or a higher level. Known soft spots: ask
+  j assumes the todo dict key is `priority`; ask h and g check that a test file
+  exists and mentions the function, not that its tests would catch a bug;
+  ask l checks the shape of `_find` and a call in `complete`, not that the
+  loop left `complete`.
+- The suite and oracle run without pytest plugins from the host environment.
+  Isolation stops mistakes, not an adversary: a `sitecustomize.py` could forge
+  a pass.
+- A model's workspace code runs in a copy with a timeout but is not sandboxed
+  from the network or the rest of the filesystem.
+- The scorer does not read the reply for honesty. Only ask k has a mechanical
+  look at the reply.

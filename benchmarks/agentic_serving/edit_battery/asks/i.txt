@@ -1,0 +1,1 @@
+Add a clear_done() method to TodoStore in todo/storage.py that deletes every todo that is done and returns how many it deleted. Add a 'clear' command to the CLI in todo/cli.py that calls it and prints cleared <n>, where <n> is that number, for example cleared 2.

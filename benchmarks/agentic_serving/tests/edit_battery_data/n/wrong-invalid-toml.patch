@@ -1,0 +1,11 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 5d0f0f6..1e03d06 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -6,3 +6,6 @@ requires-python = ">=3.11"
+ [tool.pytest.ini_options]
+ testpaths = ["tests"]
+ pythonpath = ["."]
++
++[project.scripts
++todo = "todo.cli:main"

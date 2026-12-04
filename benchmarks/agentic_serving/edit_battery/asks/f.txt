@@ -1,0 +1,1 @@
+Add a 'done' command to the CLI in todo/cli.py. It takes a todo id as an integer argument and marks that todo complete using TodoStore.complete. main returns 0 on success, and returns 1 if there is no todo with that id.

@@ -1,0 +1,31 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index f069993..c7e337b 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -17,3 +17,11 @@ def test_complete_marks_done(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+     store.add("a")
+     assert store.complete(1)["done"] is True
++
++
++def test_remove_deletes(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    store.add("a")
++    store.add("b")
++    store.remove(1)
++    assert [t["text"] for t in store.list()] == ["b"]
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..d5bab8d 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,10 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def remove(self, todo_id: int) -> None:
++        todos = self._load()
++        if not 1 <= todo_id <= len(todos):
++            raise KeyError(todo_id)
++        del todos[todo_id - 1]
++        self._save(todos)

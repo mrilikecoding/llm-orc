@@ -1,0 +1,33 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index f069993..1629012 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -13,7 +13,7 @@ def test_list_returns_added_todos(tmp_path):
+     assert [t["text"] for t in store.list()] == ["a"]
+ 
+ 
+-def test_complete_marks_done(tmp_path):
++def test_mark_done_marks_done(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+     store.add("a")
+-    assert store.complete(1)["done"] is True
++    assert store.mark_done(1)["done"] is True
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..f7a7e98 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -30,7 +30,7 @@ class TodoStore:
+     def list(self) -> list[dict]:
+         return self._load()
+ 
+-    def complete(self, todo_id: int) -> dict:
++    def mark_done(self, todo_id: int) -> dict:
+         todos = self._load()
+         for todo in todos:
+             if todo["id"] == todo_id:
+@@ -38,3 +38,5 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    complete = mark_done

@@ -1,0 +1,18 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..fc1b92e 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -20,7 +20,13 @@ class TodoStore:
+     def _save(self, todos: list[dict]) -> None:
+         self.path.write_text(json.dumps(todos, indent=2), encoding="utf-8")
+ 
++    @staticmethod
++    def _check_text(text: str) -> None:
++        if not text or text.isspace():
++            raise ValueError(text)
++
+     def add(self, text: str) -> dict:
++        self._check_text(text)
+         todos = self._load()
+         todo = {"id": len(todos) + 1, "text": text, "done": False}
+         todos.append(todo)

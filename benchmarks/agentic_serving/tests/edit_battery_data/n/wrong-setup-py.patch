@@ -1,0 +1,9 @@
+diff --git a/setup.py b/setup.py
+new file mode 100644
+index 0000000..f2da14f
+--- /dev/null
++++ b/setup.py
+@@ -0,0 +1,3 @@
++from setuptools import setup
++
++setup(entry_points={"console_scripts": ["todo=todo.cli:main"]})

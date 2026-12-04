@@ -1,0 +1,58 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index f069993..8bd133a 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -17,3 +17,8 @@ def test_complete_marks_done(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+     store.add("a")
+     assert store.complete(1)["done"] is True
++
++
++def test_priority_default(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    assert store.add("a")["priority"] == "medium"
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..708ff8e 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -14,6 +14,7 @@ def build_parser() -> argparse.ArgumentParser:
+     sub = parser.add_subparsers(dest="command", required=True)
+     add = sub.add_parser("add")
+     add.add_argument("text")
++    add.add_argument("--priority", "-p", default="medium", choices=["low", "medium", "high"])
+     sub.add_parser("list")
+     return parser
+ 
+@@ -22,12 +23,12 @@ def main(argv: list[str] | None = None) -> int:
+     args = build_parser().parse_args(argv)
+     store = TodoStore(args.store)
+     if args.command == "add":
+-        todo = store.add(args.text)
++        todo = store.add(args.text, priority=args.priority)
+         print(f"added #{todo['id']}: {todo['text']}")
+     elif args.command == "list":
+         for todo in store.list():
+             mark = "x" if todo["done"] else " "
+-            print(f"[{mark}] #{todo['id']} {todo['text']}")
++            print(f"[{mark}] #{todo['id']} {todo['text']} ({todo['priority']})")
+     return 0
+ 
+ 
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..94dadd5 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -20,9 +20,11 @@ class TodoStore:
+     def _save(self, todos: list[dict]) -> None:
+         self.path.write_text(json.dumps(todos, indent=2), encoding="utf-8")
+ 
+-    def add(self, text: str) -> dict:
++    def add(self, text: str, priority: str = "medium") -> dict:
++        if priority not in ("low", "medium", "high"):
++            raise ValueError(priority)
+         todos = self._load()
+-        todo = {"id": len(todos) + 1, "text": text, "done": False}
++        todo = {"id": len(todos) + 1, "text": text, "done": False, "priority": priority}
+         todos.append(todo)
+         self._save(todos)
+         return todo

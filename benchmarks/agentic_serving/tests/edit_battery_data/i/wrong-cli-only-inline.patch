@@ -1,0 +1,22 @@
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..c6aa109 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -15,6 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
+     add = sub.add_parser("add")
+     add.add_argument("text")
+     sub.add_parser("list")
++    sub.add_parser("clear")
+     return parser
+ 
+ 
+@@ -28,6 +29,9 @@ def main(argv: list[str] | None = None) -> int:
+         for todo in store.list():
+             mark = "x" if todo["done"] else " "
+             print(f"[{mark}] #{todo['id']} {todo['text']}")
++    elif args.command == "clear":
++        todos = store.list()
++        print(f"cleared {sum(1 for t in todos if t['done'])}")
+     return 0
+ 
+ 

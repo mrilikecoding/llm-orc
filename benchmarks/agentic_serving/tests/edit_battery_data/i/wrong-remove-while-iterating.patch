@@ -1,0 +1,39 @@
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..1fcc80f 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -15,6 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
+     add = sub.add_parser("add")
+     add.add_argument("text")
+     sub.add_parser("list")
++    sub.add_parser("clear")
+     return parser
+ 
+ 
+@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
+         for todo in store.list():
+             mark = "x" if todo["done"] else " "
+             print(f"[{mark}] #{todo['id']} {todo['text']}")
++    elif args.command == "clear":
++        print(f"cleared {store.clear_done()}")
+     return 0
+ 
+ 
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..1419ad5 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,13 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def clear_done(self) -> int:
++        todos = self._load()
++        count = 0
++        for todo in todos:
++            if todo["done"]:
++                todos.remove(todo)
++                count += 1
++        self._save(todos)
++        return count

@@ -1,0 +1,23 @@
+diff --git a/README.md b/README.md
+index bf51ec4..91b98c7 100644
+--- a/README.md
++++ b/README.md
+@@ -4,3 +4,8 @@ A small JSON-backed todo list with a command-line interface.
+ 
+ - `todo/storage.py` — `TodoStore`: add, list, complete
+ - `todo/cli.py` — `todo add <text>`, `todo list`
++
++## Commands
++
++- `add` adds a todo
++- `list` shows every todo
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..687b94c 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -33,3 +33,5 @@ def main(argv: list[str] | None = None) -> int:
+ 
+ if __name__ == "__main__":
+     sys.exit(main())
++
++# note

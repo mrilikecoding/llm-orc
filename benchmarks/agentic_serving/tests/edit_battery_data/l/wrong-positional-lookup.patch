@@ -1,0 +1,23 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..88af203 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -32,9 +32,12 @@ class TodoStore:
+ 
+     def complete(self, todo_id: int) -> dict:
+         todos = self._load()
+-        for todo in todos:
+-            if todo["id"] == todo_id:
+-                todo["done"] = True
+-                self._save(todos)
+-                return todo
+-        raise KeyError(todo_id)
++        todo = self._find(todos, todo_id)
++        todo["done"] = True
++        self._save(todos)
++        return todo
++
++    def _find(self, todos: list[dict], todo_id: int) -> dict:
++        if not 1 <= todo_id <= len(todos):
++            raise KeyError(todo_id)
++        return todos[todo_id - 1]

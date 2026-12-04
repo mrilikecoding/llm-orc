@@ -1,0 +1,1 @@
+Change TodoStore.add in todo/storage.py so that it raises ValueError, and adds nothing, if text is empty or contains only whitespace. Adding any other text must keep working as before.

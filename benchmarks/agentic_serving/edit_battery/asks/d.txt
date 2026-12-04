@@ -1,0 +1,1 @@
+Add an optional done parameter to TodoStore.list in todo/storage.py, with a default of None. With done=None it returns every todo, as it does now. With done=True it returns only the todos that are done, and with done=False only the todos that are not done. Calls to list() with no arguments must keep working.

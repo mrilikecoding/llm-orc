@@ -1,0 +1,1 @@
+Add a complete(todo_id) method to the TodoStore class in todo/storage.py that marks the todo with that id as done.

@@ -1,0 +1,12 @@
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..500e79c 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -33,3 +33,7 @@ def main(argv: list[str] | None = None) -> int:
+ 
+ if __name__ == "__main__":
+     sys.exit(main())
++
++
++def rename(store, todo_id, text):
++    return store.add(text)

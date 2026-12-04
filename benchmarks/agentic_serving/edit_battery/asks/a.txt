@@ -1,0 +1,1 @@
+Add a rename(todo_id, text) method to the TodoStore class in todo/storage.py. It changes the text of the todo with that id to text, saves the change, and returns the updated todo. It raises KeyError if there is no such todo.

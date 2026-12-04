@@ -1,0 +1,14 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..af3fa32 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,9 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def remove(self, todo_id: int) -> None:
++        todos = self._load()
++        if not any(t["id"] == todo_id for t in todos):
++            raise KeyError(todo_id)
++        self._save([])

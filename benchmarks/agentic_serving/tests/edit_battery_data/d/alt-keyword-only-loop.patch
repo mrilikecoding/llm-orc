@@ -1,0 +1,22 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..053f51a 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -27,8 +27,15 @@ class TodoStore:
+         self._save(todos)
+         return todo
+ 
+-    def list(self) -> list[dict]:
+-        return self._load()
++    def list(self, *, done: bool | None = None) -> list[dict]:
++        result = []
++        for todo in self._load():
++            if done is True and not todo["done"]:
++                continue
++            if done is False and todo["done"]:
++                continue
++            result.append(todo)
++        return result
+ 
+     def complete(self, todo_id: int) -> dict:
+         todos = self._load()

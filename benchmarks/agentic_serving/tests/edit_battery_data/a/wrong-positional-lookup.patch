@@ -1,0 +1,16 @@
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..49ed6bd 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,11 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def rename(self, todo_id: int, text: str) -> dict:
++        todos = self._load()
++        if not 1 <= todo_id <= len(todos):
++            raise KeyError(todo_id)
++        todos[todo_id - 1]["text"] = text
++        self._save(todos)
++        return todos[todo_id - 1]

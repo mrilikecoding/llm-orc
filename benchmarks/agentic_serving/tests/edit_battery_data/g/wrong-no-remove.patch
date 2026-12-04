@@ -1,0 +1,28 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index f069993..6cdc30a 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -1,3 +1,5 @@
++import pytest
++
+ from todo.storage import TodoStore
+ 
+ 
+@@ -17,3 +19,17 @@ def test_complete_marks_done(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+     store.add("a")
+     assert store.complete(1)["done"] is True
++
++
++def test_remove_deletes_todo(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    store.add("a")
++    store.add("b")
++    store.remove(1)
++    assert [t["text"] for t in store.list()] == ["b"]
++
++
++def test_remove_missing_raises(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    with pytest.raises(KeyError):
++        store.remove(7)

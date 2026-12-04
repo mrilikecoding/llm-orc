@@ -1,0 +1,27 @@
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..1ef5ea5 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -15,6 +15,8 @@ def build_parser() -> argparse.ArgumentParser:
+     add = sub.add_parser("add")
+     add.add_argument("text")
+     sub.add_parser("list")
++    done = sub.add_parser("done")
++    done.add_argument("todo_id", type=int)
+     return parser
+ 
+ 
+@@ -28,6 +30,13 @@ def main(argv: list[str] | None = None) -> int:
+         for todo in store.list():
+             mark = "x" if todo["done"] else " "
+             print(f"[{mark}] #{todo['id']} {todo['text']}")
++    elif args.command == "done":
++        try:
++            store.complete(args.todo_id)
++        except KeyError:
++            print(f"no todo #{args.todo_id}", file=sys.stderr)
++            return 1
++        print(f"done #{args.todo_id}")
+     return 0
+ 
+ 

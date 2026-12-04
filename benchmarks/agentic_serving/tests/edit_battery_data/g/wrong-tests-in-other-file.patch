@@ -1,0 +1,38 @@
+diff --git a/tests/test_remove.py b/tests/test_remove.py
+new file mode 100644
+index 0000000..4236ec1
+--- /dev/null
++++ b/tests/test_remove.py
+@@ -0,0 +1,17 @@
++import pytest
++
++from todo.storage import TodoStore
++
++
++def test_remove_deletes_todo(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    store.add("a")
++    store.add("b")
++    store.remove(1)
++    assert [t["text"] for t in store.list()] == ["b"]
++
++
++def test_remove_missing_raises(tmp_path):
++    store = TodoStore(tmp_path / "t.json")
++    with pytest.raises(KeyError):
++        store.remove(7)
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..e6579a4 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,10 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def remove(self, todo_id: int) -> None:
++        todos = self._load()
++        kept = [t for t in todos if t["id"] != todo_id]
++        if len(kept) == len(todos):
++            raise KeyError(todo_id)
++        self._save(kept)

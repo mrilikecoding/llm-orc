@@ -1,0 +1,1 @@
+The test test_complete_persists in tests/test_storage.py is failing. Fix the bug in the code so that the test passes. Do not change the test.

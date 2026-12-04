@@ -1,0 +1,1 @@
+Add a new module todo/formatting.py with a function format_todo(todo) that takes a todo dict with the keys id, text and done, and returns the string "[x] #<id> <text>" if the todo is done and "[ ] #<id> <text>" if it is not. For example {"id": 1, "text": "a", "done": False} gives "[ ] #1 a". Add tests for it in a new file tests/test_formatting.py.

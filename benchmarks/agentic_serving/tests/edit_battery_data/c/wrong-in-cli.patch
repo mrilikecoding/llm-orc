@@ -1,0 +1,13 @@
+diff --git a/todo/cli.py b/todo/cli.py
+index 68d08b5..92c4c94 100644
+--- a/todo/cli.py
++++ b/todo/cli.py
+@@ -22,6 +22,8 @@ def main(argv: list[str] | None = None) -> int:
+     args = build_parser().parse_args(argv)
+     store = TodoStore(args.store)
+     if args.command == "add":
++        if not args.text.strip():
++            raise ValueError("empty")
+         todo = store.add(args.text)
+         print(f"added #{todo['id']}: {todo['text']}")
+     elif args.command == "list":

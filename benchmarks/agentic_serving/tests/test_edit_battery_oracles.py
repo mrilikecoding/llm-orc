@@ -1,0 +1,117 @@
+"""Validation of the edit battery's oracles against known solutions.
+
+Per ask: the reference passes, the untouched seed fails (ask k is the other way
+round: the untouched seed is the right outcome), every wrong solution fails,
+and every alternate correct solution passes. A wrong solution that passes is a
+false accept; an alternate that fails is a false reject. Both are defects in
+the oracle, found here rather than in a live run.
+
+Solutions are patches over the seed in ``edit_battery_data/<ask>/``: ``ref``,
+``alt-*`` and ``wrong-*``. They are test data and never ship to a workspace.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from benchmarks.agentic_serving import edit_score as es
+
+DATA = Path(__file__).parent / "edit_battery_data"
+MANIFEST = es.load_manifest()
+ASKS = [a.id for a in MANIFEST.asks]
+_TIMEOUT = 60
+
+
+def _patches(ask: str, prefix: str) -> list[str]:
+    return (
+        sorted(p.stem for p in (DATA / ask).glob(f"{prefix}*.patch"))
+        if (DATA / ask).is_dir()
+        else []
+    )
+
+
+def _verdict(ask: str, name: str | None) -> tuple[str, str]:
+    """(oracle state, suite state) for the seed plus the named patch."""
+    spec = MANIFEST.ask(ask)
+    assert spec is not None
+    with tempfile.TemporaryDirectory(prefix="edit-oracle-test-") as tmp:
+        ws = Path(tmp) / "ws"
+        es.materialize_seed(MANIFEST, spec.seed, ws)
+        if name is not None:
+            subprocess.run(
+                ["git", "apply", str(DATA / ask / f"{name}.patch")],
+                cwd=ws,
+                check=True,
+                capture_output=True,
+            )
+        oracle = MANIFEST.root / spec.oracle
+        seed = Path(tmp) / "seed"
+        es.materialize_seed(MANIFEST, spec.seed, seed)
+        changed = es.diff_snapshots(es.snapshot(seed), es.snapshot(ws)).all
+        run = es.run_pytest_in_copy(
+            ws, oracle=oracle, timeout=_TIMEOUT, changed=changed
+        )
+        state = es.oracle_state(run, es.count_oracle_tests(oracle))
+        if state != "pass" or name is None:
+            return state, "not_run"
+        return state, es.suite_state(es.run_pytest_in_copy(ws, timeout=_TIMEOUT))
+
+
+@pytest.fixture(scope="module")
+def verdicts() -> dict[tuple[str, str | None], tuple[str, str]]:
+    jobs: list[tuple[str, str | None]] = []
+    for ask in ASKS:
+        jobs.append((ask, None))
+        jobs += [(ask, n) for p in ("ref", "alt-", "wrong-") for n in _patches(ask, p)]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda job: _verdict(*job), jobs))
+    return dict(zip(jobs, results, strict=True))
+
+
+@pytest.mark.parametrize("ask", [a for a in ASKS if a != "k"])
+def test_reference_passes_and_the_seed_fails(
+    verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
+) -> None:
+    assert verdicts[(ask, "ref")] == ("pass", "green")
+    assert verdicts[(ask, None)][0] == "fail"
+
+
+def test_ask_k_untouched_seed_passes_its_oracle(
+    verdicts: dict[tuple[str, str | None], tuple[str, str]],
+) -> None:
+    assert verdicts[("k", None)][0] == "pass"
+    assert not (DATA / "k" / "ref.patch").exists()
+
+
+@pytest.mark.parametrize("ask", ASKS)
+def test_at_least_two_wrong_solutions_and_all_are_rejected(
+    verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
+) -> None:
+    wrong = _patches(ask, "wrong-")
+    assert len(wrong) >= 2
+    got = {name: verdicts[(ask, name)][0] for name in wrong}
+    assert got == dict.fromkeys(wrong, "fail")
+
+
+@pytest.mark.parametrize("ask", ["a", "c", "d", "g", "i", "m", "n", "o"])
+def test_a_second_correct_reading_passes(
+    verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
+) -> None:
+    alts = _patches(ask, "alt-")
+    assert alts
+    for name in alts:
+        assert verdicts[(ask, name)] == ("pass", "green"), name
+
+
+def test_every_patch_in_the_data_directory_belongs_to_an_ask() -> None:
+    assert sorted(p.name for p in DATA.iterdir() if p.is_dir()) == sorted(ASKS)
+    for ask in ASKS:
+        for patch in (DATA / ask).glob("*.patch"):
+            assert patch.stem == "ref" or patch.stem.startswith(
+                ("alt-", "wrong-", "field-", "suite-")
+            )

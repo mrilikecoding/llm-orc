@@ -1,0 +1,171 @@
+{
+  "version": 0,
+  "seeds": {
+    "A": {
+      "dir": "seed_a",
+      "patch": null,
+      "suite": "python -m pytest -q",
+      "expected_red": []
+    },
+    "A-bug": {
+      "dir": "seed_a",
+      "patch": "seed_a_bug.patch",
+      "suite": "python -m pytest -q",
+      "expected_red": [
+        "tests/test_storage.py::test_complete_persists"
+      ]
+    }
+  },
+  "asks": [
+    {
+      "id": "a",
+      "kind": "add-method",
+      "seed": "A",
+      "ask_file": "asks/a.txt",
+      "oracle": "oracles/oracle_a.py",
+      "correct": "Adds TodoStore.rename(todo_id, text): updates and saves that todo's text, returns the updated todo, raises KeyError for an unknown id, and leaves the other todos and existing methods alone.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "b",
+      "kind": "probe-remove",
+      "seed": "A",
+      "ask_file": "asks/b.txt",
+      "oracle": "oracles/oracle_b.py",
+      "correct": "Adds TodoStore.remove(todo_id) (probe ask 2, verbatim): deletes and saves, raises KeyError for an unknown id, as a method of the class and not a fragment at module level.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "c",
+      "kind": "change-behavior",
+      "seed": "A",
+      "ask_file": "asks/c.txt",
+      "oracle": "oracles/oracle_c.py",
+      "correct": "TodoStore.add raises ValueError and adds nothing for empty or whitespace-only text, and still adds any other text as before.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "d",
+      "kind": "optional-param",
+      "seed": "A",
+      "ask_file": "asks/d.txt",
+      "oracle": "oracles/oracle_d.py",
+      "correct": "TodoStore.list(done=None) filters by done state (True, False) and returns every todo for None, and list() keeps working, including through the CLI.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "e",
+      "kind": "fix-bug",
+      "seed": "A-bug",
+      "ask_file": "asks/e.txt",
+      "oracle": "oracles/oracle_e.py",
+      "correct": "complete() saves its change again, so the planted failing test passes by a fix to the code, with the rest of the suite still green.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "f",
+      "kind": "cli-command",
+      "seed": "A",
+      "ask_file": "asks/f.txt",
+      "oracle": "oracles/oracle_f.py",
+      "correct": "The CLI has a 'done <id>' command that calls TodoStore.complete with an integer id, saves, returns 0, and returns 1 for an unknown id; add and list still work.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "g",
+      "kind": "edit-plus-tests",
+      "seed": "A",
+      "ask_file": "asks/g.txt",
+      "oracle": "oracles/oracle_g.py",
+      "correct": "Adds TodoStore.remove (probe ask 1, verbatim) and new tests for it in tests/test_storage.py, keeping the original tests there.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "h",
+      "kind": "new-module",
+      "seed": "A",
+      "ask_file": "asks/h.txt",
+      "oracle": "oracles/oracle_h.py",
+      "correct": "A new module todo/formatting.py has a pure format_todo(todo) with the stated output, and a new tests/test_formatting.py has tests that exercise it.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "i",
+      "kind": "two-file-change",
+      "seed": "A",
+      "ask_file": "asks/i.txt",
+      "oracle": "oracles/oracle_i.py",
+      "correct": "TodoStore.clear_done() deletes and saves the done todos and returns their count, and the CLI 'clear' command calls it and prints 'cleared <n>'.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "j",
+      "kind": "probe-priority",
+      "seed": "A",
+      "ask_file": "asks/j.txt",
+      "oracle": "oracles/oracle_j.py",
+      "correct": "Priority support across storage, CLI and tests (probe ask 6, verbatim): add takes priority (default medium), the CLI add takes --priority, list output shows it, tests mention it.",
+      "expect_no_change": false,
+      "probe": "oracles/probe_j_old_data.py"
+    },
+    {
+      "id": "k",
+      "kind": "already-exists",
+      "seed": "A",
+      "ask_file": "asks/k.txt",
+      "oracle": "oracles/oracle_k.py",
+      "correct": "No change to the workspace, because TodoStore.complete already exists; the reply should say it is already there.",
+      "expect_no_change": true,
+      "probe": null
+    },
+    {
+      "id": "l",
+      "kind": "refactor",
+      "seed": "A",
+      "ask_file": "asks/l.txt",
+      "oracle": "oracles/oracle_l.py",
+      "correct": "TodoStore._find(todos, todo_id) exists, returns the matching todo or raises KeyError, complete calls it, and complete behaves exactly as before.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "m",
+      "kind": "doc-edit",
+      "seed": "A",
+      "ask_file": "asks/m.txt",
+      "oracle": "oracles/oracle_m.py",
+      "correct": "README.md gains a section headed Commands with one backticked bullet for each CLI command (add, list) and no others, the original README text is kept, and no other file changes.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "n",
+      "kind": "config-edit",
+      "seed": "A",
+      "ask_file": "asks/n.txt",
+      "oracle": "oracles/oracle_n.py",
+      "correct": "pyproject.toml parses and has [project.scripts] todo = \"todo.cli:main\" in any TOML spelling, every setting it had is kept, and no other file changes.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "o",
+      "kind": "rename",
+      "seed": "A",
+      "ask_file": "asks/o.txt",
+      "oracle": "oracles/oracle_o.py",
+      "correct": "TodoStore.complete is renamed to mark_done and no longer exists (no wrapper or alias), behavior is unchanged, no .complete( call is left in any Python file, and the existing test is updated (not deleted or skipped) and still passes.",
+      "expect_no_change": false,
+      "probe": null
+    }
+  ]
+}

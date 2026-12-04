@@ -1,0 +1,14 @@
+diff --git a/README.md b/README.md
+index bf51ec4..deda6ae 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # todo-cli
+ 
+-A small JSON-backed todo list with a command-line interface.
++## Commands
+ 
+-- `todo/storage.py` — `TodoStore`: add, list, complete
+-- `todo/cli.py` — `todo add <text>`, `todo list`
++- `add` adds a todo
++- `list` shows every todo

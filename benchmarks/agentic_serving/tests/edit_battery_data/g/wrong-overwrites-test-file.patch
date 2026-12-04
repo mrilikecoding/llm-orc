@@ -1,0 +1,48 @@
+diff --git a/tests/test_storage.py b/tests/test_storage.py
+index f069993..4236ec1 100644
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -1,19 +1,17 @@
+-from todo.storage import TodoStore
+-
++import pytest
+ 
+-def test_add_assigns_incrementing_ids(tmp_path):
+-    store = TodoStore(tmp_path / "t.json")
+-    assert store.add("a")["id"] == 1
+-    assert store.add("b")["id"] == 2
++from todo.storage import TodoStore
+ 
+ 
+-def test_list_returns_added_todos(tmp_path):
++def test_remove_deletes_todo(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+     store.add("a")
+-    assert [t["text"] for t in store.list()] == ["a"]
++    store.add("b")
++    store.remove(1)
++    assert [t["text"] for t in store.list()] == ["b"]
+ 
+ 
+-def test_complete_marks_done(tmp_path):
++def test_remove_missing_raises(tmp_path):
+     store = TodoStore(tmp_path / "t.json")
+-    store.add("a")
+-    assert store.complete(1)["done"] is True
++    with pytest.raises(KeyError):
++        store.remove(7)
+diff --git a/todo/storage.py b/todo/storage.py
+index e49a2db..e6579a4 100644
+--- a/todo/storage.py
++++ b/todo/storage.py
+@@ -38,3 +38,10 @@ class TodoStore:
+                 self._save(todos)
+                 return todo
+         raise KeyError(todo_id)
++
++    def remove(self, todo_id: int) -> None:
++        todos = self._load()
++        kept = [t for t in todos if t["id"] != todo_id]
++        if len(kept) == len(todos):
++            raise KeyError(todo_id)
++        self._save(kept)
