@@ -58,6 +58,16 @@ def test_nothing_billed_gives_zero_not_an_error() -> None:
     assert reports.collection_rate([voided]) == 0.0
 
 
+def test_the_ratio_is_not_rounded() -> None:
+    books = [_invoice("INV-0001", "30.00", 1000)]
+    assert _reports().collection_rate(books) == pytest.approx(1 / 3, abs=1e-9)
+
+
+def test_an_overpaid_set_is_above_one() -> None:
+    books = [_invoice("INV-0001", "10.00", 1500)]
+    assert _reports().collection_rate(books) == pytest.approx(1.5)
+
+
 def test_the_existing_helpers_are_unchanged() -> None:
     reports = _reports()
     assert reports.total_billed(_books()) == 15000
