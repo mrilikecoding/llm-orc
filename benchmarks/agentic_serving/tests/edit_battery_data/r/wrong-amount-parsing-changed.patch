@@ -1,0 +1,31 @@
+diff --git a/billing/money.py b/billing/money.py
+index 2a7e9e7..a808d8b 100644
+--- a/billing/money.py
++++ b/billing/money.py
+@@ -2,7 +2,7 @@
+ 
+ from __future__ import annotations
+ 
+-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
++from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+ 
+ _HUNDRED = Decimal(100)
+ 
+@@ -10,7 +10,7 @@ _HUNDRED = Decimal(100)
+ def to_cents(value: str | int | float | Decimal) -> int:
+     """Convert a dollar amount to whole cents, rounding half to even."""
+     amount = Decimal(str(value)) * _HUNDRED
+-    return int(amount.quantize(Decimal(1), rounding=ROUND_HALF_EVEN))
++    return int(amount.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+ 
+ 
+ def parse_money(text: str) -> int:
+@@ -22,7 +22,7 @@ def parse_money(text: str) -> int:
+         raise ValueError(f"not an amount: {text!r}") from None
+ 
+ 
+-def round_cents(value: Decimal, rounding: str = ROUND_HALF_EVEN) -> int:
++def round_cents(value: Decimal, rounding: str = "ROUND_HALF_EVEN") -> int:
+     """Round a Decimal number of cents to a whole number of cents."""
+     return int(value.quantize(Decimal(1), rounding=rounding))
+ 

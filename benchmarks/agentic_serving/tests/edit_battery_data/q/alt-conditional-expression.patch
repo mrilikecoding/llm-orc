@@ -1,0 +1,18 @@
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..02f1c8a 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -142,6 +142,13 @@ def total_late_fees(invoices: Iterable[Invoice], today: date) -> int:
+     return sum(late_fee(i, today) for i in active_invoices(invoices))
+ 
+ 
++def collection_rate(invoices: Iterable[Invoice]) -> float:
++    items = list(invoices)
++    billed = total_billed(items)
++    paid = total_paid(items)
++    return paid / billed if billed else 0.0
++
++
+ def average_invoice(invoices: Iterable[Invoice]) -> int:
+     """Average invoice total in whole cents; zero when there are none."""
+     active = active_invoices(invoices)

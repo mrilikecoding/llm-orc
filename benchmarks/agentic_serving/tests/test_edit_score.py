@@ -48,8 +48,8 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_fifteen_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmno")
+def test_manifest_has_the_eighteen_asks_and_every_file_exists() -> None:
+    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqr")
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
@@ -58,6 +58,7 @@ def test_manifest_has_the_fifteen_asks_and_every_file_exists() -> None:
         assert spec.seed in MANIFEST.seeds
     assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqr")
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
 
@@ -78,6 +79,24 @@ def test_the_seed_is_source_files_without_caches() -> None:
     assert "todo/storage.py" in names
     assert "tests/test_storage.py" in names
     assert not [n for n in names if "pytest_cache" in n or n.endswith(".pyc")]
+
+
+def test_seed_b_suite_is_green() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        plain = _ws(Path(tmp) / "p", "p")
+        assert es.check_seed(MANIFEST, "p", plain)[0]
+
+
+def test_seed_b_has_the_shape_the_asks_need() -> None:
+    root = MANIFEST.root / "seed_b"
+    lines = {
+        p.relative_to(root).as_posix(): len(p.read_text().splitlines())
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    assert 450 <= lines["billing/reports.py"] <= 600
+    assert len([n for n in lines if n.startswith("billing/")]) >= 8
+    assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
 
 
 def test_seed_a_suite_is_green_and_seed_a_bug_is_red_in_one_test() -> None:

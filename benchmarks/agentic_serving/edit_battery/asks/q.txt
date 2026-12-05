@@ -1,0 +1,1 @@
+Add a function collection_rate(invoices) to billing/reports.py. It should return the total paid divided by the total billed, as a float, and 0.0 when nothing has been billed. Use the total_paid and total_billed helpers that are already in that file.

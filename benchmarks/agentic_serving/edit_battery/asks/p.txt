@@ -1,0 +1,1 @@
+In billing/reports.py, change monthly_totals so it groups invoices by the month they are due, not the month they were issued.

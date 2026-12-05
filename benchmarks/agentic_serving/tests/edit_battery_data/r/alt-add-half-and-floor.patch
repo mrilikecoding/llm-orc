@@ -1,0 +1,23 @@
+diff --git a/billing/tax.py b/billing/tax.py
+index 02bf1b4..a97b259 100644
+--- a/billing/tax.py
++++ b/billing/tax.py
+@@ -3,7 +3,7 @@
+ from __future__ import annotations
+ 
+ import json
+-from decimal import Decimal
++from decimal import ROUND_FLOOR, Decimal
+ from pathlib import Path
+ 
+ from .models import Invoice
+@@ -27,7 +27,8 @@ def rate_for(region: str) -> Decimal:
+ 
+ def line_tax(cents: int, rate: Decimal) -> int:
+     """Tax on one line total, in whole cents."""
+-    return round_cents(Decimal(cents) * rate)
++    exact = Decimal(cents) * rate
++    return round_cents(exact + Decimal("0.5"), ROUND_FLOOR)
+ 
+ 
+ def invoice_tax(invoice: Invoice) -> int:

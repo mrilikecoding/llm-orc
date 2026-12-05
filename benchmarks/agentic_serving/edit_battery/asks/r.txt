@@ -1,0 +1,1 @@
+Sales tax should round half up to the nearest cent. Right now a $1.00 item taxed at 6.5% comes out as 6 cents of tax, and it should be 7.
