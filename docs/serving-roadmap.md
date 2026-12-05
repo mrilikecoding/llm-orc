@@ -112,7 +112,7 @@ and how to walk toward it, in his words.
   first; sessions start from a handoff and run long. A battery of
   small Python edits covers the first rung of that only.
 
-## State (2026-12-04 handoff)
+## State (2026-12-05)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -272,49 +272,86 @@ run):**
   `2026-12-04-arch-bench/` (the control run, the runners, and the
   candidate's runs `run-files-seat-1` and `run-files-seat-2`).
 
-**Start here: the first candidate is measured; what follows it.**
-1. The candidate is `spikes/arch_bench/files_seat/` on
-   `spike/arch-bench-files-seat` (its README has the shape and the
-   holes). A seat names the files to read; a seat returns a closed
-   form, either a list of files to change or "nothing to change" with a
-   reason from a fixed list; one model call per file returns that
-   file's whole new content; the set is overlaid and every test file in
-   view runs under real pytest, one retry, then a refusal; all files
-   are written in one message. No rule reads the ask's words. Its
-   first serve start failed because a serving project must hold
-   `ensembles/agentic-serving/serving.yaml`; fixed on the branch.
-2. To run a candidate:
+**The held-out seed (2026-12-05).** Seed B is a 26-file invoicing
+package (1,839 lines, one module of 462, 63 tests) with eight asks, p to
+w: a change and an addition in the large module, a behavior change and a
+bug report that name no file, a signature change with callers in four
+files, "already there" with no file named, a feature through core, CLI
+and README, and tests for an untested function. Written by an agent
+that had not seen the candidate; oracles attacked twice by a validator
+with 98 solutions of its own (9 false accepts and 5 false rejects found
+and fixed). One run each:
+
+| arm on asks p to w | right | shipped wrong | refused or no answer | whole run |
+|---|---|---|---|---|
+| the serve, main | 0 | 1 | 7 | 43 min |
+| the files-seat candidate, 14B | 0 | 0 | 8 | 65 min |
+| hosted, smallest model | 8 (one read by hand) | 0 | 0 | under 4 min |
+
+- The candidate's 12 to 14 of 15 was fitted to a 109-line repository.
+  Three things break on a real package, in order of weight:
+  1. The edit and plan seats are wrong. A replay scored the recorded
+     edits on the whole repository: of the four asks where the seats
+     answered, one edit was correct (the bug by symptom); the rounding
+     change went into a shared helper and broke two existing tests; the
+     CLI option missed `cli.py`; the new test asserted values the code
+     does not return. On seed A the same seats were 15 of 15.
+  2. Whole-file output. A 462-line file does not come back inside the
+     seat's 300 seconds, on the first attempt or the retry; six files
+     at once all timed out.
+  3. The gate runs on the files that were read. A test that imports an
+     unread module is a collection error, so every answered ask was
+     refused, the correct one included.
+  The closed-form locate and plan seats did get every ask past the
+  plan, the two that name no file included.
+- Main fails differently: its code-writer returned the large module
+  with 52 definitions missing (caught by its own check), it wrote the
+  signature change to one file and shipped it with the existing-tests
+  notice, and it refused "already there" as "no file in the workspace
+  matches this ask".
+- Seed B holds asks the edit seat gets wrong, so a gate now has
+  something to catch (entry 13's open question can be measured here).
+- Scorer changes that came with the seed, both seeds: a result that
+  drops or breaks a seed test is shipped wrong; the "already there"
+  reply rule says yes only when the reply names the existing identifier
+  as code and holds no failure or promise wording, and prints any other
+  no-change reply in full to be read. The five recorded seed A runs
+  score the same under it.
+- Records: `2026-12-04-arch-bench/run-files-seat-B-1`,
+  `run-control-B-1`; `2026-12-05-seed-b-comparator/`.
+
+**Start here: three forks the held-out seed opened.**
+1. How a seat edits a file it cannot return whole: search-and-replace
+   blocks, an edit anchored to one function or class, or a sketch
+   merged by an apply model. This decides whether a local seat can
+   touch a real module at all, so it comes first.
+2. Where the gate runs: through the client's shell on the real
+   repository, or on a full tree fetched once a turn. The repository's
+   own tests are the strongest check on seed B and the serve cannot
+   run them today.
+3. What the plan seat sees before it chooses where to change: on seed
+   B it chose a plausible wrong place twice. Candidates: a symbol or
+   caller index built deterministically, a search step before the
+   plan, a specialist seat.
+   Each fork is a candidate serving project and one run of asks p to w
+   (an hour as things stand; three runs an arm once a run is short).
+   Candidates run from a worktree with
    `zsh /Users/Shared/llm-orc-runs/2026-12-04-arch-bench/run-candidate.sh <new tag> <worktree> <candidate dir>`
-   (`EDIT_ASKS="a m k"` in front for a smoke). Start it detached
-   under `caffeinate -i` with the sandbox off (the client hangs
-   inside the command sandbox). Score with
+   (`EDIT_ASKS="p q r s t u v w"` in front; main's serve from a
+   worktree with `run-control-wt.sh`), detached under `caffeinate -i`
+   with the sandbox off. A closed lid suspends a run whatever
+   `caffeinate` says. Score with
    `uv run python -m benchmarks.agentic_serving.edit_score score <run dir>`.
-   Open on this candidate: who is right when the code and a generated
-   test disagree. As built the code is always blamed.
-3. **Memory.** The rig has 32 GB and the 14B holds about 14 GB. On
-   2026-12-04 a background command was stopped because the machine ran
-   critically low on memory while a battery ran. Run one serve, close
-   what else is open, start runs detached so a stopped waiter does not
-   take the run with it, and ask the practitioner before a second
-   long run if memory was short.
-4. Read the result by kind of ask against the table above. Then the
-   next candidates, each a serving project of its own and one battery
-   run: a planner that emits typed steps dispatched by kind
-   (means-ends); specialist models in the seats (the earlier survey
-   named a test-writer and a code-writer tuned for the task, an apply
-   model, two agent-trained models for the bare arm: each a download of
-   several GB, ask first). The candidates, the reading of the
-   literature behind them and its sources:
+4. **Memory.** The rig has 32 GB and the 14B holds about 14 GB. One
+   serve at a time, runs detached so a stopped waiter does not take
+   the run with it, and ask the practitioner before a long run if
+   memory was short.
+5. Not yet: hardening or merging files-seat, a second task class, the
+   composer (#130). The literature and the earlier candidate list:
    `docs/plans/2026-12-04-architecture-candidates/README.md`.
-5. Try the winning shape on a second task class: the search session's
-   research map (plan, search, expand, synthesize). The practitioner
-   was asked whether to send that session the candidate list and had
-   not answered.
-6. The composer, an ensemble that assembles ensembles from a library
-   of methods (#130), is the crux of the direction and has had no work.
-   Bring a proposal once two shapes are measured.
-7. Only what wins gets the careful process: independent review,
-   mutants, a live row, then a release.
+6. One oracle validation test
+   (`test_reference_passes_and_the_seed_fails`) errors about once in
+   ten runs under load and passes alone; it predates seed B.
 
 **Paused, do not resume without the bench's result:** the multi-file
 slice inside the current round (design and replay in
