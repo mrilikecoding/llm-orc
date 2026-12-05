@@ -137,8 +137,8 @@ read it on entry.
 free. `main` is ahead of `origin/main` by the commits since `eda8471b`
 (check `git status -sb`; pushing is the practitioner's go). One
 worktree exists, `.claude/worktrees/arch-bench` (branch
-`spike/arch-bench-files-seat`, `d1310fc1`): the first bench candidate,
-built and not yet run against models. v0.30.0 is released and deployed;
+`spike/arch-bench-files-seat`, `7332ba45`): the first bench candidate,
+run twice on the battery (rows below). v0.30.0 is released and deployed;
 main carries a lot beyond it and no release is cut (the practitioner
 moved releases to milestones; v0.31.0 was to follow the next battery
 result).
@@ -206,6 +206,7 @@ run):**
 | the serve, main `cbe44c8f`, one run (control) | 8 | 1 | 0 | 6 | the same |
 | 8B bare in the client | 5 | 8 | 2 | 0 | 2.5 to 7.5 min |
 | 14B bare in the client | 6 | 6 | 2 | 1 | 4 to 7 min |
+| the files-seat candidate, `7332ba45`, two runs | 12, 13 | 0, 0 | 0 | 3, 2 | 15 s to 2 min; a whole run takes 15 min |
 | hosted, smallest model | 15 | 0 | 0 | 0 | 11 to 35 s |
 | hosted, largest model | 15 | 0 | 0 | 0 | 10 to 42 s |
 
@@ -230,11 +231,31 @@ run):**
   written one correct labelled block per file and the serve's
   extraction joined them
   (`docs/plans/2026-12-03-multi-file-round/README.md`).
+- The files-seat candidate (same 14B, a different shape) passes the
+  kinds main has no route for: the fix that names a failing test, the
+  README edit, the `pyproject.toml` edit, "already there", the changes
+  across two to four files, and the rename with its tests. It refuses
+  the behavior change to `add` (which main passes) and the CLI command
+  in both runs, and the method plus CLI command in the first.
+- Every one of the first run's three refusals was a correct edit
+  refused by a wrong generated test (replayed: each recorded edit
+  passes the hidden test and the repository's suite, on the first
+  attempt and on the retry). The generated tests called the function
+  bare where the ask requires it to raise, left out an import, and put
+  a CLI option after the subcommand. The retry re-asks the edit seats
+  and never the test seat, so it cannot recover. The second run's two
+  refusals name generated tests again and were not replayed.
+- So in the first run the edit seats wrote 15 of 15 correct changes,
+  and this battery can no longer tell a gated shape from an ungated
+  one built on them: a variant with no generated test would score 15
+  here. The gate's worth in this shape needs asks the edit seats get
+  wrong.
 - Records: `/Users/Shared/llm-orc-runs/2026-12-03-edit-battery/`,
   `2026-12-04-edit-battery-comparator/`, `2026-12-04-raw-local-arms/`,
-  `2026-12-04-arch-bench/` (the control run and the runners).
+  `2026-12-04-arch-bench/` (the control run, the runners, and the
+  candidate's runs `run-files-seat-1` and `run-files-seat-2`).
 
-**Start here: run the first bench candidate.**
+**Start here: the first candidate is measured; what follows it.**
 1. The candidate is `spikes/arch_bench/files_seat/` on
    `spike/arch-bench-files-seat` (its README has the shape and the
    holes). A seat names the files to read; a seat returns a closed
@@ -242,18 +263,17 @@ run):**
    reason from a fixed list; one model call per file returns that
    file's whole new content; the set is overlaid and every test file in
    view runs under real pytest, one retry, then a refusal; all files
-   are written in one message. No rule reads the ask's words. Five
-   flow tests with stubbed seats pass; nothing has run against a
-   model.
-2. Run a three-ask smoke, then the battery:
-   `EDIT_ASKS="a m k" zsh /Users/Shared/llm-orc-runs/2026-12-04-arch-bench/run-candidate.sh files-seat-smoke <worktree> spikes/arch_bench/files_seat`,
-   then the same without `EDIT_ASKS` and a new tag. Start it detached
+   are written in one message. No rule reads the ask's words. Its
+   first serve start failed because a serving project must hold
+   `ensembles/agentic-serving/serving.yaml`; fixed on the branch.
+2. To run a candidate:
+   `zsh /Users/Shared/llm-orc-runs/2026-12-04-arch-bench/run-candidate.sh <new tag> <worktree> <candidate dir>`
+   (`EDIT_ASKS="a m k"` in front for a smoke). Start it detached
    under `caffeinate -i` with the sandbox off (the client hangs
    inside the command sandbox). Score with
    `uv run python -m benchmarks.agentic_serving.edit_score score <run dir>`.
-   What is unverified until then: that the 14B fills the closed forms,
-   that the client accepts the nine-extension listing pattern, the
-   prompts.
+   Open on this candidate: who is right when the code and a generated
+   test disagree. As built the code is always blamed.
 3. **Memory.** The rig has 32 GB and the 14B holds about 14 GB. On
    2026-12-04 a background command was stopped because the machine ran
    critically low on memory while a battery ran. Run one serve, close
