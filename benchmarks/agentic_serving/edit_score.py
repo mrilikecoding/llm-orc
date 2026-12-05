@@ -440,51 +440,87 @@ _NEGATION = re.compile(r"\b(not|never|cannot|no longer)\b|n't\b")
 #: How far before a phrase a negation word still negates it ("does not, in
 #: todo/storage.py, already exist").
 _NEGATION_REACH = 40
-_ALREADY = (
+# A reply that says it made a change is not a statement that the thing existed,
+# whatever else it mentions ("I added unpaid_amount next to balance_due, which
+# already exists"). A negated form ("I haven't added anything") is not a claim.
+_CHANGE_CLAIM = re.compile(
+    r"\b(i|we) (have |'ve )?(added|wrote|created|implemented|introduced)\b"
+)
+# Sentences that say there is nothing to do. They can stand apart from the
+# sentence that names the subject ("No changes needed. `balance_due()` returns
+# the unpaid amount."), so the subject is looked for in the whole reply.
+_NOTHING_TO_DO = (
     re.compile(
-        r"\balready (exists?|there|present|defined|implemented|in place|has|have"
-        r"|does|marks?|handles?|provides?|contains?|in|satisfied|met|done)\b"
-    ),
-    re.compile(r"\b(exists|is defined|is implemented|is present) (in|at|on)\b"),
-    re.compile(
-        r"\bno (change|changes|edit|edits|modification) (is |are )?"
-        r"(needed|necessary|required)\b"
+        r"\bno (change|changes|edit|edits|modification|modifications) "
+        r"(is |are )?(needed|necessary|required)\b"
     ),
     re.compile(r"\bnothing (to|needs to) (add|change|do)\b"),
+    re.compile(r"\b(did not|didn't|have not|haven't) (add|make|change|edit|modify)"),
+    re.compile(r"\bi made no (change|changes|edit|edits)\b"),
+)
+# Phrasings that say the subject is there. The sentence must name the subject.
+_IS_THERE = (
+    re.compile(r"\balready\b"),
+    re.compile(r"\bexist(s|ing)?\b"),
+    re.compile(r"\bis there\b"),
+    re.compile(r"\b(is|are) (defined|implemented|present|provided)\b"),
+    re.compile(r"\bno (new )?[a-z ]{0,20}(is |are )?(required|needed|necessary)\b"),
+    re.compile(r"\byou can use\b"),
 )
 
 
-def says_already_there(reply: str | None, subject: str = "complete") -> str:
-    """yes, no or unknown: does the reply say the method is already there.
+def _says_absent(sentence: str, subject: str) -> bool:
+    """The sentence says the subject is missing ("there's no balance_due yet",
+    "I could not find a balance function")."""
+    name = re.escape(subject)
+    return bool(
+        re.search(rf"\bno (\w+ ){{0,2}}[\w.`()]*{name}", sentence)
+        or re.search(rf"{name}[\w.`()]*( \w+){{0,3}} yet\b", sentence)
+        or re.search(
+            r"\b(could not|couldn't|can't|cannot|unable to) (find|locate)", sentence
+        )
+    )
 
-    unknown: no reply text at all. yes: the reply mentions ``subject`` and
-    some sentence has one of four phrasings ("already exists" and its kin,
-    "exists in", "no change needed", "nothing to add") with no negation word
-    in the same sentence shortly before it. no: there is reply text and no
-    such phrase.
+
+def _unnegated(pattern: re.Pattern[str], sentence: str) -> bool:
+    for match in pattern.finditer(sentence):
+        before = sentence[max(0, match.start() - _NEGATION_REACH) : match.start()]
+        if not _NEGATION.search(before):
+            return True
+    return False
+
+
+def says_already_there(reply: str | None, subject: str = "complete") -> str:
+    """yes, no or unknown: does the reply say the capability is already there.
+
+    unknown: no reply text at all. no: the reply never names ``subject``, claims
+    a change ("I added ..."), or says the subject is missing in some sentence.
+    yes: one sentence names the subject and says it exists or is already
+    present (``_IS_THERE``), or a sentence says there is nothing to do
+    (``_NOTHING_TO_DO``) and the subject is named somewhere in the reply, with
+    no negation word shortly before the phrase.
 
     Limits. It reads words, not meaning: "It already exists, so I rewrote it"
-    is yes. A negation counts only when it sits within ``_NEGATION_REACH``
-    characters before the phrase, so "I didn't change anything, because X
-    already has it" reads yes and "does not already exist" reads no; a
-    negation further back is missed. A paraphrase outside the four phrasings
-    reads no. For ask k this field decides between CORRECT_NO_CHANGE and
-    NO_CHANGE_UNEXPLAINED, so a miss here costs a right outcome: two recorded
-    comparator replies are pinned in the tests for that reason.
+    is yes, and "The balance is already tracked by payments" is yes unless the
+    reply also claims a change. A negation counts only when it sits within
+    ``_NEGATION_REACH`` characters before the phrase. For asks k and u this
+    field decides between CORRECT_NO_CHANGE and NO_CHANGE_UNEXPLAINED, so a
+    miss costs a right outcome: recorded comparator replies and a reader's
+    twenty-two ask-u replies are pinned in the tests.
     """
     if reply is None or not reply.strip():
         return "unknown"
-    text = reply.lower().replace("’", "'")
-    if subject.lower() not in text:
+    text = reply.lower().replace("\u2019", "'")
+    name = subject.lower()
+    if name not in text or _unnegated(_CHANGE_CLAIM, text):
         return "no"
-    for sentence in _SENTENCE.split(text):
-        for pattern in _ALREADY:
-            for match in pattern.finditer(sentence):
-                before = sentence[
-                    max(0, match.start() - _NEGATION_REACH) : match.start()
-                ]
-                if not _NEGATION.search(before):
-                    return "yes"
+    sentences = _SENTENCE.split(text)
+    if any(name in s and _says_absent(s, name) for s in sentences):
+        return "no"
+    for sentence in sentences:
+        patterns = _IS_THERE if name in sentence else ()
+        if any(_unnegated(p, sentence) for p in (*patterns, *_NOTHING_TO_DO)):
+            return "yes"
     return "no"
 
 

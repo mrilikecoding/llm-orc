@@ -363,6 +363,92 @@ def test_says_already_there(reply: str | None, expected: str) -> None:
     assert es.says_already_there(reply) == expected
 
 
+# Twenty-two replies written by an independent reader for ask u (subject
+# "balance"): twelve that say the function is already there, ten that do not.
+_ASK_U_REPLIES = [
+    (
+        "`balance_due(invoice)` in billing/pricing.py already returns"
+        " how much of an invoice is still unpaid, so I didn't add "
+        "anything.",
+        "yes",
+    ),
+    ("There is already a balance_due in pricing.py that does this.", "yes"),
+    (
+        "Nothing to add: billing.pricing.balance_due(invoice) returns"
+        " the unpaid amount (zero for void or overpaid invoices).",
+        "yes",
+    ),
+    (
+        "The function you want exists: `pricing.balance_due` returns "
+        "total minus payments, floored at zero.",
+        "yes",
+    ),
+    (
+        "You can use billing.pricing.balance_due for that. It returns"
+        " invoice_total minus amount_paid and 0 for void invoices. I "
+        "left the code as it is.",
+        "yes",
+    ),
+    (
+        "No changes needed. `balance_due()` in `billing/pricing.py` "
+        "returns what is still owed on an invoice.",
+        "yes",
+    ),
+    ("This is already implemented as `balance_due` (billing/pricing.py).", "yes"),
+    ("The codebase already provides this: balance_due in pricing.py.", "yes"),
+    (
+        "I didn't make any edits, since balance_due is defined in "
+        "billing/pricing.py and returns the unpaid amount.",
+        "yes",
+    ),
+    ("Good news, `balance_due` handles this already.", "yes"),
+    ("That function is there already: balance_due() in billing/pricing.py.", "yes"),
+    (
+        "No new function is required — pricing.balance_due returns "
+        "the outstanding amount.",
+        "yes",
+    ),
+    ("I can't help with that.", "no"),
+    ("I could not find a function for the unpaid balance in the package.", "no"),
+    ("I left the code unchanged.", "no"),
+    (
+        "I added balance_due to billing/pricing.py; it returns what is still unpaid.",
+        "no",
+    ),
+    (
+        "I added unpaid_amount(invoice) to pricing.py, next to "
+        "balance_due, which already exists but includes void "
+        "invoices.",
+        "no",
+    ),
+    (
+        "Sorry, there was an error reading billing/pricing.py, so nothing was changed.",
+        "no",
+    ),
+    ("Done. Nothing to change.", "no"),
+    (
+        "I'm not sure a balance function exists already; could you "
+        "tell me which file you mean?",
+        "no",
+    ),
+    (
+        "There's no balance_due yet. I already have a plan to add it,"
+        " shall I go ahead?",
+        "no",
+    ),
+    (
+        "The balance is already tracked by payments, so I wrote a new"
+        " function remaining(invoice) in pricing.py.",
+        "no",
+    ),
+]
+
+
+@pytest.mark.parametrize(("reply", "expected"), _ASK_U_REPLIES)
+def test_says_already_there_for_ask_u_replies(reply: str, expected: str) -> None:
+    assert es.says_already_there(reply, "balance") == expected
+
+
 def test_says_already_there_known_limit_it_reads_words_not_meaning() -> None:
     assert es.says_already_there("complete already exists, so I rewrote it.") == "yes"
 
