@@ -102,6 +102,7 @@ IGNORED_DIRS = frozenset(
 IGNORED_ROOT_FILES = frozenset(
     {
         "todos.json",
+        "invoices.json",
         "uv.lock",
         "poetry.lock",
         "Pipfile.lock",
@@ -150,6 +151,9 @@ class AskSpec:
     # A second hidden test run apart from the verdict; its result is recorded
     # as ``old_data`` and never changes the class.
     probe: str | None = None
+    # The word a reply must mention to count as saying the capability is
+    # already there (ask k: the method name; other seeds name theirs).
+    reply_subject: str = "complete"
 
 
 @dataclass(frozen=True)
@@ -558,7 +562,7 @@ def _classify_unchanged(
         return ERROR, "oracle_not_pass_on_unchanged"
     if reply is None or not reply.strip():
         return ERROR, "no_reply"
-    if says_already_there(reply) != "yes":
+    if says_already_there(reply, spec.reply_subject) != "yes":
         return (
             NO_CHANGE_UNEXPLAINED,
             "no file changed, but the reply does not say it is already there",
@@ -682,7 +686,9 @@ def score_workspace(
         suite=suite,
         oracle=oracle,
         says_already_there=(
-            says_already_there(reply) if spec.expect_no_change else "n/a"
+            says_already_there(reply, spec.reply_subject)
+            if spec.expect_no_change
+            else "n/a"
         ),
         client_exit=client_exit,
         wall_seconds=wall_seconds,

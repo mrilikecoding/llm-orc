@@ -133,6 +133,30 @@ def test_caches_and_the_cli_store_file_are_not_changes(tmp_path: Path) -> None:
     assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
 
 
+def test_the_billing_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
+    seed = _ws(tmp_path / "s", "a")
+    work = _ws(tmp_path / "w", "a", extra={"invoices.json": "[]"})
+    assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
+
+
+def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None:
+    spec = es.AskSpec(
+        id="z",
+        kind="already-exists",
+        seed="A",
+        ask_file="asks/z.txt",
+        oracle="oracles/oracle_z.py",
+        correct="no change",
+        expect_no_change=True,
+        reply_subject="balance",
+    )
+    reply = "Invoice balance_due already exists in billing/pricing.py."
+    assert es.says_already_there(reply) == "no"
+    assert es.classify(
+        spec, changed=False, suite="green", oracle="pass", client_exit=0, reply=reply
+    ) == (es.CORRECT_NO_CHANGE, "no file changed, as the ask needs")
+
+
 def test_a_nested_todos_json_is_a_real_change(tmp_path: Path) -> None:
     seed = _ws(tmp_path / "s", "a")
     work = _ws(tmp_path / "w", "a", extra={"data/todos.json": "[]"})
