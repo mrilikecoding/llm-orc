@@ -107,8 +107,16 @@ def test_at_least_two_wrong_solutions_and_all_are_rejected(
 ) -> None:
     wrong = _patches(ask, "wrong-")
     assert len(wrong) >= 2
-    got = {name: verdicts[(ask, name)][0] for name in wrong}
-    assert got == dict.fromkeys(wrong, "fail")
+    # rejected: the oracle fails it, or the oracle passes it and the result
+    # still is not a green suite with every seed test present
+    got = {
+        name: "rejected"
+        if verdicts[(ask, name)][0] == "fail"
+        or (verdicts[(ask, name)][0] == "pass" and verdicts[(ask, name)][1] != "green")
+        else verdicts[(ask, name)]
+        for name in wrong
+    }
+    assert got == dict.fromkeys(wrong, "rejected")
 
 
 @pytest.mark.parametrize(

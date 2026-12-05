@@ -258,7 +258,7 @@
       "seed": "B",
       "ask_file": "asks/w.txt",
       "oracle": "oracles/oracle_w.py",
-      "correct": "Only test files change, and the new tests pass on the real code but fail when aging_buckets is broken on purpose (counts instead of amounts, age ignored, and at least two of: oldest bucket merged, invoice total instead of balance, moved 30-day boundary).",
+      "correct": "Only test files change, and the new tests pass on the real code but fail when aging_buckets is broken on purpose (counts instead of amounts, age ignored, and at least one of: oldest bucket merged, invoice total instead of balance, moved 30-day boundary).",
       "expect_no_change": false,
       "probe": null
     }

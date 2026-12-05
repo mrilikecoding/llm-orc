@@ -1,0 +1,50 @@
+diff --git a/tests/test_aging.py b/tests/test_aging.py
+new file mode 100644
+index 0000000..9d97f5b
+--- /dev/null
++++ b/tests/test_aging.py
+@@ -0,0 +1,44 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++from billing import reports
++from billing.models import Invoice
++
++TODAY = date(2024, 6, 30)
++
++
++def _inv(number: str, days_late: int, price: str, paid: int = 0) -> Invoice:
++    due = TODAY - timedelta(days=days_late)
++    invoice = Invoice(number, "Acme", due - timedelta(days=30), due, region="OR")
++    invoice.add_item("work", 1, price)
++    if paid:
++        invoice.add_payment(paid, TODAY)
++    return invoice
++
++
++def test_aging_buckets_put_each_invoice_in_its_bucket() -> None:
++    books = [
++        _inv("INV-0001", -10, "1.00"),
++        _inv("INV-0002", 15, "2.00"),
++        _inv("INV-0003", 45, "3.00"),
++        _inv("INV-0004", 75, "4.00"),
++        _inv("INV-0005", 120, "5.00"),
++    ]
++    assert reports.aging_buckets(books, TODAY) == {
++        "current": 100,
++        "1-30": 200,
++        "31-60": 300,
++        "61-90": 400,
++        "90+": 500,
++    }
++
++
++def test_paid_and_void_invoices_are_left_out() -> None:
++    paid = _inv("INV-0001", 15, "10.00", paid=1000)
++    void = _inv("INV-0002", 15, "10.00")
++    void.void()
++    assert reports.aging_buckets([paid, void], TODAY) == dict.fromkeys(
++        reports.AGING_LABELS, 0
++    )
