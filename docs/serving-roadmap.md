@@ -59,6 +59,59 @@ layer is the insulation that keeps an eventual hardening cheap, and
 "frozen component" status is the trigger, tracked informally the way the
 buy-back ledger tracks hosted seats.
 
+**Orientation (practitioner, 2026-12-04).** What the north star is for
+and how to walk toward it, in his words.
+
+- The product is bounded, decomposed work on local models: "a very
+  specific task that's decomposed into a combination of probabilistic
+  LLM calls and deterministic other calls", for example "research this
+  topic and then parse the results and then find other opportunities,
+  figure out ways to graph that in parsable ways for a subsequent
+  task". "To me, that's very human-centered, because I'm not
+  necessarily completely interested in a freewheeling, long-running
+  session if it means that I can use small local models in a
+  deterministic bounded way."
+- Big tasks stay the aim. Setting an agentic process loose on a goal to
+  "brute force toward that goal" is "certainly in the category of a
+  North Star, but we cannot get there unless we're able to
+  sufficiently decompose tasks in ways that can be put together by
+  agents that have different kinds of expertise."
+- Why local: "I'm never going to accomplish replacing" a frontier
+  lab's model. "But what I can do is take the reins on my own local
+  processes in ways that enable me to work in fashions that are
+  adapted to local ensembles." If "the AI bubble completely implodes",
+  he still wants to use language models locally, orchestrated
+  "in intelligent ways, but still keep a human-centered bent".
+- The crux: "an ensemble that is capable of creating other ensembles
+  that can orchestrate these kinds of things in real time. To me, that
+  strikes a balance."
+- The lineage: "It's a bit of a classical computing, classical machine
+  learning sort of task... the 90s version of AI. But if we're mixing
+  in LLMs, I feel like there's a real power in that." The question he
+  put: had they had such models then, "what would they have done?" A
+  reading of that question (blackboards, generic tasks and task-method
+  decomposition, heuristic classification, case-based reasoning,
+  impasse-driven subgoaling, with a model seat where the knowledge was
+  the bottleneck) is in
+  `docs/plans/2026-12-04-architecture-candidates/README.md`.
+- Pace: "we're nowhere near parity yet", so move coarsely. "Looking at
+  the research, exploring different cognitive architectures in the
+  KB-AI sense, looking at targeted models for specific tasks and
+  figuring out the orchestration architecture around them in order to
+  figure out a generalizable architecture" gives "more information
+  than really fine-tuning one specific failure mode". "We can really
+  get into the nitty-gritty when we're getting really close to
+  parity." And none of the earlier work is discounted: "LLM Orchestra
+  as an architecture is actually quite simple. And so if we can really
+  iterate in ways that give us some experimental power, then that
+  might be valuable and give us more information than we've had."
+- How he works day to day, from a usage report over twelve sessions
+  (2026-12-03): shell is the dominant tool (release steps, CI, deploys,
+  live checks); much of the editing is markdown and documents; bulk
+  changes run over many files behind a checker, piloted on one folder
+  first; sessions start from a handoff and run long. A battery of
+  small Python edits covers the first rung of that only.
+
 ## State (2026-12-04 handoff)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
@@ -114,6 +167,33 @@ is run; do not fall back into tuning one failure.**
   iterate for experimental power: an architecture is a serving project
   directory (a YAML shape and a few scripts), served as is, one battery
   run each.
+
+**Methods and orientation from the session, where each now lives.**
+- What the work is for and the pace: §North star, "Orientation".
+- The rules this session paid for: §Doctrine 12 to 17, and "How the
+  work is run" and "Working rules paid for" below.
+- The candidate architectures, the classical structures behind them,
+  the reading of the literature and its sources:
+  `docs/plans/2026-12-04-architecture-candidates/README.md`.
+- The measured case for the levers and against them (a research pass
+  on 2026-12-02, in the 2026-12-04 archive under the measurement
+  track): sampling through an execution verifier scales; small staged
+  pipelines of specialist models reach about half of a hard issue
+  benchmark; small models degrade fastest over long runs and err more
+  with their own errors in context; mixing weak models hurts; tests
+  written after faulty code catch fewer faults; nothing compares a
+  composed small-model system with a frontier model in a harness over
+  many turns of repository work. The published small-model systems got
+  there with a model tuned per stage; every seat here is a general
+  model.
+- A cache and a memo are different things (the memo keeps one turn
+  consistent and dies with it; a cache reuses results across runs and
+  needs the purity rules on #161); the search loop's needs are in
+  `docs/plans/2026-12-02-model-node-memo/README.md`.
+- The long-horizon axis has had no work. Read and not tried: a
+  checkpointing harness on the client side (Pi Durable) could supply
+  crash survival, background work and waiting while the serve stays a
+  next-action function over the record.
 
 **Where the serve stands (edit battery, 15 independent single-turn
 asks on a small existing repository, hidden tests;
@@ -604,6 +684,50 @@ measurement; provenance in the archive.
     crossed a cache. A pin must assert the OUTCOME — which program ran,
     which output crossed, what reached the wire — and go red under a
     mutant that reintroduces the defect it was written for.
+12. **Which architecture before which fix, while far from parity.** At
+    7 of 15 against 15 of 15 on the edit battery a day went into one
+    gate fix (three review rounds), two route fixes review rejected,
+    and a slice inside the current round. Far from a comparator, an
+    experiment varies the architecture (a serving project of its own,
+    one implementer, no review rounds, one battery run); the careful
+    process is for what merges after a shape wins. A silent wrong ship
+    still gets fixed, with the smallest change.
+13. **The gate is what the serve adds; reach is what it lacks.** The
+    seat models bare in the client were right on 5 and 6 of 15 and
+    shipped a wrong result on 8 and 6; the serve on the same models
+    was right on 7 to 8, two to four times faster, and shipped wrong
+    on 0 to 1. Both ends of a hosted family cleared the battery, so
+    the serve's misses are kinds of ask it has no route for. Keep the
+    gate; widen what can be routed.
+14. **Meaning is read by a seat that fills a closed form, never by
+    rules on the ask's words.** Five rule-based readings of an ask
+    were built and stopped in review (three for run targets, an
+    "already there" reply, a fix route for an ask that names a test):
+    each misrouted ordinary asks nobody had written down. A model seat
+    that fills a closed form checked by code did converge (ruff
+    targets: 102 of 105 on an oracle, no wrong target). A brief for a
+    route or a reply that depends on what the ask means specifies the
+    seat from the start and measures it first on asks written to break
+    it.
+15. **Read a rate on the gate that is about to change.** A rate pooled
+    over commits said a second round happened 1.6 times a ladder and
+    converted nothing on tests-only asks; on the current gate it was
+    0.5 a ladder, and those refusals could no longer occur. A
+    three-hour experiment chased it. Run directory names do not sort
+    in the order the runs ran; go by request time.
+16. **An instrument's oracles are validated by someone who did not
+    write them, with solutions of their own.** The edit battery's
+    author validated every oracle against wrong solutions and a
+    reviewer still found three wrong solutions that scored correct
+    (lookup by list position, deleting while iterating, any polite
+    no-change) and correct ones that scored wrong; a comparator run
+    later exposed a scorer rule that misread a correct reply. A wrong
+    oracle is a confident wrong number.
+17. **Comparator rigor scales with closeness.** While the serve is far
+    behind, a rough comparator row is enough (subagents on the hosted
+    subscription, one line of caveats: no sandbox, the instruction
+    files they inherit, a different harness). Tighten it when the
+    serve is within a turn or two.
 
 ## Environments (tag every task)
 
