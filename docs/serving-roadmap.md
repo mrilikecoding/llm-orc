@@ -207,6 +207,7 @@ run):**
 | 8B bare in the client | 5 | 8 | 2 | 0 | 2.5 to 7.5 min |
 | 14B bare in the client | 6 | 6 | 2 | 1 | 4 to 7 min |
 | the files-seat candidate, `7332ba45`, two runs | 12, 13 | 0, 0 | 0 | 3, 2 | 15 s to 2 min; a whole run takes 15 min |
+| files-seat with a test redraw, `b3ab15b1`, one run | 13 | 0 | 0 | 2 | the same |
 | hosted, smallest model | 15 | 0 | 0 | 0 | 11 to 35 s |
 | hosted, largest model | 15 | 0 | 0 | 0 | 10 to 42 s |
 
@@ -245,6 +246,14 @@ run):**
   a CLI option after the subcommand. The retry re-asks the edit seats
   and never the test seat, so it cannot recover. The second run's two
   refusals name generated tests again and were not replayed.
+- A sibling candidate, `spikes/arch_bench/files_seat_redraw/`, redraws
+  the generated test on the retry when only that test failed. One run:
+  the redraw ran twice, recovered the CLI command and failed again on
+  the behavior change to `add` (the redrawn test was wrong too). Its
+  other refusal was an edit that did not parse, twice, which the gate
+  is for. 13 against 12 and 13 is inside the noise; the test seat is
+  the weak part of this shape and a second draw from the same model
+  converts about half. Not pursued further.
 - So in the first run the edit seats wrote 15 of 15 correct changes,
   and this battery can no longer tell a gated shape from an ungated
   one built on them: a variant with no generated test would score 15
