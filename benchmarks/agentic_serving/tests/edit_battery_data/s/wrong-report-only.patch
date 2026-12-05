@@ -1,0 +1,13 @@
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..9bd486d 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -87,7 +87,7 @@ def invoices_due_between(
+ 
+ def overdue_invoices(invoices: Iterable[Invoice], today: date) -> list[Invoice]:
+     """Unpaid invoices past their due date, the oldest due date first."""
+-    late = [i for i in unpaid_invoices(invoices) if is_overdue(i.due, today)]
++    late = [i for i in unpaid_invoices(invoices) if i.due < today]
+     return sorted(late, key=lambda i: (i.due, i.number))
+ 
+ 

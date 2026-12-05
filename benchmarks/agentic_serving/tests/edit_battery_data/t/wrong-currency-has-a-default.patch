@@ -1,0 +1,23 @@
+diff --git a/billing/money.py b/billing/money.py
+index 2a7e9e7..362fefb 100644
+--- a/billing/money.py
++++ b/billing/money.py
+@@ -27,11 +27,15 @@ def round_cents(value: Decimal, rounding: str = ROUND_HALF_EVEN) -> int:
+     return int(value.quantize(Decimal(1), rounding=rounding))
+ 
+ 
+-def format_money(cents: int) -> str:
+-    """Format cents for display: 123456 becomes "$1,234.56"."""
++CURRENCY_SYMBOLS = {"USD": "$", "EUR": "€"}
++
++
++def format_money(cents: int, currency: str = "USD") -> str:
++    """Format cents for display: (123456, "USD") becomes "$1,234.56"."""
++    symbol = CURRENCY_SYMBOLS[currency]
+     sign = "-" if cents < 0 else ""
+     dollars, rest = divmod(abs(cents), 100)
+-    return f"{sign}${dollars:,}.{rest:02d}"
++    return f"{sign}{symbol}{dollars:,}.{rest:02d}"
+ 
+ 
+ def plain_amount(cents: int) -> str:

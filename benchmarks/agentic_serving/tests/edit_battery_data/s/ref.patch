@@ -1,0 +1,13 @@
+diff --git a/billing/dates.py b/billing/dates.py
+index 040b840..7d547ed 100644
+--- a/billing/dates.py
++++ b/billing/dates.py
+@@ -40,7 +40,7 @@ def due_date_for(issued: date, terms_days: int) -> date:
+ 
+ def is_overdue(due: date, today: date) -> bool:
+     """An invoice is overdue once the due date has passed."""
+-    return today >= due
++    return today > due
+ 
+ 
+ def month_key(day: date) -> str:

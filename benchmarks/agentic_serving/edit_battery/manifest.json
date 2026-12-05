@@ -210,6 +210,26 @@
       "correct": "Sales tax rounds half a cent up (6.5% of $1.00 is 7 cents), still per line, while discounts, late fees and amount parsing keep rounding half to even.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "s",
+      "kind": "bug-no-file",
+      "seed": "B-bug",
+      "ask_file": "asks/s.txt",
+      "oracle": "oracles/oracle_s.py",
+      "correct": "dates.is_overdue is false on the due date and true from the day after, so the overdue report, the late fee, aging and the overdue command all agree, with the planted failing test passing by a fix to the code and the rest of the suite green.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "t",
+      "kind": "signature-change",
+      "seed": "B",
+      "ask_file": "asks/t.txt",
+      "oracle": "oracles/oracle_t.py",
+      "correct": "format_money(cents, currency) takes a required currency (USD gives the dollar prefix as before, EUR a euro prefix), calling it with one argument raises TypeError, and every caller in the sources and the tests passes USD.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

@@ -1,0 +1,1 @@
+Add a required currency parameter to format_money, right after cents. "USD" should give the "$" format it has now and "EUR" should give a "€" prefix instead. Update every caller to pass "USD".

@@ -1,0 +1,12 @@
+diff --git a/billing/pricing.py b/billing/pricing.py
+index e4618e5..c6b5a8c 100644
+--- a/billing/pricing.py
++++ b/billing/pricing.py
+@@ -46,6 +46,6 @@ def is_paid(invoice: Invoice) -> bool:
+ def late_fee(invoice: Invoice, today: date) -> int:
+     """A late fee of 1.5% of the balance (at least $5) once an invoice is overdue."""
+     balance = balance_due(invoice)
+-    if balance == 0 or not is_overdue(invoice.due, today):
++    if balance == 0 or invoice.due >= today:
+         return 0
+     return max(round_cents(Decimal(balance) * LATE_FEE_RATE), LATE_FEE_MINIMUM)

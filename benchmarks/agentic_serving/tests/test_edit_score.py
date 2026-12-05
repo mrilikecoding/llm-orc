@@ -48,8 +48,8 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_eighteen_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqr")
+def test_manifest_has_the_twenty_asks_and_every_file_exists() -> None:
+    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrst")
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
@@ -58,7 +58,8 @@ def test_manifest_has_the_eighteen_asks_and_every_file_exists() -> None:
         assert spec.seed in MANIFEST.seeds
     assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
-    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqr")
+    assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrt")
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
 
@@ -81,10 +82,16 @@ def test_the_seed_is_source_files_without_caches() -> None:
     assert not [n for n in names if "pytest_cache" in n or n.endswith(".pyc")]
 
 
-def test_seed_b_suite_is_green() -> None:
+def test_seed_b_suite_is_green_and_seed_b_bug_is_red_in_one_test() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         plain = _ws(Path(tmp) / "p", "p")
+        bug = _ws(Path(tmp) / "s", "s")
         assert es.check_seed(MANIFEST, "p", plain)[0]
+        ok, message = es.check_seed(MANIFEST, "s", bug)
+        assert ok, message
+        assert "test_due_today_is_not_overdue" in message
+        assert not es.check_seed(MANIFEST, "s", plain)[0]
+        assert not es.check_seed(MANIFEST, "p", bug)[0]
 
 
 def test_seed_b_has_the_shape_the_asks_need() -> None:
