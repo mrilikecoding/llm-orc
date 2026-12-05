@@ -208,6 +208,7 @@ run):**
 | 14B bare in the client | 6 | 6 | 2 | 1 | 4 to 7 min |
 | the files-seat candidate, `7332ba45`, two runs | 12, 13 | 0, 0 | 0 | 3, 2 | 15 s to 2 min; a whole run takes 15 min |
 | files-seat with a test redraw, `b3ab15b1`, one run | 13 | 0 | 0 | 2 | the same |
+| files-seat with the 8B in the edit seats, `ff194c55`, one run | 14 | 0 | 0 | 1 | 20 to 70 s; a whole run takes 11 min |
 | hosted, smallest model | 15 | 0 | 0 | 0 | 11 to 35 s |
 | hosted, largest model | 15 | 0 | 0 | 0 | 10 to 42 s |
 
@@ -254,6 +255,13 @@ run):**
   is for. 13 against 12 and 13 is inside the noise; the test seat is
   the weak part of this shape and a second draw from the same model
   converts about half. Not pursued further.
+- Main writes code with three 8B calls and the candidate with one 14B
+  call per file, so seat size was a possible cause. A copy with the 8B
+  in the edit and retry seats (`spikes/arch_bench/files_seat_8b/`;
+  locate, plan and the generated test stay on the 14B) was right on 14
+  with no wrong ship; its one refusal was a test file that did not
+  parse. One run. The shape accounts for the gain, not the larger
+  edit seat.
 - So in the first run the edit seats wrote 15 of 15 correct changes,
   and this battery can no longer tell a gated shape from an ungated
   one built on them: a variant with no generated test would score 15
@@ -721,13 +729,25 @@ measurement; provenance in the archive.
     one implementer, no review rounds, one battery run); the careful
     process is for what merges after a shape wins. A silent wrong ship
     still gets fixed, with the smallest change.
-13. **The gate is what the serve adds; reach is what it lacks.** The
-    seat models bare in the client were right on 5 and 6 of 15 and
-    shipped a wrong result on 8 and 6; the serve on the same models
-    was right on 7 to 8, two to four times faster, and shipped wrong
-    on 0 to 1. Both ends of a hosted family cleared the battery, so
-    the serve's misses are kinds of ask it has no route for. Keep the
-    gate; widen what can be routed.
+13. **Bounded structure is what the serve adds; reach is what it
+    lacked; what a gate is worth is unmeasured.** The seat models bare
+    in the client were right on 5 and 6 of 15 and shipped a wrong
+    result on 8 and 6; the serve on the same models was right on 7 to
+    8, two to four times faster, and shipped wrong on 0 to 1. Both
+    ends of a hosted family cleared the battery, so the serve's misses
+    were kinds of ask it had no route for. Amended 2026-12-05 (the
+    entry first read "the gate is what the serve adds"): the
+    files-seat candidate was right on 12 to 13 with no wrong ship, and
+    a replay of one run's three refusals found each a correct edit
+    refused by a wrong generated test, so its edit seats were 15 of 15
+    before the gate ran. The wrong ships belong to the free loop; the
+    reliability came from the files in view, a plan in a closed form
+    and one whole file per call. Of that candidate's seven refusals
+    over three runs, three were replayed (all correct edits), three
+    name generated tests and were not replayed, and one was an edit
+    that did not parse. Do not delete the gate on this: the battery
+    holds no ask the edit seat gets wrong, so it cannot show a catch.
+    Read a gate as the four cells of entry 7 once such asks exist.
 14. **Meaning is read by a seat that fills a closed form, never by
     rules on the ask's words.** Five rule-based readings of an ask
     were built and stopped in review (three for run targets, an
