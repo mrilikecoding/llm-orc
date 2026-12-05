@@ -112,7 +112,7 @@ def test_at_least_two_wrong_solutions_and_all_are_rejected(
 
 
 @pytest.mark.parametrize(
-    "ask", ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t"]
+    "ask", ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t", "v"]
 )
 def test_a_second_correct_reading_passes(
     verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str

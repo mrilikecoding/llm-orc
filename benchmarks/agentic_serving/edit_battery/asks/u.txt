@@ -1,0 +1,1 @@
+Add a function that returns how much of an invoice is still unpaid.

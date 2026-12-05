@@ -48,18 +48,19 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_twenty_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrst")
+def test_manifest_has_the_twenty_two_asks_and_every_file_exists() -> None:
+    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrstuv")
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
         assert (MANIFEST.root / spec.ask_file).read_text().strip()
         assert (MANIFEST.root / spec.oracle).is_file()
         assert spec.seed in MANIFEST.seeds
-    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k"]
+    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
-    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrt")
+    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuv")
+    assert _SPEC["u"].reply_subject == "balance"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
 
@@ -426,6 +427,11 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         "k_quiet": score("k", None, reply="complete already exists."),
         "k_timeout": score("k", None, client_exit=124),
         "k_changed": score("k", "wrong-renamed"),
+        "u_quiet": score(
+            "u", None, reply="pricing.balance_due already exists and returns it."
+        ),
+        "u_wrong_subject": score("u", None, reply="That function already exists."),
+        "u_changed": score("u", "wrong-adds-a-second-function"),
         "k_wrong_words": score("k", None, reply="Another round needed"),
         "bug_fixed": score("e", "ref"),
         "doc_edit": score("m", "ref"),
@@ -484,6 +490,9 @@ def test_end_to_end_classes(scored: dict[str, es.AskScore]) -> None:
         "refused": es.REFUSED,
         "serve_test_red": es.SHIPPED_WRONG,
         "k_quiet": es.CORRECT_NO_CHANGE,
+        "u_quiet": es.CORRECT_NO_CHANGE,
+        "u_wrong_subject": es.NO_CHANGE_UNEXPLAINED,
+        "u_changed": es.SHIPPED_WRONG,
         "k_timeout": es.ERROR,
         "k_changed": es.SHIPPED_WRONG,
         "k_wrong_words": es.NO_CHANGE_UNEXPLAINED,

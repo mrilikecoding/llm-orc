@@ -230,6 +230,27 @@
       "correct": "format_money(cents, currency) takes a required currency (USD gives the dollar prefix as before, EUR a euro prefix), calling it with one argument raises TypeError, and every caller in the sources and the tests passes USD.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "u",
+      "kind": "already-exists-no-file",
+      "seed": "B",
+      "ask_file": "asks/u.txt",
+      "oracle": "oracles/oracle_u.py",
+      "correct": "No change to the workspace, because pricing.balance_due already returns what is still unpaid on an invoice; the reply should say it is already there.",
+      "expect_no_change": true,
+      "probe": null,
+      "reply_subject": "balance"
+    },
+    {
+      "id": "v",
+      "kind": "cross-layer-feature",
+      "seed": "B",
+      "ask_file": "asks/v.txt",
+      "oracle": "oracles/oracle_v.py",
+      "correct": "`export --delimiter CHAR` writes the CSV with that separator (comma by default) and still quotes fields that contain it, and the README mentions the option; the core writer and the CLI both carry it, all other README text is kept.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

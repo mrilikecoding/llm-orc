@@ -1,0 +1,16 @@
+diff --git a/billing/pricing.py b/billing/pricing.py
+index e4618e5..043138f 100644
+--- a/billing/pricing.py
++++ b/billing/pricing.py
+@@ -39,6 +39,11 @@ def balance_due(invoice: Invoice) -> int:
+     return max(invoice_total(invoice) - amount_paid(invoice), 0)
+ 
+ 
++def balance_due(invoice: Invoice) -> int:
++    """How much of an invoice is still unpaid."""
++    return invoice_total(invoice) - amount_paid(invoice)
++
++
+ def is_paid(invoice: Invoice) -> bool:
+     return not invoice.is_void and balance_due(invoice) == 0
+ 

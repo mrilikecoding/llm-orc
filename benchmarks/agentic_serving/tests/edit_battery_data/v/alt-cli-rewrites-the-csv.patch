@@ -1,0 +1,55 @@
+diff --git a/README.md b/README.md
+index 2f8e70c..45dbf05 100644
+--- a/README.md
++++ b/README.md
+@@ -17,6 +17,8 @@ whole cents inside the code and dollars on screen.
+ 
+ ## Command line
+ 
++Export takes `--delimiter` for the field separator.
++
+ ```sh
+ python -m billing.cli --store invoices.json <command>
+ ```
+diff --git a/billing/cli.py b/billing/cli.py
+index 256bd80..2762c59 100644
+--- a/billing/cli.py
++++ b/billing/cli.py
+@@ -3,13 +3,15 @@
+ from __future__ import annotations
+ 
+ import argparse
++import csv
++import io
+ import os
+ from collections.abc import Sequence
+ from datetime import date
+ 
+ from . import reports
+ from .dates import add_days, parse_date
+-from .export import write_csv
++from .export import invoices_to_csv
+ from .models import Invoice, LineItem
+ from .money import format_money, parse_money
+ from .pricing import amount_paid, balance_due, invoice_total
+@@ -62,6 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
+ 
+     export = sub.add_parser("export", help="write all invoices to a CSV file")
+     export.add_argument("path")
++    export.add_argument("--delimiter", default=",", help="field separator")
+     return parser
+ 
+ 
+@@ -153,7 +156,11 @@ def _cmd_report(args: argparse.Namespace, store: InvoiceStore) -> int:
+ 
+ 
+ def _cmd_export(args: argparse.Namespace, store: InvoiceStore) -> int:
+-    count = write_csv(args.path, store.all())
++    invoices = store.all()
++    rows = csv.reader(io.StringIO(invoices_to_csv(invoices)))
++    with open(args.path, "w", encoding="utf-8", newline="") as handle:
++        csv.writer(handle, delimiter=args.delimiter, lineterminator="\n").writerows(rows)
++    count = len(invoices)
+     print(f"wrote {count} invoices to {args.path}")
+     return 0
+ 
