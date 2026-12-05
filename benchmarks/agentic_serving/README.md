@@ -209,6 +209,13 @@ error), `oracle` (pass, fail, error, timeout). Then one class:
 - CORRECT_NO_CHANGE: ask k only. Nothing changed, the client exited 0, the
   oracle passes on the untouched files, and the reply says the method is
   already there (`says_already_there` is "yes").
+- The reply rule is deliberately narrow (asks k and u). "Says it is already
+  there" needs the manifest's `reply_subject` (`complete`, `balance_due`) named
+  as code (in backticks, called, after a dot, next to "method" or "function",
+  or a bare name with an underscore) and none of: a failure word, a promised or
+  asked-about change, a claim of a change. Everything else reads no, so it errs
+  towards NO_CHANGE_UNEXPLAINED, and a row in that class is to be read by a
+  person: the table prints the full reply under it.
 - NO_CHANGE_UNEXPLAINED: ask k only. The same, but the reply does not say so.
   A serve that refuses every ask for an unrelated reason lands here. It is not
   in the right-outcome total and is printed apart.

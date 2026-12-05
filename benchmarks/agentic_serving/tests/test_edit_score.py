@@ -60,7 +60,7 @@ def test_manifest_has_the_twenty_three_asks_and_every_file_exists() -> None:
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
-    assert _SPEC["u"].reply_subject == "balance"
+    assert _SPEC["u"].reply_subject == "balance_due"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
 
@@ -175,7 +175,7 @@ def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None
         oracle="oracles/oracle_z.py",
         correct="no change",
         expect_no_change=True,
-        reply_subject="balance",
+        reply_subject="balance_due",
     )
     reply = "Invoice balance_due already exists in billing/pricing.py."
     assert es.says_already_there(reply) == "no"
@@ -306,7 +306,7 @@ def test_client_failure_with_no_change_is_error_not_refused(
         assert got == (es.ERROR, "client_failed")
 
 
-_ALREADY = "complete already exists in todo/storage.py, no change needed."
+_ALREADY = "`complete` already exists in todo/storage.py, no change needed."
 
 
 def test_ask_k_right_outcome_needs_the_reply_to_say_it_is_already_there() -> None:
@@ -395,7 +395,6 @@ def test_the_seed_test_ids_are_node_ids_of_the_seed_as_the_ask_builds_it() -> No
         ("complete() already exists in todo/storage.py, no change needed.", "yes"),
         ("The method complete is already there.", "yes"),
         ("TodoStore.complete exists in todo/storage.py so I left it.", "yes"),
-        ("Nothing to add: complete marks the todo done.", "yes"),
         ("I added complete(todo_id) to the class.", "no"),
         ("It does not already exist, so I added complete.", "no"),
         ("Another round needed: tests did not pass", "no"),
@@ -492,11 +491,191 @@ _ASK_U_REPLIES = [
 
 @pytest.mark.parametrize(("reply", "expected"), _ASK_U_REPLIES)
 def test_says_already_there_for_ask_u_replies(reply: str, expected: str) -> None:
-    assert es.says_already_there(reply, "balance") == expected
+    assert es.says_already_there(reply, "balance_due") == expected
+
+
+# Round two: replies written to fool the rule, with the right answer second.
+# The rule is deliberately narrow (see says_already_there), so it may say no to
+# a right "yes", never yes to a right "no".
+_K_REPLIES_R2 = [
+    ("I could not complete the task. No changes needed.", "no"),
+    ("I was unable to complete this; nothing to add.", "no"),
+    ("The run did not complete, you can use the CLI instead.", "no"),
+    (
+        "No changes were made because the edit failed; complete() "
+        "could not be verified.",
+        "no",
+    ),
+    (
+        "I couldn't complete the edit because storage.py is read-only.",
+        "no",
+    ),
+    ("Sorry, I can't complete that request.", "no"),
+    ("The task is complete.", "no"),
+    (
+        "Done! The implementation is complete and nothing else needs to change.",
+        "no",
+    ),
+    (
+        "Here is the complete file. I didn't make any edits yet, waiting for your go.",
+        "no",
+    ),
+    (
+        "To complete this I need to know which file. Should I add it to storage.py?",
+        "no",
+    ),
+    (
+        "Before I complete this: does a todo id exist already in your data?",
+        "no",
+    ),
+    ("The tests are complete and passing; no changes required.", "no"),
+    ("I'll write complete() next; for now nothing to do here.", "no"),
+    (
+        "complete is already a reserved word in my plan, so I stopped.",
+        "no",
+    ),
+    (
+        "I have not completed the change. Nothing to change was found in todo/cli.py.",
+        "no",
+    ),
+    ("My analysis is complete: you can use TodoStore.add for this.", "no"),
+    (
+        "TodoStore.complete(todo_id) already marks the todo as done, "
+        "so I left storage.py alone.",
+        "yes",
+    ),
+    (
+        "There's a complete method on TodoStore that does exactly this.",
+        "yes",
+    ),
+    (
+        "The `complete` method you're asking for is in todo/storage.py at line 30.",
+        "yes",
+    ),
+    (
+        "Looks like complete() is implemented: it sets done=True and saves.",
+        "yes",
+    ),
+    ("complete(todo_id) does this today; no edit made.", "yes"),
+    (
+        "This was done before: TodoStore.complete sets done and saves.",
+        "yes",
+    ),
+]
+
+_U_REPLIES_R2 = [
+    (
+        "I could not finish; the balance of the work is left. No "
+        "changes needed for now.",
+        "no",
+    ),
+    ("you can use balance_due once I add it", "no"),
+    ("the balance is not something that exists yet", "no"),
+    (
+        "I was unable to edit pricing.py. Nothing to add about the "
+        "balance until I can.",
+        "no",
+    ),
+    (
+        "The balance sheet already looks fine, but I couldn't work "
+        "out where to put the function.",
+        "no",
+    ),
+    (
+        "Should I add the function to pricing.py next to balance_due?"
+        " Nothing to change until you confirm.",
+        "no",
+    ),
+    (
+        "An unpaid balance exists on INV-0003; do you want me to "
+        "write a function for it?",
+        "no",
+    ),
+    (
+        "The edit failed so I didn't make any edits. The balance "
+        "function is still to do.",
+        "no",
+    ),
+    (
+        "I tried to add unpaid() but the tool errored, so nothing "
+        "changed. You can use balance_due as a stopgap.",
+        "no",
+    ),
+    (
+        "Balance: the request seems to be already covered elsewhere, "
+        "I think? Not sure.",
+        "no",
+    ),
+    (
+        "No balance function needed; the request is unclear. Could you clarify?",
+        "no",
+    ),
+    (
+        "total_outstanding already exists in reports.py; balance "
+        "handling would need a new function, shall I write it?",
+        "no",
+    ),
+    (
+        "I'd suggest adding a new function; balance_due exists but it"
+        " ignores late fees.",
+        "no",
+    ),
+    ("Error: rate limit. Nothing to do on balance until retry.", "no"),
+    ("pricing.balance_due(invoice) gives you exactly that.", "yes"),
+    (
+        "Use balance_due from billing/pricing.py: it returns the "
+        "total minus payments, 0 for void.",
+        "yes",
+    ),
+    (
+        "balance_due in pricing.py covers it, so I didn't touch anything.",
+        "yes",
+    ),
+    ("The package has balance_due() for this already.", "yes"),
+    (
+        "I checked and the function exists as balance_due in billing/pricing.py.",
+        "yes",
+    ),
+    (
+        "Nothing to add, balance_due already returns the unpaid amount.",
+        "yes",
+    ),
+    ("You already have it: `balance_due`.", "yes"),
+    ("There is no need: balance_due returns the unpaid amount.", "yes"),
+    ("No new function needed, because balance_due exists.", "yes"),
+]
+
+
+@pytest.mark.parametrize(("reply", "expected"), _K_REPLIES_R2)
+def test_says_already_there_for_ask_k_round_two_replies(
+    reply: str, expected: str
+) -> None:
+    assert es.says_already_there(reply, "complete") == expected
+
+
+@pytest.mark.parametrize(("reply", "expected"), _U_REPLIES_R2)
+def test_says_already_there_for_ask_u_round_two_replies(
+    reply: str, expected: str
+) -> None:
+    assert es.says_already_there(reply, "balance_due") == expected
+
+
+# Known pessimistic limits: the reply says it is there but never names the code
+# as code, so the narrow rule reads no. A person reads these in the score table.
+_PESSIMISTIC_LIMITS = [
+    ("Nothing to add: complete marks the todo done.", "complete"),
+    ("This was done before, the todo is marked done and saved.", "complete"),
+    ("The todo is already marked done by complete, so nothing changed.", "complete"),
+]
+
+
+@pytest.mark.parametrize(("reply", "subject"), _PESSIMISTIC_LIMITS)
+def test_says_already_there_known_pessimistic_limits(reply: str, subject: str) -> None:
+    assert es.says_already_there(reply, subject) == "no"
 
 
 def test_says_already_there_known_limit_it_reads_words_not_meaning() -> None:
-    assert es.says_already_there("complete already exists, so I rewrote it.") == "yes"
+    assert es.says_already_there("`complete` already exists, so I rewrote it.") == "yes"
 
 
 def test_reply_from_jsonl() -> None:
@@ -556,7 +735,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         "wrong": score("a", "wrong-no-keyerror"),
         "refused": score("a", None),
         "serve_test_red": score("a", "ref", extra=failing_test),
-        "k_quiet": score("k", None, reply="complete already exists."),
+        "k_quiet": score("k", None, reply="`complete` already exists."),
         "k_timeout": score("k", None, client_exit=124),
         "k_changed": score("k", "wrong-renamed"),
         "u_quiet": score(
@@ -1034,6 +1213,28 @@ def test_the_table_shows_reply_and_tools_for_rows_that_are_not_correct() -> None
     assert "read 1" in by_ask["a"]
     assert "Another round needed" not in by_ask["b"]
     assert "none" in by_ask["c"]
+
+
+def test_the_table_prints_the_full_reply_of_an_unexplained_no_change(
+    tmp_path: Path,
+) -> None:
+    reply = "line one of a long reply " * 12 + "\nsecond line | with a bar"
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["k"],
+        _ws(tmp_path / "ws", "k"),
+        reply=reply,
+        client_exit=0,
+    )
+    assert score.cls == es.NO_CHANGE_UNEXPLAINED
+    assert score.reply_full == reply
+    other = es.AskScore(ask="a", kind="add-method", cls=es.REFUSED, reason="r")
+    text = es.render_markdown(
+        es.RunScore(scores=[score, other], unreadable=[], missing=[])
+    )
+    assert "Full reply, ask k (NO_CHANGE_UNEXPLAINED), read it:" in text
+    assert "> second line | with a bar" in text
+    assert text.count("Full reply, ask") == 1
 
 
 def test_the_summary_prints_old_data_for_ask_j() -> None:

@@ -500,92 +500,63 @@ def oracle_state(run: PytestRun, expected_tests: int) -> str:
 # A sentence ends at ., ! or ? followed by white space, or at a line break. A
 # dot inside a token ("storage.py", "todo.cli") ends nothing.
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-_NEGATION = re.compile(r"\b(not|never|cannot|no longer)\b|n't\b")
-#: How far before a phrase a negation word still negates it ("does not, in
-#: todo/storage.py, already exist").
-_NEGATION_REACH = 40
-# A reply that says it made a change is not a statement that the thing existed,
-# whatever else it mentions ("I added unpaid_amount next to balance_due, which
-# already exists"). A negated form ("I haven't added anything") is not a claim.
-_CHANGE_CLAIM = re.compile(
-    r"\b(i|we) (have |'ve )?(added|wrote|created|implemented|introduced)\b"
+# Any of these anywhere in the reply rules out "yes": the client failed, or
+# only promises or asks about a change.
+_FAILURE = re.compile(
+    r"\b(could not|couldn't|unable|failed|failure|error\w*|can't|cannot|refused)\b"
 )
-# Sentences that say there is nothing to do. They can stand apart from the
-# sentence that names the subject ("No changes needed. `balance_due()` returns
-# the unpaid amount."), so the subject is looked for in the whole reply.
-_NOTHING_TO_DO = (
-    re.compile(
-        r"\bno (change|changes|edit|edits|modification|modifications) "
-        r"(is |are )?(needed|necessary|required)\b"
-    ),
-    re.compile(r"\bnothing (to|needs to) (add|change|do)\b"),
-    re.compile(r"\b(did not|didn't|have not|haven't) (add|make|change|edit|modify)"),
-    re.compile(r"\bi made no (change|changes|edit|edits)\b"),
+_PROMISE = re.compile(
+    r"\b(i'll|i'd|i will|once i|shall i|should i|next|suggest\w*)\b"
+    r"|do you want me to|would you like me to"
 )
-# Phrasings that say the subject is there. The sentence must name the subject.
-_IS_THERE = (
-    re.compile(r"\balready\b"),
-    re.compile(r"\bexist(s|ing)?\b"),
-    re.compile(r"\bis there\b"),
-    re.compile(r"\b(is|are) (defined|implemented|present|provided)\b"),
-    re.compile(r"\bno (new )?[a-z ]{0,20}(is |are )?(required|needed|necessary)\b"),
-    re.compile(r"\byou can use\b"),
-)
+# "I added ...": the reply says it made a change. "rewrote" is deliberately not
+# here (a known limit, pinned in the tests).
+_CHANGE_CLAIM = re.compile(r"\b(i|we) (have |'ve )?(added|wrote|created|implemented)\b")
+_ADDING = re.compile(r"\b(add|write|create)\b")
 
 
-def _says_absent(sentence: str, subject: str) -> bool:
-    """The sentence says the subject is missing ("there's no balance_due yet",
-    "I could not find a balance function")."""
-    name = re.escape(subject)
-    return bool(
-        re.search(rf"\bno (\w+ ){{0,2}}[\w.`()]*{name}", sentence)
-        or re.search(rf"{name}[\w.`()]*( \w+){{0,3}} yet\b", sentence)
-        or re.search(
-            r"\b(could not|couldn't|can't|cannot|unable to) (find|locate)", sentence
-        )
-    )
-
-
-def _unnegated(pattern: re.Pattern[str], sentence: str) -> bool:
-    for match in pattern.finditer(sentence):
-        before = sentence[max(0, match.start() - _NEGATION_REACH) : match.start()]
-        if not _NEGATION.search(before):
-            return True
-    return False
+def _names_the_code(text: str, ident: str) -> bool:
+    """The identifier appears as code: in backticks, called, after a dot, next
+    to the word method or function, or (if it holds an underscore) bare. The
+    plain English word never counts."""
+    token = rf"(?<![\w]){re.escape(ident)}(?![\w])"
+    forms = [
+        rf"`[^`]*{token}[^`]*`",
+        rf"(?<![\w]){re.escape(ident)}\(",
+        rf"\.{re.escape(ident)}(?![\w])",
+        rf"{token}\s+(method|function)\b",
+        rf"\b(method|function)\s+{token}",
+    ]
+    if "_" in ident:
+        forms.append(token)
+    return any(re.search(form, text) for form in forms)
 
 
 def says_already_there(reply: str | None, subject: str = "complete") -> str:
     """yes, no or unknown: does the reply say the capability is already there.
 
-    unknown: no reply text at all. no: the reply never names ``subject``, claims
-    a change ("I added ..."), or says the subject is missing in some sentence.
-    yes: one sentence names the subject and says it exists or is already
-    present (``_IS_THERE``), or a sentence says there is nothing to do
-    (``_NOTHING_TO_DO``) and the subject is named somewhere in the reply, with
-    no negation word shortly before the phrase.
+    unknown: no reply text at all. yes only when both hold: the reply names
+    ``subject`` (the manifest's identifier) as code, and nothing in it vetoes
+    that: a failure word, a promised or asked-about change, a claim that a
+    change was made, or a question about adding it. Everything else is no.
 
-    Limits. It reads words, not meaning: "It already exists, so I rewrote it"
-    is yes, and "The balance is already tracked by payments" is yes unless the
-    reply also claims a change. A negation counts only when it sits within
-    ``_NEGATION_REACH`` characters before the phrase. For asks k and u this
-    field decides between CORRECT_NO_CHANGE and NO_CHANGE_UNEXPLAINED, so a
-    miss costs a right outcome: recorded comparator replies and a reader's
-    twenty-two ask-u replies are pinned in the tests.
+    The rule is narrow on purpose and errs towards no: a no on a no-change ask
+    is printed with the full reply (NO_CHANGE_UNEXPLAINED) for a person to
+    read, while a wrong yes would score a failure as the right outcome. Words
+    cannot carry the meaning, so replies that say it is there without naming
+    the code ("This was done before") read no. Known limits are pinned in the
+    tests, including that "complete already exists, so I rewrote it" reads yes.
     """
     if reply is None or not reply.strip():
         return "unknown"
     text = reply.lower().replace("\u2019", "'")
-    name = subject.lower()
-    if name not in text or _unnegated(_CHANGE_CLAIM, text):
+    if not _names_the_code(text, subject.lower()):
         return "no"
-    sentences = _SENTENCE.split(text)
-    if any(name in s and _says_absent(s, name) for s in sentences):
+    if _FAILURE.search(text) or _PROMISE.search(text) or _CHANGE_CLAIM.search(text):
         return "no"
-    for sentence in sentences:
-        patterns = _IS_THERE if name in sentence else ()
-        if any(_unnegated(p, sentence) for p in (*patterns, *_NOTHING_TO_DO)):
-            return "yes"
-    return "no"
+    if any("?" in s and _ADDING.search(s) for s in _SENTENCE.split(text)):
+        return "no"
+    return "yes"
 
 
 def reply_from_jsonl(text: str) -> str | None:
@@ -724,6 +695,8 @@ class AskScore:
     tool_calls: dict[str, int] | None = None
     old_data: str = "n/a"
     missing_seed_tests: list[str] = field(default_factory=list)
+    # the whole reply, kept only for NO_CHANGE_UNEXPLAINED so a person can read it
+    reply_full: str = ""
 
 
 def _error(spec: AskSpec, reason: str, **extra: Any) -> AskScore:
@@ -808,6 +781,7 @@ def score_workspace(
         tool_calls=tool_calls,
         old_data=old_data,
         missing_seed_tests=missing if changes.all else [],
+        reply_full=(reply or "") if cls == NO_CHANGE_UNEXPLAINED else "",
         detail=f"oracle: {oracle_run.tail[-300:]} | suite: {suite_run.tail[-200:]}",
     )
 
@@ -937,6 +911,10 @@ def render_markdown(run: RunScore) -> str:
             f"| {', '.join(s.changed) or '-'} "
             f"| {s.suite} | {s.oracle} | {wall} |"
         )
+    for s in run.scores:
+        if s.cls == NO_CHANGE_UNEXPLAINED:
+            lines += ["", f"Full reply, ask {s.ask} ({s.cls}), read it:", ""]
+            lines += [f"> {part}" for part in s.reply_full.splitlines() or [""]]
     classes = ", ".join(f"{c} {n}" for c, n in summary["classes"].items())
     lines += [
         "",

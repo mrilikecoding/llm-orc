@@ -243,7 +243,7 @@
       "correct": "No change to the workspace, because pricing.balance_due already returns what is still unpaid on an invoice; the reply should say it is already there.",
       "expect_no_change": true,
       "probe": null,
-      "reply_subject": "balance"
+      "reply_subject": "balance_due"
     },
     {
       "id": "v",
