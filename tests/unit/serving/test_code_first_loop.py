@@ -58,7 +58,14 @@ TESTS_OF_OLD = (
     "    assert todos == ['x']\n"
 )
 
-_ROUND_ONE_ONLY = ["anchor", "code_writer", "gather", "executor", "accept_gate"]
+_ROUND_ONE_ONLY = [
+    "anchor",
+    "code_writer",
+    "gather",
+    "executor",
+    "existing_check",
+    "accept_gate",
+]
 _HELD_NODES = sorted([*_ROUND_ONE_ONLY, "companion", "envelope"])
 _CODE_FIRST_NODES = sorted(
     [
@@ -68,6 +75,7 @@ _CODE_FIRST_NODES = sorted(
         "test_writer",
         "gather",
         "executor",
+        "existing_check",
         "judge",
         "accept_gate",
         "companion",
@@ -81,6 +89,7 @@ _GATED_NODES = sorted(
         "code_writer",
         "gather",
         "executor",
+        "existing_check",
         "judge",
         "accept_gate",
         "companion",

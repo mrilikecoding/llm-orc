@@ -49,6 +49,18 @@ agents:
     script: scripts/agentic_serving/accept_gate.py
     depends_on: [executor, gather]
 
+  - name: existing_check
+    # Says when an accepted edit breaks a test the workspace already has
+    # (or could not be checked against it): runs the target's own test
+    # file, when it is in the conversation, under real pytest on the
+    # candidate and, if something fails, on the file as it was. Never
+    # changes the verdict. A worst case of two runs bounded by the
+    # executor's aggregate budget (45s each), so the node timeout leaves
+    # headroom over both.
+    script: scripts/agentic_serving/existing_tests_check.py
+    timeout_seconds: 180
+    depends_on: [gather, executor, accept_gate]
+
   - name: companion
     # #123: on a build-then-tests ask, the accepted tests become a tests
     # file (standalone, or merged into the existing one). Deterministic; a
@@ -65,7 +77,7 @@ agents:
   - name: envelope
     script: scripts/agentic_serving/build_gated_envelope.py
     # gather is wired in so diagnostics.held_round marks this round's mode
-    depends_on: [code_writer, executor, accept_gate, gather, companion]
+    depends_on: [code_writer, executor, accept_gate, gather, existing_check, companion]
     # This round's own refusal composer (same script/reasoning as
     # build-gated-round's envelope) -- must run even when code_writer/
     # executor/accept_gate/gather all failed.

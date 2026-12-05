@@ -185,7 +185,6 @@ def test_a_flat_test_beside_a_tests_dir_copy_is_two_matches_and_stays_bare() -> 
     "ask",
     [
         "Write tests for todo/storage.py",
-        "Add a remove method to todo/storage.py",
         "Explain todo/storage.py",
     ],
 )

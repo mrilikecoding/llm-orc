@@ -623,10 +623,11 @@ def _target_test_file(
     read_paths: list[str] | None = None,
     target: str = "",
 ) -> str:
-    """The ``test_<stem>.py`` to read once before a fix-led turn's gated
-    build (rung 1.5): reuses the need-files read seam, skips (never
-    refuses) when absent or already attempted — unlike a named source file,
-    a missing test costs nothing but today's behavior.
+    """The ``test_<stem>.py`` to read once before a gated edit (rung 1.5):
+    reuses the need-files read seam, skips (never refuses) when absent or
+    already attempted — unlike a named source file, a missing test costs
+    nothing but today's behavior. A fix-led turn falls back to the bare
+    name; any other edit reads only the path a complete listing shows.
 
     When a complete listing shows exactly one ``test_<stem>.py`` in a place
     the existing-tests rule accepts (``_listed_test_file``), that listed path
@@ -637,7 +638,7 @@ def _target_test_file(
     read again unless this turn already read it (``read_paths``; ``None``
     means the caller cannot tell, which keeps the old rule).
     """
-    if tests_primary or not _FIX_VERB_RE.match(task):
+    if tests_primary:
         return ""
     if not named_basename.endswith(".py") or named_basename.startswith("test_"):
         return ""
@@ -646,6 +647,10 @@ def _target_test_file(
         return ""
     test_name = f"test_{stem}.py"
     listed = _listed_test_file(context, target)
+    if not _FIX_VERB_RE.match(task):
+        # any other edit: only a test file a complete listing shows (the
+        # gate runs it against the candidate), never the bare-name guess
+        return _listed_test_read(context, listed, read_paths) if listed else ""
     if listed and listed != test_name:
         return _listed_test_read(context, listed, read_paths)
     visible, attempted = _visibility(context)
@@ -2895,15 +2900,36 @@ def _target_body(context: str, wanted: str, root: str) -> str:
     return bodies[-1] if bodies else ""
 
 
-def _import_listing_stem(context: str, target: str) -> str:
+def _import_listing_stem(context: str, target: str, wants_tests: bool = False) -> str:
     """The glob to request so the target's imports can be placed: asked only
     when the target's read is in view, the conversation holds no listing at
     all (one attempt, whatever it returned), and the target imports
-    something that is not standard library."""
+    something that is not standard library.
+
+    ``wants_tests``: the same listing is also how the target's own test
+    file is found, which an edit's gate runs against the candidate. It then
+    asks for the listing for any non-empty target, unless a test file for
+    the target is already in view. Set for an edit that is not fix-led: a
+    fix-led turn keeps its own read of the test file (rung 1.5) and its
+    run after the write."""
     if not target.endswith(".py") or _latest_glob_listing(context) is not None:
         return ""
     body = _target_body(context, _listing_relative(target, ""), "")
-    return _UNNAMED_BUILD_GLOB_STEM if _imports_beyond_stdlib(body) else ""
+    if _imports_beyond_stdlib(body):
+        return _UNNAMED_BUILD_GLOB_STEM
+    if wants_tests and body and not _test_file_in_view(context, target):
+        return _UNNAMED_BUILD_GLOB_STEM
+    return ""
+
+
+def _test_file_in_view(context: str, target: str) -> bool:
+    """Whether ``test_<stem>.py`` of ``target`` is already in the
+    conversation in full, wherever it sits."""
+    name = f"test_{target.rsplit('/', 1)[-1]}"
+    return any(
+        not variant and path.rsplit("/", 1)[-1] == name
+        for path, variant in _VISIBLE_HEADER_RE.findall(context)
+    )
 
 
 def _workspace_import_reads(context: str, target: str) -> list[str]:
@@ -3010,7 +3036,11 @@ def _discover_and_read(
     if not (needs_glob or glob_failed or read_failed):
         # #182: any turn that gates code against an existing target needs
         # the target's workspace imports in the sandbox.
-        needs_glob = _import_listing_stem(context, named_file)
+        needs_glob = _import_listing_stem(
+            context,
+            named_file,
+            wants_tests=not tests_primary and not _FIX_VERB_RE.match(task),
+        )
         if not needs_glob:
             needs_files = _with_import_reads(context, named_file, needs_files)
     if not read_failed:

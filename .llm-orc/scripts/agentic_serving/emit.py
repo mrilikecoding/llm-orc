@@ -307,6 +307,71 @@ def _additions_sentence(added: object, file: str) -> str:
     )
 
 
+_EXISTING_SHOWN = 3
+_EXISTING_PATH_RE = re.compile(r"[A-Za-z0-9_./-]{1,100}")
+_EXISTING_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,59}")
+_PATH_PLACEHOLDER = "(a test file)"
+_NAME_PLACEHOLDER = "(a test)"
+
+
+def _existing_token(item: object) -> str:
+    """One path or test id of the existing-tests notice, as the wire may
+    carry it: ASCII path and identifier names of bounded length (the node
+    has already cut anything else, so this holds whatever arrives)."""
+    if not isinstance(item, str):
+        return _PATH_PLACEHOLDER
+    path, *names = item.split("::")
+    shown = [path if _EXISTING_PATH_RE.fullmatch(path) else _PATH_PLACEHOLDER]
+    for name in names:
+        ok = name == _NAME_PLACEHOLDER or _EXISTING_NAME_RE.fullmatch(name)
+        shown.append(name if ok else _NAME_PLACEHOLDER)
+    return "::".join(shown)
+
+
+def _listed(items: list[str]) -> str:
+    """``a``, ``a and b``, ``a, b and c``, ``a, b, c and N more``."""
+    head = items[:_EXISTING_SHOWN]
+    rest = len(items) - len(head)
+    if rest > 0:
+        return f"{', '.join(head)} and {rest} more"
+    if len(head) > 1:
+        return f"{', '.join(head[:-1])} and {head[-1]}"
+    return head[0]
+
+
+def _existing_tests_sentence(existing: object) -> str:
+    """The sentence that says an accepted edit breaks a test the workspace
+    already had, or that the check could not be made, or ``""``. ``existing``
+    is ``[kind, *tokens]`` from the existing-tests check; only the two kinds
+    below say anything and every token is checked again here."""
+    if not isinstance(existing, list) or len(existing) < 2:
+        return ""
+    kind, *items = existing
+    tokens = [_existing_token(item) for item in items]
+    if kind == "regressed":
+        # true whether or not the client applies the write
+        files = [t for t in tokens if "::" not in t]
+        tests = [t for t in tokens if "::" in t]
+        parts = []
+        if tests:
+            verbs = "passes on the file as it is and fails"
+            if len(tests) > 1:
+                verbs = "pass on the file as it is and fail"
+            parts.append(f"{_listed(tests)} {verbs} with this change.")
+        if files:
+            verbs = "loads on the file as it is and fails to load"
+            if len(files) > 1:
+                verbs = "load on the file as it is and fail to load"
+            parts.append(f"{_listed(files)} {verbs} with this change.")
+        return " ".join(parts)
+    if kind == "unchecked":
+        return (
+            f"The existing tests in {_listed(tokens)} could not be checked "
+            "against this change."
+        )
+    return ""
+
+
 def _write_outcome(gated: dict, content: str) -> dict:
     """A valid build's client write. Several files (#123) go as ``writes``
     with deliberately NO top-level ``file``/``content``: a caller that does
@@ -327,6 +392,7 @@ def _write_outcome(gated: dict, content: str) -> dict:
         _additions_sentence(
             gated.get("only_additions_tested"), str(gated.get("file", ""))
         ),
+        _existing_tests_sentence(gated.get("existing_tests")),
     ]
     preamble = " ".join(s for s in sentences if s)
     if preamble:

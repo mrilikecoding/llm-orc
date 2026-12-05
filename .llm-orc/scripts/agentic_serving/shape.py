@@ -471,6 +471,11 @@ def main() -> None:
         added = _diagnostic_names(seat_terminal, "only_additions_tested")
         if added:
             extra["only_additions_tested"] = added
+        # an accepted edit that breaks, or could not be checked against, a
+        # test the workspace already has
+        existing = _diagnostic_names(seat_terminal, "existing_tests")
+        if existing:
+            extra["existing_tests"] = existing
 
     accept, accept_reason = _envelope_verdict(seat_terminal)
     seat_admitted, seat_contract_reason = _seat_verdict(deps.get("seat_contract"))

@@ -234,6 +234,12 @@ def main() -> None:
                     if shaped.get("only_additions_tested")
                     else {}
                 ),
+                # existing tests the edit breaks or could not be checked on
+                **(
+                    {"existing_tests": shaped["existing_tests"]}
+                    if shaped.get("existing_tests")
+                    else {}
+                ),
             }
         )
     )

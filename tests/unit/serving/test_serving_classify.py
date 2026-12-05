@@ -4363,7 +4363,9 @@ def test_named_destination_present_in_listing_requests_the_read() -> None:
     ships with no read requested, row 10's exact harm."""
     decision = _classify({"task": _ROW_10_ASK, "context": _ROW_10_LISTING_WITH_STORAGE})
     assert decision["target"] == "need-files"
-    assert decision["needs_files"] == ["todo/storage.py"]
+    # the listing also shows the target's own test file, which the edit's
+    # gate runs against the candidate: it joins the same read round
+    assert decision["needs_files"] == ["todo/storage.py", "tests/test_storage.py"]
     assert decision["build"] is False
 
 
@@ -4407,7 +4409,10 @@ def test_named_destination_write_visible_this_session_skips_the_glob() -> None:
     hand: dropping the visibility check (routing straight to
     ``_latest_glob_listing`` regardless) turns this red — a spurious glob
     round is requested for a file this session already wrote."""
-    context = "assistant: [wrote todo/storage.py]\n  class TodoStore:\n      pass"
+    context = (
+        "assistant: [wrote todo/storage.py]\n  class TodoStore:\n      pass\n"
+        "assistant: [read tests/test_storage.py]\n  def test_a():\n      pass"
+    )
     decision = _classify({"task": _ROW_10_ASK, "context": context})
     assert decision["needs_glob"] == ""
     assert decision["needs_files"] == []
@@ -4421,7 +4426,10 @@ def test_named_destination_read_visible_this_session_skips_glob_and_reread() -> 
     ``[read ...]`` block also establishes existence — no glob, and no
     re-read either (``_files_to_request``'s own visibility check already
     skips a redundant read once existence routes through the read seam)."""
-    context = "assistant: [read todo/storage.py]\n  class TodoStore:\n      pass"
+    context = (
+        "assistant: [read todo/storage.py]\n  class TodoStore:\n      pass\n"
+        "assistant: [read tests/test_storage.py]\n  def test_a():\n      pass"
+    )
     decision = _classify({"task": _ROW_10_ASK, "context": context})
     assert decision["needs_glob"] == ""
     assert decision["needs_files"] == []
@@ -4568,7 +4576,7 @@ def test_fresh_input_dot_slash_prefix_ask_still_matches() -> None:
     )
     decision = _classify({"task": task, "context": _ROW_10_LISTING_WITH_STORAGE})
     assert decision["file"] == "todo/storage.py"
-    assert decision["needs_files"] == ["todo/storage.py"]
+    assert decision["needs_files"] == ["todo/storage.py", "tests/test_storage.py"]
 
 
 def test_fresh_input_bare_basename_present_once_matches() -> None:

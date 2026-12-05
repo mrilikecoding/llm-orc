@@ -587,9 +587,17 @@ def test_a_build_rests_on_the_users_edit_of_a_file_the_serve_wrote(chain: Any) -
             "arguments": json.dumps({"filePath": "todo/storage.py"}),
         },
     }
+    # a listing with no test file for the target: an edit asks for one
+    glob_call = {
+        "id": "new_g",
+        "type": "function",
+        "function": {"name": "glob", "arguments": json.dumps({"pattern": "**/*py*"})},
+    }
     messages = [
         *_earlier_write("todo/storage.py", STORAGE),
         {"role": "user", "content": CODE_ONLY},
+        {"role": "assistant", "content": None, "tool_calls": [glob_call]},
+        {"role": "tool", "tool_call_id": "new_g", "content": "/w/todo/storage.py"},
         {"role": "assistant", "content": None, "tool_calls": [read_call]},
         {"role": "tool", "tool_call_id": "new_r", "content": edited},
     ]

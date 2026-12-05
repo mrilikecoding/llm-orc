@@ -63,6 +63,34 @@ def _deliverable_code(deps: dict[str, object], executed: str | None) -> str:
     )
 
 
+def _existing_tests(deps: dict[str, object]) -> list[str]:
+    """The existing-tests check's answer as ``[kind, *tokens]`` for the reply
+    to say, or ``[]`` when there is nothing to say (the node is not wired, or
+    found nothing). A node that is wired and dead or unreadable says it could
+    not check. Tokens are the strict-alphabet
+    strings the node emits; ``emit.py`` checks them again."""
+    if "existing_check" not in deps:
+        return []
+    try:
+        parsed = json.loads(_response(deps.get("existing_check", {})))
+    except (json.JSONDecodeError, TypeError):
+        parsed = None
+    if not isinstance(parsed, dict):
+        # wired but dead (a crash, a timeout) or unreadable: the check
+        # said nothing, which is not the same as nothing to say
+        return ["unchecked", "(a test file)"]
+    kind = parsed.get("existing_kind")
+    key = {"regressed": "existing_failed", "unchecked": "existing_files"}.get(
+        str(kind)
+    )
+    items = parsed.get(key) if key else None
+    if kind == "unchecked" and not items:
+        items = ["(a test file)"]
+    if not isinstance(items, list) or not items:
+        return []
+    return [str(kind), *(str(item) for item in items)]
+
+
 def _verdict(deps: dict[str, object]) -> dict[str, object]:
     try:
         parsed = json.loads(_response(deps.get("accept_gate", {})))
@@ -186,6 +214,10 @@ def main() -> None:
         # names the change adds. Only an accepted round says so; the reply
         # to the user states it.
         diagnostics["only_additions_tested"] = [str(n) for n in only_additions]
+    existing = _existing_tests(deps)
+    if diagnostics["accept"] and existing:
+        # the check never changes the verdict; an accepted round says so
+        diagnostics["existing_tests"] = existing
     artifacts = [
         {
             "content_type": "text/x-python",
