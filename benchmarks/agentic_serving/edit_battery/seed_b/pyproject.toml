@@ -1,0 +1,18 @@
+[project]
+name = "billing-cli"
+version = "0.3.0"
+description = "Small invoicing toolkit: invoices, tax, discounts and reports."
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["billing*"]
+
+[tool.setuptools.package-data]
+billing = ["rates.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
