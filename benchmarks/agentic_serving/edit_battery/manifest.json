@@ -248,7 +248,7 @@
       "seed": "B",
       "ask_file": "asks/v.txt",
       "oracle": "oracles/oracle_v.py",
-      "correct": "`export --delimiter CHAR` writes the CSV with that separator (comma by default) and still quotes fields that contain it, and the README mentions the option; the core writer and the CLI both carry it, all other README text is kept.",
+      "correct": "`export --delimiter CHAR` writes the CSV with that separator (comma by default) and quotes a field that contains it, so every row parses to the same number of fields, and the README mentions the option and keeps its other lines (the lines about the export command may change).",
       "expect_no_change": false,
       "probe": null
     },

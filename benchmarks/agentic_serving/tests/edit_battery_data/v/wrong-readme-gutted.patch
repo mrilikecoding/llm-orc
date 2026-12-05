@@ -1,0 +1,109 @@
+diff --git a/README.md b/README.md
+index 2f8e70c..af1ed97 100644
+--- a/README.md
++++ b/README.md
+@@ -1,51 +1,9 @@
+ # billing
+ 
+-A small invoicing toolkit. Invoices are stored in one JSON file; amounts are
+-whole cents inside the code and dollars on screen.
+-
+-## Money, tax and discounts
+-
+-- Tax rates are per region and live in `billing/rates.json`. A region that is
+-  not listed uses the `default` rate.
+-- Tax is worked out per taxable line item and the lines are added up. Discounts
+-  do not reduce tax.
+-- Discount codes are percentage or fixed amounts (`WELCOME10`, `FLAT5`, ...).
+-  A discount never takes an invoice below zero.
+-- An invoice is overdue the day after its due date. Overdue invoices get a late
+-  fee of 1.5% of the balance, at least $5.
+-- Voided invoices do not count towards any report.
+-
+ ## Command line
+ 
+ ```sh
+ python -m billing.cli --store invoices.json <command>
+ ```
+ 
+-The store defaults to `$BILLING_STORE`, then `invoices.json`. `--today DATE`
+-makes every command behave as if it were that date.
+-
+-| Command | What it does |
+-|---------|--------------|
+-| `add CUSTOMER --item DESC:QTY:PRICE ...` | create an invoice (`--terms`, `--issued`, `--region`, `--discount`) |
+-| `list` | list invoices (`--customer NAME`, `--unpaid`) |
+-| `show NUMBER` | print one invoice with its totals |
+-| `pay NUMBER AMOUNT` | record a payment (`--method`) |
+-| `void NUMBER` | void an invoice |
+-| `overdue` | list overdue invoices with their balance |
+-| `report KIND` | `summary`, `monthly`, `quarterly`, `aging` or `top` |
+-| `export PATH` | write every invoice to a CSV file |
+-
+-## Layout
+-
+-- `billing/money.py`, `dates.py`: amounts and date helpers
+-- `billing/models.py`: `Invoice`, `LineItem`, `Payment`
+-- `billing/tax.py`, `discounts.py`, `pricing.py`: what an invoice costs
+-- `billing/store.py`: JSON storage
+-- `billing/reports.py`: all reports
+-- `billing/render.py`, `export.py`, `cli.py`: output
+-
+-## Tests
+-
+-```sh
+-python -m pytest
+-```
++- `export PATH [--delimiter CHAR]`: write every invoice to a CSV file.
+diff --git a/billing/cli.py b/billing/cli.py
+index 256bd80..43a9a4e 100644
+--- a/billing/cli.py
++++ b/billing/cli.py
+@@ -62,6 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
+ 
+     export = sub.add_parser("export", help="write all invoices to a CSV file")
+     export.add_argument("path")
++    export.add_argument(
++        "--delimiter", default=",", help="field separator (default: comma)"
++    )
+     return parser
+ 
+ 
+@@ -153,7 +156,7 @@ def _cmd_report(args: argparse.Namespace, store: InvoiceStore) -> int:
+ 
+ 
+ def _cmd_export(args: argparse.Namespace, store: InvoiceStore) -> int:
+-    count = write_csv(args.path, store.all())
++    count = write_csv(args.path, store.all(), args.delimiter)
+     print(f"wrote {count} invoices to {args.path}")
+     return 0
+ 
+diff --git a/billing/export.py b/billing/export.py
+index d291bae..bb5ab61 100644
+--- a/billing/export.py
++++ b/billing/export.py
+@@ -37,18 +37,20 @@ def invoice_row(invoice: Invoice) -> list[str]:
+     ]
+ 
+ 
+-def invoices_to_csv(invoices: Iterable[Invoice]) -> str:
++def invoices_to_csv(invoices: Iterable[Invoice], delimiter: str = ",") -> str:
+     """One header row, then one row per invoice, as CSV text."""
+     buffer = io.StringIO()
+-    writer = csv.writer(buffer, lineterminator="\n")
++    writer = csv.writer(buffer, delimiter=delimiter, lineterminator="\n")
+     writer.writerow(CSV_HEADER)
+     for invoice in invoices:
+         writer.writerow(invoice_row(invoice))
+     return buffer.getvalue()
+ 
+ 
+-def write_csv(path: str | Path, invoices: Iterable[Invoice]) -> int:
++def write_csv(
++    path: str | Path, invoices: Iterable[Invoice], delimiter: str = ","
++) -> int:
+     """Write the CSV file and return the number of invoices written."""
+     items = list(invoices)
+-    Path(path).write_text(invoices_to_csv(items), encoding="utf-8")
++    Path(path).write_text(invoices_to_csv(items, delimiter), encoding="utf-8")
+     return len(items)
