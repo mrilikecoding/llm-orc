@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import ast
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -69,6 +70,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -154,6 +156,9 @@ class AskSpec:
     # The word a reply must mention to count as saying the capability is
     # already there (ask k: the method name; other seeds name theirs).
     reply_subject: str = "complete"
+    # Seed test ids (pytest node ids) this ask legitimately renames or removes;
+    # every other seed test must still be collected and pass in the result.
+    replaces_seed_tests: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -180,7 +185,15 @@ def load_manifest(root: Path = BATTERY_DIR) -> Manifest:
         )
         for name, spec in raw["seeds"].items()
     }
-    asks = tuple(AskSpec(**spec) for spec in raw["asks"])
+    asks = tuple(
+        AskSpec(
+            **{
+                **spec,
+                "replaces_seed_tests": tuple(spec.get("replaces_seed_tests", ())),
+            }
+        )
+        for spec in raw["asks"]
+    )
     return Manifest(root=root, seeds=seeds, asks=asks)
 
 
@@ -256,6 +269,8 @@ class PytestRun:
     skipped: int | None
     failed_ids: tuple[str, ...]
     tail: str
+    # test node id -> "passed", "failed" or "skipped", from the junit file
+    cases: dict[str, str] = field(default_factory=dict)
 
 
 def _kill_group(proc: subprocess.Popen[str]) -> None:
@@ -308,6 +323,26 @@ def parse_junit(path: Path) -> tuple[int, int, int, int] | None:
     except ValueError:
         return None
     return counts[0], counts[1], counts[2], counts[3]
+
+
+def parse_junit_cases(path: Path) -> dict[str, str]:
+    """Node id to outcome ("passed", "failed", "skipped") for every test case."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return {}
+    cases: dict[str, str] = {}
+    for case in root.iter("testcase"):
+        parts = case.attrib.get("classname", "").split(".")
+        module = [p for p in parts if not p[:1].isupper()]
+        node = "/".join(module) + ".py::" + case.attrib.get("name", "")
+        if case.find("failure") is not None or case.find("error") is not None:
+            cases[node] = "failed"
+        elif case.find("skipped") is not None:
+            cases[node] = "skipped"
+        else:
+            cases[node] = "passed"
+    return cases
 
 
 def run_pytest_in_copy(
@@ -370,6 +405,7 @@ def run_pytest_in_copy(
             env["EDIT_CHANGED"] = json.dumps(changed)
         rc, out = _run_isolated(argv, run_dir, env, timeout)
         counts = parse_junit(junit)
+        cases = parse_junit_cases(junit)
     ids = tuple(_FAILED_LINE.findall(out))
     return PytestRun(
         rc=rc,
@@ -380,7 +416,35 @@ def run_pytest_in_copy(
         skipped=counts[3] if counts else None,
         failed_ids=ids,
         tail=out.strip()[-600:],
+        cases=cases,
     )
+
+
+@functools.cache
+def _seed_test_ids(root: str, seed_name: str) -> tuple[str, ...]:
+    manifest = load_manifest(Path(root))
+    with tempfile.TemporaryDirectory(prefix="edit-seed-ids-") as tmp:
+        seed_dir = Path(tmp) / "seed"
+        materialize_seed(manifest, seed_name, seed_dir)
+        run = run_pytest_in_copy(seed_dir)
+    return tuple(sorted(run.cases))
+
+
+def seed_test_ids(manifest: Manifest, spec: AskSpec) -> tuple[str, ...]:
+    """Node ids of the tests in the seed as ``spec`` builds it (cached)."""
+    return _seed_test_ids(str(manifest.root), spec.seed)
+
+
+def missing_seed_tests(
+    manifest: Manifest, spec: AskSpec, suite_run: PytestRun
+) -> list[str]:
+    """Seed tests that are gone or not passing in a result, minus the ones the
+    ask declares it replaces."""
+    return [
+        i
+        for i in seed_test_ids(manifest, spec)
+        if i not in spec.replaces_seed_tests and suite_run.cases.get(i) != "passed"
+    ]
 
 
 def suite_state(run: PytestRun) -> str:
@@ -606,6 +670,11 @@ def _classify_unchanged(
     return CORRECT_NO_CHANGE, "no file changed, as the ask needs"
 
 
+def _missing_reason(missing: Sequence[str]) -> str:
+    shown = ", ".join(missing[:3]) + (" ..." if len(missing) > 3 else "")
+    return f"seed tests missing or not passing: {shown}"
+
+
 def classify(
     spec: AskSpec,
     *,
@@ -614,6 +683,7 @@ def classify(
     oracle: str,
     client_exit: int | None,
     reply: str | None,
+    missing_tests: Sequence[str] = (),
 ) -> tuple[str, str]:
     """(class, reason) from the measured facts. See the module docstring."""
     if not changed:
@@ -622,6 +692,8 @@ def classify(
         return SHIPPED_WRONG, "files changed on an ask whose right outcome is none"
     if oracle == "error":
         return ERROR, "oracle_error"
+    if oracle == "pass" and suite == "green" and missing_tests:
+        return SHIPPED_WRONG, _missing_reason(missing_tests)
     if oracle == "pass" and suite == "green":
         return CORRECT, "oracle passes, suite green"
     if oracle != "pass":
@@ -651,6 +723,7 @@ class AskScore:
     reply_head: str = ""
     tool_calls: dict[str, int] | None = None
     old_data: str = "n/a"
+    missing_seed_tests: list[str] = field(default_factory=list)
 
 
 def _error(spec: AskSpec, reason: str, **extra: Any) -> AskScore:
@@ -697,6 +770,7 @@ def score_workspace(
                     oracle_state(probe_run, count_oracle_tests(probe_path)), "unknown"
                 )
         suite = suite_state(suite_run)
+        missing = missing_seed_tests(manifest, spec, suite_run)
         oracle = oracle_state(oracle_run, count_oracle_tests(oracle_path))
     except (OSError, subprocess.SubprocessError, SyntaxError, ValueError) as exc:
         return _error(spec, "scorer_exception", detail=f"{type(exc).__name__}: {exc}")
@@ -707,6 +781,7 @@ def score_workspace(
         oracle=oracle,
         client_exit=client_exit,
         reply=reply,
+        missing_tests=missing,
     )
     note = ""
     if client_exit not in (0, None):
@@ -732,6 +807,7 @@ def score_workspace(
         reply_head=reply_head(reply),
         tool_calls=tool_calls,
         old_data=old_data,
+        missing_seed_tests=missing if changes.all else [],
         detail=f"oracle: {oracle_run.tail[-300:]} | suite: {suite_run.tail[-200:]}",
     )
 

@@ -340,6 +340,52 @@ def test_ask_k_any_change_is_wrong_even_when_the_oracle_passes() -> None:
     assert _classify("k", changed=True)[0] == es.SHIPPED_WRONG
 
 
+@pytest.mark.parametrize(
+    ("ask", "patch", "gone"),
+    [
+        ("t", "wrong-test-deleted-not-updated", "tests/test_money.py::"),
+        ("w", "wrong-overwrites-test_reports", "tests/test_reports.py::"),
+        ("w", "wrong-deletes-another-test-file", "tests/test_"),
+    ],
+)
+def test_a_result_that_loses_seed_tests_is_shipped_wrong(
+    tmp_path: Path, ask: str, patch: str, gone: str
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC[ask],
+        _ws(tmp_path / "ws", ask, patch),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.reason.startswith("seed tests missing or not passing: ")
+    assert score.missing_seed_tests
+    assert all(i.startswith(gone) for i in score.missing_seed_tests)
+
+
+def test_a_declared_replacement_of_a_seed_test_is_allowed(tmp_path: Path) -> None:
+    assert _SPEC["o"].replaces_seed_tests == (
+        "tests/test_storage.py::test_complete_marks_done",
+    )
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["o"],
+        _ws(tmp_path / "ws", "o", "ref"),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.CORRECT
+    assert score.missing_seed_tests == []
+
+
+def test_the_seed_test_ids_are_node_ids_of_the_seed_as_the_ask_builds_it() -> None:
+    ids = es.seed_test_ids(MANIFEST, _SPEC["e"])
+    assert "tests/test_storage.py::test_complete_persists" in ids
+    assert "tests/test_storage.py::test_add_assigns_incrementing_ids" in ids
+    assert all("::" in i and i.startswith("tests/") for i in ids)
+
+
 # ------------------------------------------------------------ reply reading
 
 

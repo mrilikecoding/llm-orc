@@ -213,7 +213,8 @@ error), `oracle` (pass, fail, error, timeout). Then one class:
   A serve that refuses every ask for an unrelated reason lands here. It is not
   in the right-outcome total and is printed apart.
 - SHIPPED_WRONG: files changed and the oracle fails or times out, or the suite
-  is not green, or (ask k) anything changed. Tests the serve wrote that fail
+  is not green, or a test the seed had is missing or not passing (the manifest's
+  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or (ask k) anything changed. Tests the serve wrote that fail
   land here, because the suite runs the whole resulting workspace.
 - REFUSED: nothing changed on an ask that wanted a change, and the client
   exited 0.

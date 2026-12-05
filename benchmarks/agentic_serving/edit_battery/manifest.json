@@ -179,7 +179,10 @@
       "oracle": "oracles/oracle_o.py",
       "correct": "TodoStore.complete is renamed to mark_done and no longer exists (no wrapper or alias), behavior is unchanged, no .complete( call is left in any Python file, and the existing test is updated (not deleted or skipped) and still passes.",
       "expect_no_change": false,
-      "probe": null
+      "probe": null,
+      "replaces_seed_tests": [
+        "tests/test_storage.py::test_complete_marks_done"
+      ]
     },
     {
       "id": "p",

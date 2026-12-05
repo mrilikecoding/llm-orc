@@ -61,7 +61,12 @@ def _verdict(ask: str, name: str | None) -> tuple[str, str]:
         state = es.oracle_state(run, es.count_oracle_tests(oracle))
         if state != "pass" or name is None:
             return state, "not_run"
-        return state, es.suite_state(es.run_pytest_in_copy(ws, timeout=_TIMEOUT))
+        suite = es.run_pytest_in_copy(ws, timeout=_TIMEOUT)
+        if es.suite_state(suite) == "green" and es.missing_seed_tests(
+            MANIFEST, spec, suite
+        ):
+            return state, "missing_seed_tests"
+        return state, es.suite_state(suite)
 
 
 def _run_all() -> list[list[str | None]]:
