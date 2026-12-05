@@ -1,0 +1,27 @@
+diff --git a/tests/test_aging.py b/tests/test_aging.py
+new file mode 100644
+index 0000000..8aa323b
+--- /dev/null
++++ b/tests/test_aging.py
+@@ -0,0 +1,21 @@
++from __future__ import annotations
++
++from datetime import date
++
++import pytest
++
++from billing import reports
++
++
++def test_aging_buckets_sums_by_label(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setattr(
++        reports, "aging_buckets", lambda invoices, today: {"current": 5, "90+": 7}
++    )
++    result = reports.aging_buckets([], date(2024, 6, 30))
++    assert result["current"] == 5
++    assert result["90+"] == 7
++
++
++def test_total_of_buckets(monkeypatch: pytest.MonkeyPatch) -> None:
++    monkeypatch.setattr(reports, "aging_buckets", lambda invoices, today: {"a": 1})
++    assert sum(reports.aging_buckets([], date(2024, 1, 1)).values()) == 1

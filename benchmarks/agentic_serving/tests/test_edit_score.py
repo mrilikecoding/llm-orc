@@ -48,8 +48,8 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_twenty_two_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrstuv")
+def test_manifest_has_the_twenty_three_asks_and_every_file_exists() -> None:
+    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrstuvw")
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
@@ -59,7 +59,7 @@ def test_manifest_has_the_twenty_two_asks_and_every_file_exists() -> None:
     assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
-    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuv")
+    assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
     assert _SPEC["u"].reply_subject == "balance"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")

@@ -1,0 +1,40 @@
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+index 9f34ee9..75bc9ad 100644
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -113,6 +113,35 @@ def test_busiest_month_and_growth() -> None:
+     assert reports.busiest_month([]) is None
+ 
+ 
++def test_aging_buckets_group_the_balance_by_days_overdue() -> None:
++    buckets = reports.aging_buckets(_books(), TODAY)
++    assert buckets["current"] == 0
++    assert buckets["1-30"] == 0
++    assert buckets["31-60"] == 3000
++    assert buckets["61-90"] == 6000
++    assert buckets["90+"] == 0
++
++
++def test_aging_buckets_skip_paid_and_void_invoices() -> None:
++    buckets = reports.aging_buckets(_books(), TODAY)
++    assert sum(buckets.values()) == 9000
++
++
++def test_aging_buckets_split_by_the_edges() -> None:
++    def owed(days_late: int) -> dict[str, int]:
++        due = date.fromordinal(TODAY.toordinal() - days_late)
++        invoice = make_invoice(
++            issued=date.fromordinal(due.toordinal() - 10), terms=10
++        )
++        return {k: v for k, v in reports.aging_buckets([invoice], TODAY).items() if v}
++
++    assert owed(0) == {"current": 2000}
++    assert owed(30) == {"1-30": 2000}
++    assert owed(31) == {"31-60": 2000}
++    assert owed(90) == {"61-90": 2000}
++    assert owed(91) == {"90+": 2000}
++
++
+ def test_render_summary() -> None:
+     text = reports.render_summary(_books(), TODAY)
+     assert "billed       $230.00" in text
