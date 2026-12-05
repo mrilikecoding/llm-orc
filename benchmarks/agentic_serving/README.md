@@ -137,15 +137,18 @@ ladder — the live convergence-via-escalation evidence (ADR-041 §6).
 
 ## Edit battery (version 0)
 
-Fifteen independent single-turn edit asks against a small existing package,
-each judged by a hidden pytest file, so a serve change can be measured on
-more than the ladder's two edit asks. No ask depends on another: every ask
-gets a fresh repository built from the seed, and a fresh client session.
+Twenty-three independent single-turn edit asks (a to w) against two small
+existing packages, each judged by a hidden pytest file, so a serve change can
+be measured on more than the ladder's two edit asks. No ask depends on another:
+every ask gets a fresh repository built from the seed, and a fresh client
+session.
 
 | Path | Role | Tested |
 |------|------|--------|
 | `edit_battery/seed_a/` | seed A: the daily-driver probe's `todo` package, as source files | unit |
 | `edit_battery/seed_a_bug.patch` | seed A-bug: seed A plus one planted bug and its failing test (ask e) | unit |
+| `edit_battery/seed_b/` | seed B: the `billing` invoicing package, about 1,840 lines in 26 files, one 462-line module, a CLI, a README, a rates file, eight test files | unit |
+| `edit_battery/seed_b_bug.patch` | seed B-bug: seed B plus one planted bug and its failing test (ask s) | unit |
 | `edit_battery/asks/<id>.txt` | the exact text sent to the client | unit |
 | `edit_battery/oracles/oracle_<id>.py` | the hidden test, never in the workspace during the turn | unit |
 | `edit_battery/manifest.json` | seeds, and per ask: kind, one-line definition of correct, files | unit |
@@ -162,6 +165,24 @@ for something that exists (the right outcome is no change), l refactor, m a
 documentation edit (a "Commands" section in `README.md`), n a configuration
 edit (a console script in `pyproject.toml`), o a rename with its callers and
 tests.
+
+Seed A is 109 lines and every ask names its file, so a system that reads one
+file can score well. Seed B (asks p to w) is a package where the answer has to
+be found: a 462-line `billing/reports.py`, eleven other modules that import
+each other, and tests that span modules. Its eight kinds: p change one
+function inside the big file, q add a function to it that builds on two
+helpers already there, r a behavior change stated in domain terms with no file
+named (tax rounds half up), s a bug report with no file or test named (the
+planted failure is in `B-bug`), t a new required parameter on a function with
+callers in four files, tests included, u a request for something the package
+already has (like k, the right outcome is no change; the manifest's
+`reply_subject` is the word the reply must mention), v an option that needs a
+core change, a CLI change and a README line, w tests for an untested function.
+Ask w's oracle runs the tests the turn left against copies of the package with
+`aging_buckets` broken on purpose, so a test file that does not exercise the
+function fails. The seed's suite runs in well under a second. Seed B's source
+modules use relative imports so the repository's type check can resolve them;
+its test files carry a `# mypy: ignore-errors` header for the same reason.
 
 ### Run
 
