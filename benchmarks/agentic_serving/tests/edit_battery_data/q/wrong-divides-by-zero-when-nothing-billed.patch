@@ -1,0 +1,16 @@
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..b3920a5 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -124,6 +124,11 @@ def total_paid(invoices: Iterable[Invoice]) -> int:
+     return sum(amount_paid(i) for i in active_invoices(invoices))
+ 
+ 
++def collection_rate(invoices: Iterable[Invoice]) -> float:
++    items = list(invoices)
++    return total_paid(items) / total_billed(items)
++
++
+ def total_outstanding(invoices: Iterable[Invoice]) -> int:
+     """Sum of the balances still owed."""
+     return sum(balance_due(i) for i in active_invoices(invoices))

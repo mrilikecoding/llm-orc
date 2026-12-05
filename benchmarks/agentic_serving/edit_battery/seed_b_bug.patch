@@ -1,0 +1,25 @@
+diff --git a/billing/dates.py b/billing/dates.py
+index 7d547ed..040b840 100644
+--- a/billing/dates.py
++++ b/billing/dates.py
+@@ -40,7 +40,7 @@ def due_date_for(issued: date, terms_days: int) -> date:
+ 
+ def is_overdue(due: date, today: date) -> bool:
+     """An invoice is overdue once the due date has passed."""
+-    return today > due
++    return today >= due
+ 
+ 
+ def month_key(day: date) -> str:
+diff --git a/tests/test_dates.py b/tests/test_dates.py
+index 13a5258..36d4a80 100644
+--- a/tests/test_dates.py
++++ b/tests/test_dates.py
+@@ -46,3 +46,7 @@ def test_is_overdue_after_the_due_date() -> None:
+ 
+ def test_not_overdue_before_the_due_date() -> None:
+     assert not is_overdue(date(2024, 3, 10), date(2024, 3, 1))
++
++
++def test_due_today_is_not_overdue() -> None:
++    assert not is_overdue(date(2024, 3, 10), date(2024, 3, 10))

@@ -1,0 +1,13 @@
+diff --git a/billing/pricing.py b/billing/pricing.py
+index e4618e5..f6f9e12 100644
+--- a/billing/pricing.py
++++ b/billing/pricing.py
+@@ -32,7 +32,7 @@ def amount_paid(invoice: Invoice) -> int:
+     return sum(p.amount_cents for p in invoice.payments)
+ 
+ 
+-def balance_due(invoice: Invoice) -> int:
++def unpaid_amount(invoice: Invoice) -> int:
+     """What is still owed on an invoice; zero for void or overpaid ones."""
+     if invoice.is_void:
+         return 0

@@ -1,0 +1,18 @@
+diff --git a/tests/test_reports.py b/tests/test_reports.py
+index 9f34ee9..7150646 100644
+--- a/tests/test_reports.py
++++ b/tests/test_reports.py
+@@ -117,3 +117,13 @@ def test_render_summary() -> None:
+     text = reports.render_summary(_books(), TODAY)
+     assert "billed       $230.00" in text
+     assert "overdue      2" in text
++
++
++def test_aging_buckets() -> None:
++    assert reports.aging_buckets(_books(), TODAY) == {
++        "current": 0,
++        "1-30": 0,
++        "31-60": 3000,
++        "61-90": 6000,
++        "90+": 0,
++    }

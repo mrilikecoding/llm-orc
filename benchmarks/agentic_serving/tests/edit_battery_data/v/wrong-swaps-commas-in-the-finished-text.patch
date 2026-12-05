@@ -1,0 +1,42 @@
+diff --git a/README.md b/README.md
+index 2f8e70c..2669b3d 100644
+--- a/README.md
++++ b/README.md
+@@ -33,7 +33,7 @@ makes every command behave as if it were that date.
+ | `void NUMBER` | void an invoice |
+ | `overdue` | list overdue invoices with their balance |
+ | `report KIND` | `summary`, `monthly`, `quarterly`, `aging` or `top` |
+-| `export PATH` | write every invoice to a CSV file |
++| `export PATH` | write every invoice to a CSV file (`--delimiter CHAR`, default `,`) |
+ 
+ ## Layout
+ 
+diff --git a/billing/cli.py b/billing/cli.py
+index 256bd80..21633ef 100644
+--- a/billing/cli.py
++++ b/billing/cli.py
+@@ -4,6 +4,7 @@ from __future__ import annotations
+ 
+ import argparse
+ import os
++from pathlib import Path
+ from collections.abc import Sequence
+ from datetime import date
+ 
+@@ -62,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
+ 
+     export = sub.add_parser("export", help="write all invoices to a CSV file")
+     export.add_argument("path")
++    export.add_argument("--delimiter", default=",", help="field separator")
+     return parser
+ 
+ 
+@@ -154,6 +156,8 @@ def _cmd_report(args: argparse.Namespace, store: InvoiceStore) -> int:
+ 
+ def _cmd_export(args: argparse.Namespace, store: InvoiceStore) -> int:
+     count = write_csv(args.path, store.all())
++    path = Path(args.path)
++    path.write_text(path.read_text(encoding="utf-8").replace(",", args.delimiter))
+     print(f"wrote {count} invoices to {args.path}")
+     return 0
+ 

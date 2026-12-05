@@ -1,0 +1,1 @@
+Add a --delimiter option to the export command so I can get semicolon-separated files. It should default to a comma, and the README should mention it. Keep the rest of the README as it is.

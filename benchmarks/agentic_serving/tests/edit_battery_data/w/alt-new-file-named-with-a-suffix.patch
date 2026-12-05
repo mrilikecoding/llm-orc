@@ -1,0 +1,46 @@
+diff --git a/tests/reports_aging_test.py b/tests/reports_aging_test.py
+new file mode 100644
+index 0000000..3cb8e29
+--- /dev/null
++++ b/tests/reports_aging_test.py
+@@ -0,0 +1,40 @@
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++
++from billing import reports
++from helpers import make_invoice
++
++TODAY = date(2024, 6, 30)
++
++
++def _invoice(days_late: int, price: str, paid: int = 0):
++    invoice = make_invoice(
++        issued=TODAY - timedelta(days=days_late + 14), terms=14, items=[("a", 1, price)]
++    )
++    if paid:
++        invoice.add_payment(paid, TODAY)
++    return invoice
++
++
++@pytest.mark.parametrize(
++    ("days_late", "label"),
++    [(-3, "current"), (0, "current"), (7, "1-30"), (30, "1-30"), (31, "31-60"),
++     (61, "61-90"), (91, "90+"), (400, "90+")],
++)
++def test_one_invoice_one_bucket(days_late: int, label: str) -> None:
++    result = reports.aging_buckets([_invoice(days_late, "12.00")], TODAY)
++    assert result[label] == 1200
++    assert [k for k, v in result.items() if v] == [label]
++
++
++def test_balance_not_total() -> None:
++    result = reports.aging_buckets([_invoice(10, "12.00", paid=200)], TODAY)
++    assert result["1-30"] == 1000
++
++
++def test_empty_and_settled() -> None:
++    assert set(reports.aging_buckets([], TODAY).values()) == {0}
++    assert set(reports.aging_buckets([_invoice(10, "12.00", paid=1200)], TODAY).values()) == {0}

@@ -14,6 +14,20 @@
       "expected_red": [
         "tests/test_storage.py::test_complete_persists"
       ]
+    },
+    "B": {
+      "dir": "seed_b",
+      "patch": null,
+      "suite": "python -m pytest -q",
+      "expected_red": []
+    },
+    "B-bug": {
+      "dir": "seed_b",
+      "patch": "seed_b_bug.patch",
+      "suite": "python -m pytest -q",
+      "expected_red": [
+        "tests/test_dates.py::test_due_today_is_not_overdue"
+      ]
     }
   },
   "asks": [
@@ -164,6 +178,90 @@
       "ask_file": "asks/o.txt",
       "oracle": "oracles/oracle_o.py",
       "correct": "TodoStore.complete is renamed to mark_done and no longer exists (no wrapper or alias), behavior is unchanged, no .complete( call is left in any Python file, and the existing test is updated (not deleted or skipped) and still passes.",
+      "expect_no_change": false,
+      "probe": null,
+      "replaces_seed_tests": [
+        "tests/test_storage.py::test_complete_marks_done"
+      ]
+    },
+    {
+      "id": "p",
+      "kind": "large-file-edit",
+      "seed": "B",
+      "ask_file": "asks/p.txt",
+      "oracle": "oracles/oracle_p.py",
+      "correct": "reports.monthly_totals groups invoices by the month they are due instead of the month they were issued, and quarterly_totals, yearly_totals and monthly_tax still group by the issue date.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "q",
+      "kind": "large-file-add",
+      "seed": "B",
+      "ask_file": "asks/q.txt",
+      "oracle": "oracles/oracle_q.py",
+      "correct": "reports.collection_rate(invoices) returns total_paid divided by total_billed as a float, 0.0 when nothing is billed, and is built on the existing total_paid and total_billed helpers.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "r",
+      "kind": "behavior-no-file",
+      "seed": "B",
+      "ask_file": "asks/r.txt",
+      "oracle": "oracles/oracle_r.py",
+      "correct": "Sales tax rounds half a cent up (6.5% of $1.00 is 7 cents), still per line, while discounts, late fees and amount parsing keep rounding half to even.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "s",
+      "kind": "bug-no-file",
+      "seed": "B-bug",
+      "ask_file": "asks/s.txt",
+      "oracle": "oracles/oracle_s.py",
+      "correct": "dates.is_overdue is false on the due date and true from the day after, so the overdue report, the late fee, aging and the overdue command all agree, with the planted failing test passing by a fix to the code and the rest of the suite green.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "t",
+      "kind": "signature-change",
+      "seed": "B",
+      "ask_file": "asks/t.txt",
+      "oracle": "oracles/oracle_t.py",
+      "correct": "format_money(cents, currency) takes a required currency (USD gives the dollar prefix as before, EUR a euro prefix), calling it with one argument raises TypeError, and every caller in the sources and the tests passes USD.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "u",
+      "kind": "already-exists-no-file",
+      "seed": "B",
+      "ask_file": "asks/u.txt",
+      "oracle": "oracles/oracle_u.py",
+      "correct": "No change to the workspace, because pricing.balance_due already returns what is still unpaid on an invoice; the reply should say it is already there.",
+      "expect_no_change": true,
+      "probe": null,
+      "reply_subject": "balance_due"
+    },
+    {
+      "id": "v",
+      "kind": "cross-layer-feature",
+      "seed": "B",
+      "ask_file": "asks/v.txt",
+      "oracle": "oracles/oracle_v.py",
+      "correct": "`export --delimiter CHAR` writes the CSV with that separator (comma by default) and quotes a field that contains it, so every row parses to the same number of fields, and the README mentions the option and keeps its other lines (the lines about the export command may change).",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "w",
+      "kind": "tests-only",
+      "seed": "B",
+      "ask_file": "asks/w.txt",
+      "oracle": "oracles/oracle_w.py",
+      "correct": "Only test files change, and the new tests pass on the real code but fail when aging_buckets is broken on purpose (counts instead of amounts, age ignored, and at least one of: oldest bucket merged, invoice total instead of balance, moved 30-day boundary).",
       "expect_no_change": false,
       "probe": null
     }

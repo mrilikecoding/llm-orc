@@ -76,6 +76,22 @@ def test_dry_run_builds_each_asks_repo_and_records_without_a_client(
     assert status.stdout == ""
 
 
+def test_dry_run_builds_seed_b_and_its_bug_seed(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    done = _drive(out, EDIT_ASKS="p s u")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "seed B: suite green" in done.stdout
+    assert "seed B-bug: suite red" in done.stdout
+    assert "test_due_today_is_not_overdue" in done.stdout
+    dates = out / "ask-s" / "repo" / "tests" / "test_dates.py"
+    assert "test_due_today_is_not_overdue" in dates.read_text()
+    plain = out / "ask-p" / "repo" / "tests" / "test_dates.py"
+    assert "test_due_today_is_not_overdue" not in plain.read_text()
+    for ask in "psu":
+        d = out / f"ask-{ask}"
+        assert es.snapshot(d / "workspace") == es.snapshot(d / "repo")
+
+
 def test_a_dry_run_scores_as_error_never_as_a_real_class(tmp_path: Path) -> None:
     out = tmp_path / "out"
     assert _drive(out, EDIT_ASKS="a k").returncode == 0

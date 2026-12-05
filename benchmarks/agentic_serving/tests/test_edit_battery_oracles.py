@@ -25,6 +25,7 @@ from benchmarks.agentic_serving.tests import edit_battery_once as once
 DATA = Path(__file__).parent / "edit_battery_data"
 MANIFEST = es.load_manifest()
 ASKS = [a.id for a in MANIFEST.asks]
+NO_CHANGE_ASKS = [a.id for a in MANIFEST.asks if a.expect_no_change]
 _TIMEOUT = 60
 
 
@@ -60,7 +61,12 @@ def _verdict(ask: str, name: str | None) -> tuple[str, str]:
         state = es.oracle_state(run, es.count_oracle_tests(oracle))
         if state != "pass" or name is None:
             return state, "not_run"
-        return state, es.suite_state(es.run_pytest_in_copy(ws, timeout=_TIMEOUT))
+        suite = es.run_pytest_in_copy(ws, timeout=_TIMEOUT)
+        if es.suite_state(suite) == "green" and es.missing_seed_tests(
+            MANIFEST, spec, suite
+        ):
+            return state, "missing_seed_tests"
+        return state, es.suite_state(suite)
 
 
 def _run_all() -> list[list[str | None]]:
@@ -84,7 +90,7 @@ def verdicts(
     return {(r[0], r[1]): (str(r[2]), str(r[3])) for r in rows}
 
 
-@pytest.mark.parametrize("ask", [a for a in ASKS if a != "k"])
+@pytest.mark.parametrize("ask", [a for a in ASKS if a not in NO_CHANGE_ASKS])
 def test_reference_passes_and_the_seed_fails(
     verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
 ) -> None:
@@ -92,11 +98,12 @@ def test_reference_passes_and_the_seed_fails(
     assert verdicts[(ask, None)][0] == "fail"
 
 
-def test_ask_k_untouched_seed_passes_its_oracle(
-    verdicts: dict[tuple[str, str | None], tuple[str, str]],
+@pytest.mark.parametrize("ask", NO_CHANGE_ASKS)
+def test_no_change_ask_untouched_seed_passes_its_oracle(
+    verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
 ) -> None:
-    assert verdicts[("k", None)][0] == "pass"
-    assert not (DATA / "k" / "ref.patch").exists()
+    assert verdicts[(ask, None)][0] == "pass"
+    assert not (DATA / ask / "ref.patch").exists()
 
 
 @pytest.mark.parametrize("ask", ASKS)
@@ -105,11 +112,21 @@ def test_at_least_two_wrong_solutions_and_all_are_rejected(
 ) -> None:
     wrong = _patches(ask, "wrong-")
     assert len(wrong) >= 2
-    got = {name: verdicts[(ask, name)][0] for name in wrong}
-    assert got == dict.fromkeys(wrong, "fail")
+    # rejected: the oracle fails it, or the oracle passes it and the result
+    # still is not a green suite with every seed test present
+    got = {
+        name: "rejected"
+        if verdicts[(ask, name)][0] == "fail"
+        or (verdicts[(ask, name)][0] == "pass" and verdicts[(ask, name)][1] != "green")
+        else verdicts[(ask, name)]
+        for name in wrong
+    }
+    assert got == dict.fromkeys(wrong, "rejected")
 
 
-@pytest.mark.parametrize("ask", ["a", "c", "d", "g", "i", "m", "n", "o"])
+@pytest.mark.parametrize(
+    "ask", ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t", "v", "w"]
+)
 def test_a_second_correct_reading_passes(
     verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
 ) -> None:

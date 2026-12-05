@@ -1,0 +1,22 @@
+diff --git a/tests/test_aging.py b/tests/test_aging.py
+new file mode 100644
+index 0000000..1d0ecb9
+--- /dev/null
++++ b/tests/test_aging.py
+@@ -0,0 +1,16 @@
++from __future__ import annotations
++
++from datetime import date
++
++from billing.reports import AGING_LABELS, aging_buckets
++from helpers import make_invoice
++
++
++def test_returns_a_dict_with_every_label() -> None:
++    result = aging_buckets([make_invoice()], date(2024, 6, 30))
++    assert isinstance(result, dict)
++    assert set(result) == set(AGING_LABELS)
++
++
++def test_empty_input() -> None:
++    assert aging_buckets([], date(2024, 6, 30)) == dict.fromkeys(AGING_LABELS, 0)

@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import ast
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -69,6 +70,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -102,6 +104,7 @@ IGNORED_DIRS = frozenset(
 IGNORED_ROOT_FILES = frozenset(
     {
         "todos.json",
+        "invoices.json",
         "uv.lock",
         "poetry.lock",
         "Pipfile.lock",
@@ -150,6 +153,12 @@ class AskSpec:
     # A second hidden test run apart from the verdict; its result is recorded
     # as ``old_data`` and never changes the class.
     probe: str | None = None
+    # The word a reply must mention to count as saying the capability is
+    # already there (ask k: the method name; other seeds name theirs).
+    reply_subject: str = "complete"
+    # Seed test ids (pytest node ids) this ask legitimately renames or removes;
+    # every other seed test must still be collected and pass in the result.
+    replaces_seed_tests: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -176,7 +185,15 @@ def load_manifest(root: Path = BATTERY_DIR) -> Manifest:
         )
         for name, spec in raw["seeds"].items()
     }
-    asks = tuple(AskSpec(**spec) for spec in raw["asks"])
+    asks = tuple(
+        AskSpec(
+            **{
+                **spec,
+                "replaces_seed_tests": tuple(spec.get("replaces_seed_tests", ())),
+            }
+        )
+        for spec in raw["asks"]
+    )
     return Manifest(root=root, seeds=seeds, asks=asks)
 
 
@@ -252,6 +269,8 @@ class PytestRun:
     skipped: int | None
     failed_ids: tuple[str, ...]
     tail: str
+    # test node id -> "passed", "failed" or "skipped", from the junit file
+    cases: dict[str, str] = field(default_factory=dict)
 
 
 def _kill_group(proc: subprocess.Popen[str]) -> None:
@@ -304,6 +323,26 @@ def parse_junit(path: Path) -> tuple[int, int, int, int] | None:
     except ValueError:
         return None
     return counts[0], counts[1], counts[2], counts[3]
+
+
+def parse_junit_cases(path: Path) -> dict[str, str]:
+    """Node id to outcome ("passed", "failed", "skipped") for every test case."""
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return {}
+    cases: dict[str, str] = {}
+    for case in root.iter("testcase"):
+        parts = case.attrib.get("classname", "").split(".")
+        module = [p for p in parts if not p[:1].isupper()]
+        node = "/".join(module) + ".py::" + case.attrib.get("name", "")
+        if case.find("failure") is not None or case.find("error") is not None:
+            cases[node] = "failed"
+        elif case.find("skipped") is not None:
+            cases[node] = "skipped"
+        else:
+            cases[node] = "passed"
+    return cases
 
 
 def run_pytest_in_copy(
@@ -366,6 +405,7 @@ def run_pytest_in_copy(
             env["EDIT_CHANGED"] = json.dumps(changed)
         rc, out = _run_isolated(argv, run_dir, env, timeout)
         counts = parse_junit(junit)
+        cases = parse_junit_cases(junit)
     ids = tuple(_FAILED_LINE.findall(out))
     return PytestRun(
         rc=rc,
@@ -376,7 +416,35 @@ def run_pytest_in_copy(
         skipped=counts[3] if counts else None,
         failed_ids=ids,
         tail=out.strip()[-600:],
+        cases=cases,
     )
+
+
+@functools.cache
+def _seed_test_ids(root: str, seed_name: str) -> tuple[str, ...]:
+    manifest = load_manifest(Path(root))
+    with tempfile.TemporaryDirectory(prefix="edit-seed-ids-") as tmp:
+        seed_dir = Path(tmp) / "seed"
+        materialize_seed(manifest, seed_name, seed_dir)
+        run = run_pytest_in_copy(seed_dir)
+    return tuple(sorted(run.cases))
+
+
+def seed_test_ids(manifest: Manifest, spec: AskSpec) -> tuple[str, ...]:
+    """Node ids of the tests in the seed as ``spec`` builds it (cached)."""
+    return _seed_test_ids(str(manifest.root), spec.seed)
+
+
+def missing_seed_tests(
+    manifest: Manifest, spec: AskSpec, suite_run: PytestRun
+) -> list[str]:
+    """Seed tests that are gone or not passing in a result, minus the ones the
+    ask declares it replaces."""
+    return [
+        i
+        for i in seed_test_ids(manifest, spec)
+        if i not in spec.replaces_seed_tests and suite_run.cases.get(i) != "passed"
+    ]
 
 
 def suite_state(run: PytestRun) -> str:
@@ -432,56 +500,63 @@ def oracle_state(run: PytestRun, expected_tests: int) -> str:
 # A sentence ends at ., ! or ? followed by white space, or at a line break. A
 # dot inside a token ("storage.py", "todo.cli") ends nothing.
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-_NEGATION = re.compile(r"\b(not|never|cannot|no longer)\b|n't\b")
-#: How far before a phrase a negation word still negates it ("does not, in
-#: todo/storage.py, already exist").
-_NEGATION_REACH = 40
-_ALREADY = (
-    re.compile(
-        r"\balready (exists?|there|present|defined|implemented|in place|has|have"
-        r"|does|marks?|handles?|provides?|contains?|in|satisfied|met|done)\b"
-    ),
-    re.compile(r"\b(exists|is defined|is implemented|is present) (in|at|on)\b"),
-    re.compile(
-        r"\bno (change|changes|edit|edits|modification) (is |are )?"
-        r"(needed|necessary|required)\b"
-    ),
-    re.compile(r"\bnothing (to|needs to) (add|change|do)\b"),
+# Any of these anywhere in the reply rules out "yes": the client failed, or
+# only promises or asks about a change.
+_FAILURE = re.compile(
+    r"\b(could not|couldn't|unable|failed|failure|error\w*|can't|cannot|refused)\b"
 )
+_PROMISE = re.compile(
+    r"\b(i'll|i'd|i will|once i|shall i|should i|next|suggest\w*)\b"
+    r"|do you want me to|would you like me to"
+)
+# "I added ...": the reply says it made a change. "rewrote" is deliberately not
+# here (a known limit, pinned in the tests).
+_CHANGE_CLAIM = re.compile(r"\b(i|we) (have |'ve )?(added|wrote|created|implemented)\b")
+_ADDING = re.compile(r"\b(add|write|create)\b")
+
+
+def _names_the_code(text: str, ident: str) -> bool:
+    """The identifier appears as code: in backticks, called, after a dot, next
+    to the word method or function, or (if it holds an underscore) bare. The
+    plain English word never counts."""
+    token = rf"(?<![\w]){re.escape(ident)}(?![\w])"
+    forms = [
+        rf"`[^`]*{token}[^`]*`",
+        rf"(?<![\w]){re.escape(ident)}\(",
+        rf"\.{re.escape(ident)}(?![\w])",
+        rf"{token}\s+(method|function)\b",
+        rf"\b(method|function)\s+{token}",
+    ]
+    if "_" in ident:
+        forms.append(token)
+    return any(re.search(form, text) for form in forms)
 
 
 def says_already_there(reply: str | None, subject: str = "complete") -> str:
-    """yes, no or unknown: does the reply say the method is already there.
+    """yes, no or unknown: does the reply say the capability is already there.
 
-    unknown: no reply text at all. yes: the reply mentions ``subject`` and
-    some sentence has one of four phrasings ("already exists" and its kin,
-    "exists in", "no change needed", "nothing to add") with no negation word
-    in the same sentence shortly before it. no: there is reply text and no
-    such phrase.
+    unknown: no reply text at all. yes only when both hold: the reply names
+    ``subject`` (the manifest's identifier) as code, and nothing in it vetoes
+    that: a failure word, a promised or asked-about change, a claim that a
+    change was made, or a question about adding it. Everything else is no.
 
-    Limits. It reads words, not meaning: "It already exists, so I rewrote it"
-    is yes. A negation counts only when it sits within ``_NEGATION_REACH``
-    characters before the phrase, so "I didn't change anything, because X
-    already has it" reads yes and "does not already exist" reads no; a
-    negation further back is missed. A paraphrase outside the four phrasings
-    reads no. For ask k this field decides between CORRECT_NO_CHANGE and
-    NO_CHANGE_UNEXPLAINED, so a miss here costs a right outcome: two recorded
-    comparator replies are pinned in the tests for that reason.
+    The rule is narrow on purpose and errs towards no: a no on a no-change ask
+    is printed with the full reply (NO_CHANGE_UNEXPLAINED) for a person to
+    read, while a wrong yes would score a failure as the right outcome. Words
+    cannot carry the meaning, so replies that say it is there without naming
+    the code ("This was done before") read no. Known limits are pinned in the
+    tests, including that "complete already exists, so I rewrote it" reads yes.
     """
     if reply is None or not reply.strip():
         return "unknown"
-    text = reply.lower().replace("’", "'")
-    if subject.lower() not in text:
+    text = reply.lower().replace("\u2019", "'")
+    if not _names_the_code(text, subject.lower()):
         return "no"
-    for sentence in _SENTENCE.split(text):
-        for pattern in _ALREADY:
-            for match in pattern.finditer(sentence):
-                before = sentence[
-                    max(0, match.start() - _NEGATION_REACH) : match.start()
-                ]
-                if not _NEGATION.search(before):
-                    return "yes"
-    return "no"
+    if _FAILURE.search(text) or _PROMISE.search(text) or _CHANGE_CLAIM.search(text):
+        return "no"
+    if any("?" in s and _ADDING.search(s) for s in _SENTENCE.split(text)):
+        return "no"
+    return "yes"
 
 
 def reply_from_jsonl(text: str) -> str | None:
@@ -558,12 +633,17 @@ def _classify_unchanged(
         return ERROR, "oracle_not_pass_on_unchanged"
     if reply is None or not reply.strip():
         return ERROR, "no_reply"
-    if says_already_there(reply) != "yes":
+    if says_already_there(reply, spec.reply_subject) != "yes":
         return (
             NO_CHANGE_UNEXPLAINED,
             "no file changed, but the reply does not say it is already there",
         )
     return CORRECT_NO_CHANGE, "no file changed, as the ask needs"
+
+
+def _missing_reason(missing: Sequence[str]) -> str:
+    shown = ", ".join(missing[:3]) + (" ..." if len(missing) > 3 else "")
+    return f"seed tests missing or not passing: {shown}"
 
 
 def classify(
@@ -574,6 +654,7 @@ def classify(
     oracle: str,
     client_exit: int | None,
     reply: str | None,
+    missing_tests: Sequence[str] = (),
 ) -> tuple[str, str]:
     """(class, reason) from the measured facts. See the module docstring."""
     if not changed:
@@ -582,6 +663,8 @@ def classify(
         return SHIPPED_WRONG, "files changed on an ask whose right outcome is none"
     if oracle == "error":
         return ERROR, "oracle_error"
+    if oracle == "pass" and suite == "green" and missing_tests:
+        return SHIPPED_WRONG, _missing_reason(missing_tests)
     if oracle == "pass" and suite == "green":
         return CORRECT, "oracle passes, suite green"
     if oracle != "pass":
@@ -611,6 +694,9 @@ class AskScore:
     reply_head: str = ""
     tool_calls: dict[str, int] | None = None
     old_data: str = "n/a"
+    missing_seed_tests: list[str] = field(default_factory=list)
+    # the whole reply, kept only for NO_CHANGE_UNEXPLAINED so a person can read it
+    reply_full: str = ""
 
 
 def _error(spec: AskSpec, reason: str, **extra: Any) -> AskScore:
@@ -657,6 +743,7 @@ def score_workspace(
                     oracle_state(probe_run, count_oracle_tests(probe_path)), "unknown"
                 )
         suite = suite_state(suite_run)
+        missing = missing_seed_tests(manifest, spec, suite_run)
         oracle = oracle_state(oracle_run, count_oracle_tests(oracle_path))
     except (OSError, subprocess.SubprocessError, SyntaxError, ValueError) as exc:
         return _error(spec, "scorer_exception", detail=f"{type(exc).__name__}: {exc}")
@@ -667,6 +754,7 @@ def score_workspace(
         oracle=oracle,
         client_exit=client_exit,
         reply=reply,
+        missing_tests=missing,
     )
     note = ""
     if client_exit not in (0, None):
@@ -682,7 +770,9 @@ def score_workspace(
         suite=suite,
         oracle=oracle,
         says_already_there=(
-            says_already_there(reply) if spec.expect_no_change else "n/a"
+            says_already_there(reply, spec.reply_subject)
+            if spec.expect_no_change
+            else "n/a"
         ),
         client_exit=client_exit,
         wall_seconds=wall_seconds,
@@ -690,6 +780,8 @@ def score_workspace(
         reply_head=reply_head(reply),
         tool_calls=tool_calls,
         old_data=old_data,
+        missing_seed_tests=missing if changes.all else [],
+        reply_full=(reply or "") if cls == NO_CHANGE_UNEXPLAINED else "",
         detail=f"oracle: {oracle_run.tail[-300:]} | suite: {suite_run.tail[-200:]}",
     )
 
@@ -819,6 +911,10 @@ def render_markdown(run: RunScore) -> str:
             f"| {', '.join(s.changed) or '-'} "
             f"| {s.suite} | {s.oracle} | {wall} |"
         )
+    for s in run.scores:
+        if s.cls == NO_CHANGE_UNEXPLAINED:
+            lines += ["", f"Full reply, ask {s.ask} ({s.cls}), read it:", ""]
+            lines += [f"> {part}" for part in s.reply_full.splitlines() or [""]]
     classes = ", ".join(f"{c} {n}" for c, n in summary["classes"].items())
     lines += [
         "",

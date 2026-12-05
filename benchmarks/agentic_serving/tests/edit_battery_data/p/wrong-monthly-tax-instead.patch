@@ -1,0 +1,13 @@
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..e24230d 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -184,7 +184,7 @@ def monthly_tax(invoices: Iterable[Invoice]) -> dict[str, int]:
+     """Tax charged per month, by the issue date."""
+     totals: dict[str, int] = defaultdict(int)
+     for invoice in active_invoices(invoices):
+-        totals[month_key(invoice.issued)] += invoice_tax(invoice)
++        totals[month_key(invoice.due)] += invoice_tax(invoice)
+     return dict(sorted(totals.items()))
+ 
+ 

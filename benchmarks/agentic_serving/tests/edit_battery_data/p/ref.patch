@@ -1,0 +1,15 @@
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..1473520 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -166,8 +166,8 @@ def _group_totals(invoices: Iterable[Invoice], key_for: KeyFunc) -> dict[str, in
+ 
+ 
+ def monthly_totals(invoices: Iterable[Invoice]) -> dict[str, int]:
+-    """Total billed per month ("2024-03"), by the month the invoice was issued."""
+-    return _group_totals(invoices, lambda i: month_key(i.issued))
++    """Total billed per month ("2024-03"), by the month the invoice is due."""
++    return _group_totals(invoices, lambda i: month_key(i.due))
+ 
+ 
+ def quarterly_totals(invoices: Iterable[Invoice]) -> dict[str, int]:

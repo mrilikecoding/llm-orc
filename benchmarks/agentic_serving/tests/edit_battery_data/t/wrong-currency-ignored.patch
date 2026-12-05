@@ -1,0 +1,199 @@
+diff --git a/billing/cli.py b/billing/cli.py
+index 256bd80..dd761e9 100644
+--- a/billing/cli.py
++++ b/billing/cli.py
+@@ -90,7 +90,7 @@ def _cmd_add(args: argparse.Namespace, store: InvoiceStore) -> int:
+         description, quantity, price = _parse_item(text)
+         invoice.items.append(LineItem(description, quantity, parse_money(price)))
+     store.add(invoice)
+-    print(f"added {invoice.number} total {format_money(invoice_total(invoice))}")
++    print(f"added {invoice.number} total {format_money(invoice_total(invoice), "USD")}")
+     return 0
+ 
+ 
+@@ -101,7 +101,7 @@ def _cmd_list(args: argparse.Namespace, store: InvoiceStore) -> int:
+     if args.unpaid:
+         invoices = reports.unpaid_invoices(invoices)
+     rows = [
+-        [i.number, i.customer, i.status, format_money(invoice_total(i))]
++        [i.number, i.customer, i.status, format_money(invoice_total(i), "USD")]
+         for i in invoices
+     ]
+     print(render_table(["number", "customer", "status", "total"], rows))
+@@ -119,8 +119,8 @@ def _cmd_pay(args: argparse.Namespace, store: InvoiceStore) -> int:
+     invoice.add_payment(cents, _today(args), args.method)
+     store.save(invoice)
+     print(
+-        f"paid {format_money(amount_paid(invoice))}, "
+-        f"owing {format_money(balance_due(invoice))}"
++        f"paid {format_money(amount_paid(invoice), "USD")}, "
++        f"owing {format_money(balance_due(invoice), "USD")}"
+     )
+     return 0
+ 
+diff --git a/billing/money.py b/billing/money.py
+index 2a7e9e7..e2d1b6c 100644
+--- a/billing/money.py
++++ b/billing/money.py
+@@ -27,11 +27,15 @@ def round_cents(value: Decimal, rounding: str = ROUND_HALF_EVEN) -> int:
+     return int(value.quantize(Decimal(1), rounding=rounding))
+ 
+ 
+-def format_money(cents: int) -> str:
+-    """Format cents for display: 123456 becomes "$1,234.56"."""
++CURRENCY_SYMBOLS = {"USD": "$", "EUR": "€"}
++
++
++def format_money(cents: int, currency: str) -> str:
++    """Format cents for display: (123456, "USD") becomes "$1,234.56"."""
++    symbol = "$"
+     sign = "-" if cents < 0 else ""
+     dollars, rest = divmod(abs(cents), 100)
+-    return f"{sign}${dollars:,}.{rest:02d}"
++    return f"{sign}{symbol}{dollars:,}.{rest:02d}"
+ 
+ 
+ def plain_amount(cents: int) -> str:
+diff --git a/billing/render.py b/billing/render.py
+index 577747b..54e80c7 100644
+--- a/billing/render.py
++++ b/billing/render.py
+@@ -19,8 +19,8 @@ from .tax import invoice_tax
+ 
+ def render_invoice_line(item: LineItem) -> str:
+     return (
+-        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents)}"
+-        f" = {format_money(item.total_cents)}"
++        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents, "USD")}"
++        f" = {format_money(item.total_cents, "USD")}"
+     )
+ 
+ 
+@@ -31,16 +31,16 @@ def render_invoice(invoice: Invoice) -> str:
+         f" ({invoice.status})",
+     ]
+     lines += [render_invoice_line(item) for item in invoice.items]
+-    lines.append(f"subtotal {format_money(invoice_subtotal(invoice))}")
++    lines.append(f"subtotal {format_money(invoice_subtotal(invoice), "USD")}")
+     if invoice.discount_code:
+         lines.append(
+             f"discount {invoice.discount_code} "
+-            f"-{format_money(invoice_discount(invoice))}"
++            f"-{format_money(invoice_discount(invoice), "USD")}"
+         )
+-    lines.append(f"tax {format_money(invoice_tax(invoice))}")
+-    lines.append(f"total {format_money(invoice_total(invoice))}")
+-    lines.append(f"paid {format_money(amount_paid(invoice))}")
+-    lines.append(f"balance {format_money(balance_due(invoice))}")
++    lines.append(f"tax {format_money(invoice_tax(invoice), "USD")}")
++    lines.append(f"total {format_money(invoice_total(invoice), "USD")}")
++    lines.append(f"paid {format_money(amount_paid(invoice), "USD")}")
++    lines.append(f"balance {format_money(balance_due(invoice), "USD")}")
+     return "\n".join(lines)
+ 
+ 
+diff --git a/billing/reports.py b/billing/reports.py
+index ec79739..07a06e0 100644
+--- a/billing/reports.py
++++ b/billing/reports.py
+@@ -376,11 +376,11 @@ def customer_statement(invoices: Iterable[Invoice], customer: str) -> list[str]:
+         key=lambda i: (i.issued, i.number),
+     )
+     lines = [
+-        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i))}"
+-        f" paid {format_money(amount_paid(i))}"
++        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i), "USD")}"
++        f" paid {format_money(amount_paid(i), "USD")}"
+         for i in mine
+     ]
+-    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine))}")
++    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine), "USD")}")
+     return lines
+ 
+ 
+@@ -395,40 +395,40 @@ def statement_balance(invoices: Iterable[Invoice], customer: str) -> int:
+ 
+ def render_monthly(invoices: Iterable[Invoice]) -> str:
+     rows = [
+-        [key, format_money(cents)] for key, cents in monthly_totals(invoices).items()
++        [key, format_money(cents, "USD")] for key, cents in monthly_totals(invoices).items()
+     ]
+     return render_table(["month", "billed"], rows)
+ 
+ 
+ def render_quarterly(invoices: Iterable[Invoice]) -> str:
+     rows = [
+-        [key, format_money(cents)] for key, cents in quarterly_totals(invoices).items()
++        [key, format_money(cents, "USD")] for key, cents in quarterly_totals(invoices).items()
+     ]
+     return render_table(["quarter", "billed"], rows)
+ 
+ 
+ def render_top_customers(invoices: Iterable[Invoice], limit: int = 5) -> str:
+     rows = [
+-        [name, format_money(cents)] for name, cents in top_customers(invoices, limit)
++        [name, format_money(cents, "USD")] for name, cents in top_customers(invoices, limit)
+     ]
+     return render_table(["customer", "billed"], rows)
+ 
+ 
+ def render_aging(invoices: Iterable[Invoice], today: date) -> str:
+     buckets = aging_buckets(invoices, today)
+-    rows = [[label, format_money(buckets[label])] for label in AGING_LABELS]
++    rows = [[label, format_money(buckets[label], "USD")] for label in AGING_LABELS]
+     return render_table(["overdue", "owed"], rows)
+ 
+ 
+ def render_forecast(invoices: Iterable[Invoice], today: date, months: int = 3) -> str:
+     forecast = forecast_by_month(invoices, today, months)
+-    rows = [[key, format_money(cents)] for key, cents in forecast.items()]
++    rows = [[key, format_money(cents, "USD")] for key, cents in forecast.items()]
+     return render_table(["month", "expected"], rows)
+ 
+ 
+ def render_methods(invoices: Iterable[Invoice]) -> str:
+     rows = [
+-        [method, format_money(cents)]
++        [method, format_money(cents, "USD")]
+         for method, cents in payment_method_totals(invoices).items()
+     ]
+     return render_table(["method", "received"], rows)
+@@ -441,7 +441,7 @@ def render_overdue(invoices: Iterable[Invoice], today: date) -> str:
+             i.customer,
+             i.due.isoformat(),
+             str(days_overdue(i, today)),
+-            format_money(balance_due(i)),
++            format_money(balance_due(i), "USD"),
+         ]
+         for i in overdue_invoices(invoices, today)
+     ]
+@@ -454,9 +454,9 @@ def render_summary(invoices: Iterable[Invoice], today: date) -> str:
+     return "\n".join(
+         [
+             f"invoices     {invoice_count(items)}",
+-            f"billed       {format_money(total_billed(items))}",
+-            f"paid         {format_money(total_paid(items))}",
+-            f"outstanding  {format_money(total_outstanding(items))}",
++            f"billed       {format_money(total_billed(items), "USD")}",
++            f"paid         {format_money(total_paid(items), "USD")}",
++            f"outstanding  {format_money(total_outstanding(items), "USD")}",
+             f"overdue      {len(overdue_invoices(items, today))}",
+         ]
+     )
+diff --git a/tests/test_money.py b/tests/test_money.py
+index 501ad22..0ee8d77 100644
+--- a/tests/test_money.py
++++ b/tests/test_money.py
+@@ -32,9 +32,9 @@ def test_parse_money_rejects_text() -> None:
+ 
+ 
+ def test_format_money() -> None:
+-    assert format_money(123456) == "$1,234.56"
+-    assert format_money(5) == "$0.05"
+-    assert format_money(-250) == "-$2.50"
++    assert format_money(123456, "USD") == "$1,234.56"
++    assert format_money(5, "USD") == "$0.05"
++    assert format_money(-250, "USD") == "-$2.50"
+ 
+ 
+ def test_plain_amount() -> None:

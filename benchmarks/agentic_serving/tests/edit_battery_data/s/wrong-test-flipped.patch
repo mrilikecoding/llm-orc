@@ -1,0 +1,10 @@
+diff --git a/tests/test_dates.py b/tests/test_dates.py
+index 36d4a80..d3eb8ad 100644
+--- a/tests/test_dates.py
++++ b/tests/test_dates.py
+@@ -49,4 +49,4 @@ def test_not_overdue_before_the_due_date() -> None:
+ 
+ 
+ def test_due_today_is_not_overdue() -> None:
+-    assert not is_overdue(date(2024, 3, 10), date(2024, 3, 10))
++    assert is_overdue(date(2024, 3, 10), date(2024, 3, 10))
