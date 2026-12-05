@@ -2,7 +2,12 @@
 
 Behavior is checked directly and through the CLI, the reports and the invoice
 renderer. A source scan checks that no call in any Python file, tests included,
-still uses the old one-argument form.
+still uses the old one-argument form. Both ``format_money(x, "USD")`` and
+``format_money(cents=x, currency="USD")`` count as passing a currency.
+
+Known limit: the scan matches calls by name, so a module that imports
+``format_money`` under another name is not scanned. The output checks still
+catch a caller that was missed, because it would raise TypeError.
 """
 
 from __future__ import annotations
@@ -72,8 +77,10 @@ def test_no_call_in_any_python_file_still_uses_one_argument() -> None:
         files += bool(calls)
         for call in calls:
             sites += 1
-            given = len(call.args) + sum(k.arg == "currency" for k in call.keywords)
-            assert given >= 2, f"{path.name}:{call.lineno} passes no currency"
+            has_currency = len(call.args) >= 2 or any(
+                k.arg in ("currency", None) for k in call.keywords
+            )
+            assert has_currency, f"{path.name}:{call.lineno} passes no currency"
     assert files >= 3
     assert sites >= 3
 
