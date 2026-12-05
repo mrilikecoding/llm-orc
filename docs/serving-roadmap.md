@@ -379,6 +379,26 @@ computed afterwards. So:
     its negation rule skipped whole sentences); fixed and pinned on the
     two recorded replies, and the serve's three runs score the same
     under the fixed rule.
+  - **The seat models used bare (2026-12-04).** The same client pointed
+    straight at the local model server, no serve
+    (`/Users/Shared/llm-orc-runs/2026-12-04-raw-local-arms/`, one run
+    each):
+
+    | arm | right | shipped wrong | timed out | refused or no change |
+    |---|---|---|---|---|
+    | 8B bare | 5 | 8 | 2 | 0 |
+    | 14B bare | 6 | 6 | 2 | 1 |
+    | the serve (three runs) | 7 | 0 to 1 | 0 | 7 to 8 |
+    | hosted, smallest and largest | 15 | 0 | 0 | 0 |
+
+    Bare, the models write something and say it is done, and it is
+    wrong 40 to 55 percent of the time; the 8B's two timeouts are 20
+    and 23 edits of one file. On the same models the serve is right at
+    least as often, two to four times faster, and almost never ships
+    wrong: that is what the gate buys. What the bare models have and
+    the serve lacks is reach: between them they got the README edit,
+    "already there" and the rename right. So the base is right and the
+    gap is routes.
   - **Agreed with the practitioner (2026-12-04):** comparator rows on
     this battery come from subagents on the hosted subscription and
     need no separate go, and they stay rough (no sandbox, the
@@ -403,11 +423,34 @@ computed afterwards. So:
   - Limits: one small repository in one domain, Python, single-turn
     asks, small files. Not yet in it: a large file, an ask that names
     no file, a run-heavy task, a follow-up in the same session.
+- **Direction (practitioner, 2026-12-04): move coarsely while far from
+  parity.** At 7 of 15 against 15 of 15 the question is which
+  architecture to invest in, not which failure to tune. What the work
+  is for, in his words: tasks "decomposed into a combination of
+  probabilistic LLM calls and deterministic other calls", bounded and
+  human-centered, on local models; free-running parity stays the
+  horizon and decomposition is the route; "an ensemble that is capable
+  of creating other ensembles"; the classical AI structures with
+  language models where the knowledge was missing. So: candidate
+  architectures are built as cheap declarative spikes, each a serving
+  project of its own, one battery run each, read by kind of ask; the
+  careful process (independent review, mutants) is for what merges
+  after one wins. Candidates from a research pass (sources in the
+  session's record; most are preprints on issue fixing): a seat picks
+  the files from a closed list or answers "no change needed", each
+  file gets a bounded gated edit, the tests run through the client
+  (problem reduction plus generate and test; first to build); a
+  planner that emits typed steps dispatched by kind (means-ends);
+  specialist models in the seats. Each is to be tried on a second task
+  class too (the search session's research map). Items 2 to 4 below
+  are paused until the bench says which shape to invest in.
 - **The order of work the battery set (practitioner agreed
   2026-12-04).** Each change gets a battery run after it.
-  1. An edit that passes its own round and breaks an existing test is
-     written, and the reply says which existing test now fails
-     (branch `fix/edit-existing-tests`, in rework). The first version
+  1. **Done, on main:** an edit that passes its own round and breaks
+     an existing test is written, and the reply says which existing
+     test fails with it ("<test> passes on the file as it is and fails
+     with this change."; "could not be checked" when the check can see
+     nothing; `docs/plans/2026-12-03-edit-keeps-existing-tests/`). The first version
      refused; review showed that refuses any behavior change a test
      pins, and that the retry then steers the rename toward keeping
      the old name, which contradicts the ask. Known bounds: only the
