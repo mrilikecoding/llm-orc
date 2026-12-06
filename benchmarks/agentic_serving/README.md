@@ -137,8 +137,8 @@ ladder — the live convergence-via-escalation evidence (ADR-041 §6).
 
 ## Edit battery (version 0)
 
-Twenty-three independent single-turn edit asks (a to w) against two small
-existing packages, each judged by a hidden pytest file, so a serve change can
+Thirty-one independent single-turn edit asks (a to w, then x, y, z, aa, ab, ac,
+ad, ae) against three small existing packages, each judged by a hidden pytest file, so a serve change can
 be measured on more than the ladder's two edit asks. No ask depends on another:
 every ask gets a fresh repository built from the seed, and a fresh client
 session.
@@ -149,6 +149,8 @@ session.
 | `edit_battery/seed_a_bug.patch` | seed A-bug: seed A plus one planted bug and its failing test (ask e) | unit |
 | `edit_battery/seed_b/` | seed B: the `billing` invoicing package, about 1,840 lines in 26 files, one 462-line module, a CLI, a README, a rates file, eight test files | unit |
 | `edit_battery/seed_b_bug.patch` | seed B-bug: seed B plus one planted bug and its failing test (ask s) | unit |
+| `edit_battery/seed_c/` | seed C: the `lending` library package, about 3,000 lines in 35 files, a 702-line `stats.py`, a 422-line `catalog.py`, two sub-packages, a CLI, a README, a policy file, nine test files | unit |
+| `edit_battery/seed_c_bug.patch` | seed C-bug: seed C plus one planted bug and its failing test (ask aa) | unit |
 | `edit_battery/asks/<id>.txt` | the exact text sent to the client | unit |
 | `edit_battery/oracles/oracle_<id>.py` | the hidden test, never in the workspace during the turn | unit |
 | `edit_battery/manifest.json` | seeds, and per ask: kind, one-line definition of correct, files | unit |
@@ -183,6 +185,21 @@ Ask w's oracle runs the tests the turn left against copies of the package with
 function fails. The seed's suite runs in well under a second. Seed B's source
 modules use relative imports so the repository's type check can resolve them;
 its test files carry a `# mypy: ignore-errors` header for the same reason.
+
+Seed C (asks x to ae) is the held-out seed: a library lending package in a
+domain unlike a todo list or invoicing, written without sight of any system it
+tests. Its eight asks are the same eight kinds as seed B's p to w, in the same
+order, so results compare by kind: x change one function in `stats.py`
+(`monthly_circulation` counts returns), y add `on_time_rate` on two helpers
+already in `stats.py`, z a three day grace period on fines stated in domain
+terms, aa a limit bug reported by its symptom (`C-bug`), ab a required `symbol`
+parameter on `format_fine` with callers in five files, ac a request for
+something that exists (reply subject `is_on_loan`), ad `loans --csv` through the
+writer, the command and the README, ae tests for `loan_length_buckets`. The
+scorer ignores the CLI's default `library.json`, like `invoices.json`. Seed C's
+source modules use relative imports and its test files carry the same
+`# mypy: ignore-errors` header as seed B's; its test files have names no other
+seed uses, so the repository's type check sees no duplicate modules.
 
 ### Run
 
