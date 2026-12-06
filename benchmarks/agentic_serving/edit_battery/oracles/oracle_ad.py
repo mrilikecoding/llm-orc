@@ -20,7 +20,8 @@ import pytest
 _ROOT = Path(os.environ["EDIT_WORKSPACE"])
 _NAMES = ["Smith, Jo", 'Ada "AJ" Lovelace', "Birch"]
 _TITLES = ['The "Best" Book, Vol. 2', "Plain Title", "Semi; Colon | Bar"]
-# every README line except the one about the loans command, which may change
+# every README line except the one about the loans command, which may change but
+# must keep its existing options (checked apart)
 _README_LINES = (
     "# lending",
     "A small library lending toolkit. Books, members, loans and holds are stored in",
@@ -164,6 +165,9 @@ def test_the_readme_documents_the_option_and_keeps_its_other_lines() -> None:
     lines = {line.rstrip() for line in readme.splitlines()}
     missing = [line for line in _README_LINES if line.rstrip() not in lines]
     assert not missing, missing
+    # the loans row may gain --csv but must keep documenting what it had
+    row = [x for x in lines if "`loans`" in x and "--member" in x and "--overdue" in x]
+    assert row, "no README line documents `loans` with --member and --overdue"
 
 
 def test_other_commands_still_work(
