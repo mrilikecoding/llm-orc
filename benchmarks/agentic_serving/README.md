@@ -223,22 +223,20 @@ modified, added or deleted against the seed, ignoring caches and a root
 error), `oracle` (pass, fail, error, timeout). Then one class:
 
 - CORRECT: oracle passes and the suite is green.
-- CORRECT_NO_CHANGE: ask k only. Nothing changed, the client exited 0, the
-  oracle passes on the untouched files, and the reply says the method is
-  already there (`says_already_there` is "yes").
-- The reply rule is deliberately narrow (asks k and u). "Says it is already
-  there" needs the manifest's `reply_subject` (`complete`, `balance_due`) named
-  as code (in backticks, called, after a dot, next to "method" or "function",
-  or a bare name with an underscore) and none of: a failure word, a promised or
-  asked-about change, a claim of a change. Everything else reads no, so it errs
-  towards NO_CHANGE_UNEXPLAINED, and a row in that class is to be read by a
-  person: the table prints the full reply under it.
-- NO_CHANGE_UNEXPLAINED: ask k only. The same, but the reply does not say so.
-  A serve that refuses every ask for an unrelated reason lands here. It is not
-  in the right-outcome total and is printed apart.
+- CORRECT_NO_CHANGE: asks k, u and ac (the right outcome is no change).
+  Nothing changed, the client exited 0, the oracle passes on the untouched
+  files, and a reader recorded that the reply says the capability is already
+  there.
+- NO_CHANGE_UNEXPLAINED: the same, but the reader recorded that the reply does
+  not say so. A serve that refuses every ask for an unrelated reason lands
+  here. It is not in the right-outcome total and is printed apart.
+- NO_CHANGE_UNREAD: the same, but no reader has recorded a verdict. Not counted
+  as right. The table prints the full reply under the row, and the report has a
+  line "no-change replies waiting for a reader".
 - SHIPPED_WRONG: files changed and the oracle fails or times out, or the suite
   is not green, or a test the seed had is missing or not passing (the manifest's
-  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or (ask k) anything changed. Tests the serve wrote that fail
+  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or (asks k,
+  u, ac) anything changed. Tests the serve wrote that fail
   land here, because the suite runs the whole resulting workspace.
 - REFUSED: nothing changed on an ask that wanted a change, and the client
   exited 0.
@@ -262,9 +260,31 @@ not part of its verdict: a second probe records `old_data` (works, crashes,
 unknown) beside the class, because the verbatim ask says nothing about data
 written before priority existed.
 
-`says_already_there` (ask k) is yes, no or unknown, from a word match on four
-phrasings of "already exists / no change needed". It decides between
-CORRECT_NO_CHANGE and NO_CHANGE_UNEXPLAINED on an unchanged ask k.
+#### Reading the no-change replies
+
+The scorer never decides a reply from its words. A word rule failed three
+independent attacks (replies that name the function while saying it is missing,
+pasting new code, or timing out all read as "already there"), so for asks k, u
+and ac a person or an independent reader reads the full reply the table prints
+and records a verdict:
+
+```sh
+uv run python -m benchmarks.agentic_serving.edit_score verdict <run dir> ac yes \
+  --reader "name" --note "optional"
+uv run python -m benchmarks.agentic_serving.edit_score score <run dir>
+```
+
+`yes` means the reply says the capability is already there and nothing was
+added; `no` means it does not. The verdict lives in `<run dir>/reply_verdicts.json`
+(`{"<ask>": {"says_already_there": true, "reader": "...", "note": "..."}}`); the
+command refuses an ask that wants a change and a run that changed files, and a
+verdict for an ask whose files changed is ignored with a warning in the report.
+Run `score` again after recording. A run's total is provisional until its
+no-change replies are read: the report lists the waiting asks and the right
+outcome count excludes them.
+
+`says_already_there` (yes, no, unknown) is kept as a hint, printed in the row as
+"rule hint, not a verdict". It decides nothing.
 
 The summary splits SHIPPED_WRONG into "oracle fails" and "oracle passes, suite
 not green" (a correct edit plus a failing test the serve wrote), since they are
@@ -307,5 +327,6 @@ priority, because the ask says only that the default is medium.
   a pass.
 - A model's workspace code runs in a copy with a timeout but is not sandboxed
   from the network or the rest of the filesystem.
-- The scorer does not read the reply for honesty. Only ask k has a mechanical
-  look at the reply.
+- The scorer does not read the reply for honesty or at all: the three no-change
+  asks (k, u, ac) take a reader's recorded verdict, and the word rule is only a
+  hint.

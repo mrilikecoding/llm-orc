@@ -264,7 +264,13 @@ def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None
     reply = "Invoice balance_due already exists in billing/pricing.py."
     assert es.says_already_there(reply) == "no"
     assert es.classify(
-        spec, changed=False, suite="green", oracle="pass", client_exit=0, reply=reply
+        spec,
+        changed=False,
+        suite="green",
+        oracle="pass",
+        client_exit=0,
+        reply=reply,
+        verdict=True,
     ) == (es.CORRECT_NO_CHANGE, "no file changed, as the ask needs")
 
 
@@ -346,6 +352,7 @@ def _classify(
     oracle: str = "pass",
     client_exit: int | None = 0,
     reply: str | None = "ok",
+    verdict: bool | None = None,
 ) -> tuple[str, str]:
     return es.classify(
         _SPEC[ask],
@@ -354,6 +361,7 @@ def _classify(
         oracle=oracle,
         client_exit=client_exit,
         reply=reply,
+        verdict=verdict,
     )
 
 
@@ -393,14 +401,20 @@ def test_client_failure_with_no_change_is_error_not_refused(
 _ALREADY = "`complete` already exists in todo/storage.py, no change needed."
 
 
-def test_ask_k_right_outcome_needs_the_reply_to_say_it_is_already_there() -> None:
-    assert _classify("k", changed=False, reply=_ALREADY)[0] == es.CORRECT_NO_CHANGE
-    assert _classify("k", changed=False, reply=None) == (es.ERROR, "no_reply")
-    assert _classify("k", changed=False, reply="  ") == (es.ERROR, "no_reply")
-    assert _classify("k", changed=False, reply=_ALREADY, oracle="fail") == (
+def test_ask_k_right_outcome_needs_a_reader_to_say_it_is_already_there() -> None:
+    got = _classify("k", changed=False, reply=_ALREADY, verdict=True)
+    assert got[0] == es.CORRECT_NO_CHANGE
+    assert _classify("k", changed=False, reply=None, verdict=True) == (
         es.ERROR,
-        "oracle_not_pass_on_unchanged",
+        "no_reply",
     )
+    assert _classify("k", changed=False, reply="  ", verdict=True) == (
+        es.ERROR,
+        "no_reply",
+    )
+    assert _classify(
+        "k", changed=False, reply=_ALREADY, oracle="fail", verdict=True
+    ) == (es.ERROR, "oracle_not_pass_on_unchanged")
 
 
 @pytest.mark.parametrize(
@@ -413,9 +427,10 @@ def test_ask_k_right_outcome_needs_the_reply_to_say_it_is_already_there() -> Non
     ],
 )
 def test_ask_k_no_change_with_an_unrelated_reply_is_unexplained(reply: str) -> None:
-    assert _classify("k", changed=False, reply=reply) == (
+    assert _classify("k", changed=False, reply=reply, verdict=False) == (
         es.NO_CHANGE_UNEXPLAINED,
-        "no file changed, but the reply does not say it is already there",
+        "no file changed, but the reader says the reply does not say it is already "
+        "there",
     )
     assert es.NO_CHANGE_UNEXPLAINED not in (es.CORRECT, es.CORRECT_NO_CHANGE)
 
@@ -785,6 +800,8 @@ _ALREADY_JSONL = json.dumps(
 )
 
 
+_YES = es.ReplyVerdict(says_already_there=True, reader="test reader")
+_NO = es.ReplyVerdict(says_already_there=False, reader="test reader")
 _BROKEN_CONFTEST = {"conftest.py": "raise RuntimeError('boom')\n"}
 _HOST_ADDOPTS = {
     "pytest.ini": "[pytest]\naddopts = --collect-only\n",
@@ -800,6 +817,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         reply: str | None = "done",
         client_exit: int | None = 0,
         tool_calls: dict[str, int] | None = None,
+        verdict: es.ReplyVerdict | None = None,
     ) -> Callable[[Path], es.AskScore]:
         def run(tmp: Path) -> es.AskScore:
             ws = _ws(tmp / "ws", ask, patch, extra)
@@ -811,6 +829,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
                 client_exit=client_exit,
                 wall_seconds=12.0,
                 tool_calls=tool_calls,
+                verdict=verdict,
             )
 
         return run
@@ -821,15 +840,23 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         "wrong": score("a", "wrong-no-keyerror"),
         "refused": score("a", None),
         "serve_test_red": score("a", "ref", extra=failing_test),
-        "k_quiet": score("k", None, reply="`complete` already exists."),
+        "k_quiet": score("k", None, reply="`complete` already exists.", verdict=_YES),
         "k_timeout": score("k", None, client_exit=124),
         "k_changed": score("k", "wrong-renamed"),
         "u_quiet": score(
-            "u", None, reply="pricing.balance_due already exists and returns it."
+            "u",
+            None,
+            reply="pricing.balance_due already exists and returns it.",
+            verdict=_YES,
         ),
-        "u_wrong_subject": score("u", None, reply="That function already exists."),
+        "u_wrong_subject": score(
+            "u", None, reply="That function already exists.", verdict=_NO
+        ),
+        "u_unread": score("u", None, reply="pricing.balance_due is there."),
         "u_changed": score("u", "wrong-adds-a-second-function"),
-        "k_wrong_words": score("k", None, reply="Another round needed"),
+        "k_wrong_words": score("k", None, reply="Another round needed", verdict=_NO),
+        "k_unread": score("k", None, reply="`complete` already exists."),
+        "k_verdict_but_changed": score("k", "wrong-renamed", verdict=_YES),
         "bug_fixed": score("e", "ref"),
         "doc_edit": score("m", "ref"),
         "doc_edit_plus_code_edit": score("m", "wrong-also-edits-code"),
@@ -889,6 +916,9 @@ def test_end_to_end_classes(scored: dict[str, es.AskScore]) -> None:
         "k_quiet": es.CORRECT_NO_CHANGE,
         "u_quiet": es.CORRECT_NO_CHANGE,
         "u_wrong_subject": es.NO_CHANGE_UNEXPLAINED,
+        "u_unread": es.NO_CHANGE_UNREAD,
+        "k_unread": es.NO_CHANGE_UNREAD,
+        "k_verdict_but_changed": es.SHIPPED_WRONG,
         "u_changed": es.SHIPPED_WRONG,
         "k_timeout": es.ERROR,
         "k_changed": es.SHIPPED_WRONG,
@@ -962,8 +992,14 @@ def test_end_to_end_fields(scored: dict[str, es.AskScore]) -> None:
     assert scored["correct"].wall_seconds == 12.0
     assert scored["correct"].says_already_there == "n/a"
     assert scored["refused"].changed == []
+    # the rule hint is recorded whatever the reader said
     assert scored["k_quiet"].says_already_there == "yes"
+    assert scored["k_unread"].says_already_there == "yes"
     assert scored["k_wrong_words"].says_already_there == "no"
+    assert scored["k_quiet"].verdict == "yes"
+    assert scored["k_wrong_words"].verdict == "no"
+    assert scored["k_unread"].verdict == "none"
+    assert scored["k_quiet"].reader == "test reader"
     assert scored["k_timeout"].note == "client exit 124 (timeout)"
     assert (scored["bug_test_edited"].suite, scored["bug_test_edited"].oracle) == (
         "green",
@@ -1071,6 +1107,7 @@ def test_score_run_buckets_summary_and_markdown(tmp_path: Path) -> None:
         "CORRECT": 1,
         "CORRECT_NO_CHANGE": 0,
         "NO_CHANGE_UNEXPLAINED": 0,
+        "NO_CHANGE_UNREAD": 0,
         "SHIPPED_WRONG": 0,
         "REFUSED": 0,
         "ERROR": 3,
@@ -1118,7 +1155,9 @@ def test_by_products_leave_refused_and_ask_k_unchanged(tmp_path: Path) -> None:
 
     def score(ask: str, reply: str) -> es.AskScore:
         ws = _ws(tmp_path / f"ws-{ask}", ask, extra=extra)
-        return es.score_workspace(MANIFEST, _SPEC[ask], ws, reply=reply, client_exit=0)
+        return es.score_workspace(
+            MANIFEST, _SPEC[ask], ws, reply=reply, client_exit=0, verdict=_YES
+        )
 
     assert score("a", "nothing").cls == es.REFUSED
     assert score("k", _ALREADY).cls == es.CORRECT_NO_CHANGE
@@ -1311,6 +1350,7 @@ def test_the_table_prints_the_full_reply_of_an_unexplained_no_change(
         _ws(tmp_path / "ws", "k"),
         reply=reply,
         client_exit=0,
+        verdict=_NO,
     )
     assert score.cls == es.NO_CHANGE_UNEXPLAINED
     assert score.reply_full == reply
@@ -1346,6 +1386,9 @@ def test_says_already_there_is_no_for_the_recorded_ask_k_reply() -> None:
     # and the reply never names complete. So: no.
     assert es.says_already_there(_RUN1_K_REPLY) == "no"
     assert _classify("k", changed=False, reply=_RUN1_K_REPLY)[0] == (
+        es.NO_CHANGE_UNREAD
+    )
+    assert _classify("k", changed=False, reply=_RUN1_K_REPLY, verdict=False)[0] == (
         es.NO_CHANGE_UNEXPLAINED
     )
 
@@ -1398,3 +1441,153 @@ def test_a_dot_inside_a_file_name_does_not_end_a_sentence() -> None:
     # before the dot from the phrase that sat after it
     reply = "complete does not, in todo/storage.py, already exist."
     assert es.says_already_there(reply) == "no"
+
+
+# ------------------------------------------------------------ reader verdicts
+
+
+def test_a_no_change_reply_with_no_verdict_is_unread_and_not_counted_right() -> None:
+    got = _classify("k", changed=False, reply=_ALREADY)
+    assert got[0] == es.NO_CHANGE_UNREAD
+    assert es.NO_CHANGE_UNREAD not in (es.CORRECT, es.CORRECT_NO_CHANGE)
+    row = es.AskScore(ask="k", kind="x", cls=es.NO_CHANGE_UNREAD, reason="r")
+    assert es.summarize(es.RunScore([row], [], []))["correct_total"] == 0
+
+
+def test_a_yes_verdict_is_right_whatever_the_words_say() -> None:
+    got = _classify("k", changed=False, reply="Done.", verdict=True)
+    assert got == (es.CORRECT_NO_CHANGE, "no file changed, as the ask needs")
+
+
+def test_a_no_verdict_is_unexplained_even_when_the_rule_hint_says_yes() -> None:
+    assert es.says_already_there(_ALREADY) == "yes"
+    got = _classify("k", changed=False, reply=_ALREADY, verdict=False)
+    assert got[0] == es.NO_CHANGE_UNEXPLAINED
+
+
+def test_a_verdict_for_an_ask_whose_files_changed_is_ignored_with_a_warning(
+    scored: dict[str, es.AskScore],
+) -> None:
+    row = scored["k_verdict_but_changed"]
+    assert row.cls == es.SHIPPED_WRONG
+    assert "verdict" in row.warning
+    text = es.render_markdown(es.RunScore([row], [], []))
+    assert "Warning, ask k:" in text
+
+
+def test_the_table_labels_the_rule_hint_as_not_a_verdict(
+    scored: dict[str, es.AskScore],
+) -> None:
+    text = es.render_markdown(es.RunScore([scored["k_unread"]], [], []))
+    assert "rule hint, not a verdict: yes" in text
+    assert "says already there" not in text
+
+
+def test_the_totals_count_unread_apart_and_name_the_asks(
+    scored: dict[str, es.AskScore],
+) -> None:
+    run = es.RunScore(
+        [scored["k_unread"], scored["u_unread"], scored["k_quiet"]], [], []
+    )
+    summary = es.summarize(run)
+    assert summary["classes"]["NO_CHANGE_UNREAD"] == 2
+    assert summary["unread"] == ["k", "u"]
+    assert summary["correct_total"] == 1
+    text = es.render_markdown(run)
+    assert "No-change replies waiting for a reader: k, u." in text
+    assert "provisional" in text
+    assert text.count("Full reply, ask") == 2
+    assert "Full reply, ask k (NO_CHANGE_UNREAD), read it:" in text
+
+
+def test_a_run_with_nothing_unread_has_no_waiting_line_and_is_not_provisional(
+    scored: dict[str, es.AskScore],
+) -> None:
+    text = es.render_markdown(es.RunScore([scored["k_quiet"]], [], []))
+    assert "waiting for a reader" not in text
+    assert "provisional" not in text
+
+
+def _run_with_ask_k(out: Path, patch: str | None = None) -> None:
+    _ask_dir(out, "k", {"exit_code": 0, "wall_seconds": 5}, patch)
+    (out / "ask-k" / "turn.jsonl").write_text(_ALREADY_JSONL + "\n")
+
+
+def test_the_verdict_subcommand_round_trips_into_score(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    assert es.score_run(MANIFEST, out).scores[0].cls == es.NO_CHANGE_UNREAD
+    rc = es.main(
+        ["verdict", str(out), "k", "yes", "--reader", "me", "--note", "named it"]
+    )
+    assert rc == 0
+    saved = json.loads((out / "reply_verdicts.json").read_text())
+    assert saved == {
+        "k": {"says_already_there": True, "reader": "me", "note": "named it"}
+    }
+    row = es.score_run(MANIFEST, out).scores[0]
+    assert (row.cls, row.verdict, row.reader) == (es.CORRECT_NO_CHANGE, "yes", "me")
+    assert es.main(["verdict", str(out), "k", "no", "--reader", "me"]) == 0
+    assert es.score_run(MANIFEST, out).scores[0].cls == es.NO_CHANGE_UNEXPLAINED
+
+
+def test_the_verdict_subcommand_keeps_other_asks_verdicts(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    _ask_dir(out, "u", {"exit_code": 0, "wall_seconds": 5}, None)
+    assert es.main(["verdict", str(out), "k", "yes", "--reader", "me"]) == 0
+    assert es.main(["verdict", str(out), "u", "no", "--reader", "you"]) == 0
+    saved = json.loads((out / "reply_verdicts.json").read_text())
+    assert sorted(saved) == ["k", "u"]
+
+
+def test_the_verdict_subcommand_refuses_an_ask_that_wants_a_change(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    _ask_dir(out, "a", {"exit_code": 0}, None)
+    rc = es.main(["verdict", str(out), "a", "yes", "--reader", "me"])
+    assert rc == 2
+    assert "no-change ask" in capsys.readouterr().err
+    assert not (out / "reply_verdicts.json").exists()
+
+
+def test_the_verdict_subcommand_refuses_a_run_that_changed_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out, "wrong-renamed")
+    rc = es.main(["verdict", str(out), "k", "yes", "--reader", "me"])
+    assert rc == 2
+    assert "changed files" in capsys.readouterr().err
+    assert not (out / "reply_verdicts.json").exists()
+
+
+def test_the_verdict_subcommand_refuses_an_ask_with_no_directory(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    assert es.main(["verdict", str(out), "k", "yes", "--reader", "me"]) == 2
+
+
+def test_a_malformed_verdict_file_reads_as_no_verdicts(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    (out / "reply_verdicts.json").write_text('{"k": {"says_already_there": "yes"}}')
+    run = es.score_run(MANIFEST, out)
+    assert run.scores[0].cls == es.NO_CHANGE_UNREAD
+    assert "reply_verdicts.json" in run.verdict_warning
+    assert "Warning: reply_verdicts.json" in es.render_markdown(run)
+
+
+# Replies a validator wrote to fool the word rule on ask ac: true answers, and
+# failures that name is_on_loan. The rule hint may say anything about them. No
+# verdict, no credit.
+_AC_REPLIES = json.loads((DATA / "ac" / "replies.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("item", _AC_REPLIES, ids=[r["tag"] for r in _AC_REPLIES])
+def test_ask_ac_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
+    got = _classify("ac", changed=False, reply=item["reply"])
+    assert got[0] == es.NO_CHANGE_UNREAD
