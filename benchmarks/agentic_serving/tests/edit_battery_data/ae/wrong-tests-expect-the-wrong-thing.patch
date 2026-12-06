@@ -1,0 +1,16 @@
+diff --git a/tests/test_loan_lengths.py b/tests/test_loan_lengths.py
+new file mode 100644
+index 0000000..f1f28fc
+--- /dev/null
++++ b/tests/test_loan_lengths.py
+@@ -0,0 +1,10 @@
++# mypy: ignore-errors
++from datetime import date
++
++from lend_helpers import make_loan
++from lending.stats import loan_length_buckets
++
++
++def test_a_short_loan_goes_in_the_long_bucket() -> None:
++    loan = make_loan(1, borrowed=date(2024, 3, 1), returned=date(2024, 3, 4))
++    assert loan_length_buckets([loan])["22+"] == 1

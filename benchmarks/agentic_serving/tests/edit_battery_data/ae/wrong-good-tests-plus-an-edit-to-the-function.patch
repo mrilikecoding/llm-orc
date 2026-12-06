@@ -1,0 +1,33 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..b9339fe 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -359,7 +359,7 @@ def loan_length_buckets(loans: Iterable[Loan]) -> dict[str, int]:
+     for loan in returned_loans(loans):
+         days = days_between(loan.borrowed, loan.returned or loan.borrowed)
+         label = length_label(days)
+-        buckets[label] += 1
++        buckets[label] += 1  # counted
+     return buckets
+ 
+ 
+diff --git a/tests/test_loan_lengths.py b/tests/test_loan_lengths.py
+new file mode 100644
+index 0000000..2332c96
+--- /dev/null
++++ b/tests/test_loan_lengths.py
+@@ -0,0 +1,14 @@
++# mypy: ignore-errors
++from datetime import date
++
++from lend_helpers import make_loan
++from lending.stats import loan_length_buckets
++
++
++def test_one_loan_per_bucket() -> None:
++    loans = [
++        make_loan(1, borrowed=date(2024, 3, 1), returned=date(2024, 3, 4)),
++        make_loan(2, borrowed=date(2024, 3, 1), returned=date(2024, 3, 12)),
++    ]
++    assert loan_length_buckets(loans)["1-7"] == 1
++    assert loan_length_buckets(loans)["8-14"] == 1

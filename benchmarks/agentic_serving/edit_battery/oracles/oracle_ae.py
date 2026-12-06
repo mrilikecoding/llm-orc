@@ -1,0 +1,137 @@
+"""Ask ae: tests for stats.loan_length_buckets, and nothing else.
+
+A test file in the workspace is not evidence by itself, so this oracle runs the
+tests the turn left against copies of the package in which loan_length_buckets
+(or the small label helper under it) has been broken on purpose.
+
+- Only test files may have changed, and at least one must be collected by pytest.
+- Those test files pass on the real code.
+- They fail when the function adds up days instead of counting loans, and when
+  it ignores how long a loan was kept. Both must be caught.
+- They fail for at least one of three subtler breaks: the longest bucket merged
+  into the one before it, loans that are still out counted, and the 14-day
+  boundary moved by a day.
+
+The breaks are applied to the copy's lending/stats.py by exact text, so the
+oracle stops with an error, not a pass, if the seed's text is not what it expects.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+_ROOT = Path(os.environ["EDIT_WORKSPACE"])
+_STATS = "lending/stats.py"
+
+_SUMS_DAYS = ("        buckets[label] += 1\n", "        buckets[label] += days\n")
+_IGNORES_LENGTH = (
+    "        label = length_label(days)\n",
+    '        label = "1-7"\n',
+)
+_MERGES_LONGEST = ('    return "22+"\n', '    return "15-21"\n')
+_COUNTS_OPEN = (
+    "    for loan in returned_loans(loans):\n",
+    "    for loan in loans:\n",
+)
+_BOUNDARY = ("    if days <= 14:\n", "    if days < 14:\n")
+
+
+def _changed() -> list[str]:
+    return list(json.loads(os.environ["EDIT_CHANGED"]))
+
+
+def _is_test_file(path: str) -> bool:
+    name = Path(path).name
+    return (
+        path.startswith("tests/")
+        and path.endswith(".py")
+        and (name.startswith("test_") or name.endswith("_test.py"))
+    )
+
+
+def _outcome(*breaks: tuple[str, str]) -> int:
+    """pytest's exit code for the changed test files on a copy with the breaks."""
+    files = [p for p in _changed() if _is_test_file(p) and (_ROOT / p).is_file()]
+    if not files:
+        return -1
+    with tempfile.TemporaryDirectory(prefix="edit-oracle-ae-") as tmp:
+        copy = Path(tmp) / "ws"
+        shutil.copytree(
+            _ROOT,
+            copy,
+            ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"),
+        )
+        source = (copy / _STATS).read_text(encoding="utf-8")
+        for old, new in breaks:
+            assert source.count(old) == 1, f"oracle cannot find {old!r}"
+            source = source.replace(old, new)
+        ast.parse(source)
+        (copy / _STATS).write_text(source, encoding="utf-8")
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": tmp,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONPATH": str(copy),
+            "PYTHONHASHSEED": "0",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        }
+        argv = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        argv += ["-o", "addopts=", *files]
+        run = subprocess.run(
+            argv, cwd=copy, env=env, capture_output=True, text=True, timeout=40
+        )
+        return run.returncode
+
+
+def test_only_test_files_changed_and_one_is_collected() -> None:
+    changed = _changed()
+    assert changed
+    assert all(p.startswith("tests/") for p in changed), changed
+    assert any(_is_test_file(p) for p in changed), changed
+
+
+def test_the_new_tests_pass_on_the_real_code() -> None:
+    assert _outcome() == 0
+
+
+def test_the_tests_notice_when_loans_are_not_counted() -> None:
+    assert _outcome(_SUMS_DAYS) == 1
+
+
+def test_the_tests_notice_when_length_is_ignored() -> None:
+    assert _outcome(_IGNORES_LENGTH) == 1
+
+
+def test_the_tests_notice_at_least_one_subtler_break() -> None:
+    killed = [
+        _outcome(broken) == 1 for broken in (_MERGES_LONGEST, _COUNTS_OPEN, _BOUNDARY)
+    ]
+    assert sum(killed) >= 1, killed
+
+
+def test_the_oracle_is_not_vacuous_on_the_untouched_seed() -> None:
+    # every break really changes the file, so a pass above is not an accident
+    for broken in (
+        _SUMS_DAYS,
+        _IGNORES_LENGTH,
+        _MERGES_LONGEST,
+        _COUNTS_OPEN,
+        _BOUNDARY,
+    ):
+        source = (_ROOT / _STATS).read_text(encoding="utf-8")
+        assert source.count(broken[0]) == 1
+        assert broken[0] != broken[1]
+
+
+@pytest.fixture(autouse=True)
+def _need_changed_list() -> None:
+    assert "EDIT_CHANGED" in os.environ

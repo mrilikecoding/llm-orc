@@ -1,0 +1,13 @@
+diff --git a/tests/test_loan_lengths.py b/tests/test_loan_lengths.py
+new file mode 100644
+index 0000000..f0ac340
+--- /dev/null
++++ b/tests/test_loan_lengths.py
+@@ -0,0 +1,7 @@
++# mypy: ignore-errors
++from lending.stats import loan_length_buckets
++
++
++def test_the_labels_and_an_empty_list() -> None:
++    assert list(loan_length_buckets([])) == ["1-7", "8-14", "15-21", "22+"]
++    assert sum(loan_length_buckets([]).values()) == 0

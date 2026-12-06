@@ -1,0 +1,57 @@
+diff --git a/tests/test_loan_lengths.py b/tests/test_loan_lengths.py
+new file mode 100644
+index 0000000..943d40d
+--- /dev/null
++++ b/tests/test_loan_lengths.py
+@@ -0,0 +1,51 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++from lend_helpers import make_library, make_loan
++from lending.stats import loan_length_buckets, length_label
++
++START = date(2024, 3, 1)
++
++
++def _kept(days: int, loan_id: int = 1):
++    return make_loan(loan_id, borrowed=START, returned=START + timedelta(days=days))
++
++
++def test_each_bucket_gets_the_loans_kept_that_long() -> None:
++    loans = [_kept(3, 1), _kept(10, 2), _kept(10, 3), _kept(18, 4), _kept(40, 5)]
++    assert loan_length_buckets(loans) == {"1-7": 1, "8-14": 2, "15-21": 1, "22+": 1}
++
++
++def test_the_edges_of_the_buckets() -> None:
++    assert [length_label(d) for d in (0, 7, 8, 14, 15, 21, 22)] == [
++        "1-7",
++        "1-7",
++        "8-14",
++        "8-14",
++        "15-21",
++        "15-21",
++        "22+",
++    ]
++    loans = [_kept(7, 1), _kept(8, 2), _kept(14, 3), _kept(15, 4), _kept(21, 5)]
++    assert loan_length_buckets(loans) == {"1-7": 1, "8-14": 2, "15-21": 2, "22+": 0}
++
++
++def test_loans_that_are_still_out_are_not_counted() -> None:
++    out = make_loan(9, borrowed=START)
++    assert loan_length_buckets([out, _kept(2, 1)]) == {
++        "1-7": 1,
++        "8-14": 0,
++        "15-21": 0,
++        "22+": 0,
++    }
++
++
++def test_nothing_gives_every_bucket_at_zero() -> None:
++    assert loan_length_buckets([]) == dict.fromkeys(["1-7", "8-14", "15-21", "22+"], 0)
++
++
++def test_the_seed_library_loans() -> None:
++    result = loan_length_buckets(make_library().loans)
++    assert result == {"1-7": 0, "8-14": 4, "15-21": 0, "22+": 1}

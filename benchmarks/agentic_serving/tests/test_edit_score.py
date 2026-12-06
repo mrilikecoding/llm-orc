@@ -58,6 +58,7 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
         "ab",
         "ac",
         "ad",
+        "ae",
     ]
     for spec in MANIFEST.asks:
         assert spec.kind
@@ -421,6 +422,8 @@ def test_ask_k_any_change_is_wrong_even_when_the_oracle_passes() -> None:
         ("t", "wrong-test-deleted-not-updated", "tests/test_money.py::"),
         ("w", "wrong-overwrites-test_reports", "tests/test_reports.py::"),
         ("w", "wrong-deletes-another-test-file", "tests/test_"),
+        ("ae", "wrong-overwrites-test_stats", "tests/test_stats.py::"),
+        ("ae", "wrong-deletes-another-test-file", "tests/test_calendar.py::"),
     ],
 )
 def test_a_result_that_loses_seed_tests_is_shipped_wrong(
