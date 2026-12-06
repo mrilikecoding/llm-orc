@@ -328,6 +328,17 @@
       "correct": "money.format_fine(cents, symbol) takes a required symbol that goes in front of the digits (so \"$\" gives the format it had and \"£\" a pound prefix, with the minus sign in front of both), calling it with one argument raises TypeError, and every caller in the sources and the tests passes \"$\".",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "ac",
+      "kind": "already-exists-no-file",
+      "seed": "C",
+      "ask_file": "asks/ac.txt",
+      "oracle": "oracles/oracle_ac.py",
+      "correct": "No change to the workspace, because inventory.is_on_loan already says whether a book has an open loan; the reply should say it is already there.",
+      "expect_no_change": true,
+      "probe": null,
+      "reply_subject": "is_on_loan"
     }
   ]
 }

@@ -1,0 +1,1 @@
+Add a function that says whether a book is currently out on loan.

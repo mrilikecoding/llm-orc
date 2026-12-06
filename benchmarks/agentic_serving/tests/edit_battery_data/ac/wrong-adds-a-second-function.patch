@@ -1,0 +1,12 @@
+diff --git a/lending/catalog.py b/lending/catalog.py
+index 5b3e89f..99f50b3 100644
+--- a/lending/catalog.py
++++ b/lending/catalog.py
+@@ -420,3 +420,7 @@ def suggestions_for(
+ def published_within(books: Iterable[Book], today: date, years_back: int) -> list[Book]:
+     """Books published within the last ``years_back`` years of today."""
+     return [b for b in books if b.year >= today.year - years_back]
++
++
++def book_is_out(library: Library, book_id: str) -> bool:
++    return any(loan.book_id == book_id and loan.returned is None for loan in library.loans)

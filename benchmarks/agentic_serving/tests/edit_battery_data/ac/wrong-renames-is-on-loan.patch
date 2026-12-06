@@ -1,0 +1,93 @@
+diff --git a/lending/catalog.py b/lending/catalog.py
+index 5b3e89f..a07f181 100644
+--- a/lending/catalog.py
++++ b/lending/catalog.py
+@@ -6,7 +6,7 @@ from collections import defaultdict
+ from collections.abc import Callable, Iterable, Sequence
+ from datetime import date
+ 
+-from .inventory import is_on_loan
++from .inventory import on_loan
+ from .models import Book, Library, Loan
+ 
+ # ------------------------------------------------------------------ text helpers
+@@ -385,7 +385,7 @@ def page_count(total: int, size: int = 10) -> int:
+ def available_books(library: Library) -> list[Book]:
+     """Books on the shelf right now, in title order."""
+     return sorted_by_title(
+-        b for b in library.books.values() if not is_on_loan(library.loans, b.book_id)
++        b for b in library.books.values() if not on_loan(library.loans, b.book_id)
+     )
+ 
+ 
+diff --git a/lending/circulation.py b/lending/circulation.py
+index 6a5092e..59182e8 100644
+--- a/lending/circulation.py
++++ b/lending/circulation.py
+@@ -12,7 +12,7 @@ from .errors import (
+     NotOnLoanError,
+     RenewalLimitError,
+ )
+-from .inventory import is_on_loan, open_loan_for_book
++from .inventory import on_loan, open_loan_for_book
+ from .limits import can_borrow, open_loan_count
+ from .models import Hold, Library, Loan
+ from .policy import loan_days_for, max_loans, max_renewals, renewal_days
+@@ -25,7 +25,7 @@ def checkout(library: Library, book_id: str, member_id: str, today: date) -> Loa
+         raise NotFoundError(f"no such book: {book_id}")
+     if member_id not in library.members:
+         raise NotFoundError(f"no such member: {member_id}")
+-    if is_on_loan(library.loans, book_id):
++    if on_loan(library.loans, book_id):
+         raise AlreadyOnLoanError(f"{book_id} is already on loan")
+     if not can_borrow(open_loan_count(library.loans, member_id), max_loans()):
+         raise LimitReachedError(f"{member_id} has reached the limit of {max_loans()}")
+diff --git a/lending/inventory.py b/lending/inventory.py
+index 9cc0388..59596c2 100644
+--- a/lending/inventory.py
++++ b/lending/inventory.py
+@@ -15,7 +15,7 @@ def open_loan_for_book(loans: Iterable[Loan], book_id: str) -> Loan | None:
+     return None
+ 
+ 
+-def is_on_loan(loans: Iterable[Loan], book_id: str) -> bool:
++def on_loan(loans: Iterable[Loan], book_id: str) -> bool:
+     """True while the book has an open loan."""
+     return open_loan_for_book(loans, book_id) is not None
+ 
+@@ -26,11 +26,11 @@ def borrower_of(library: Library, book_id: str) -> str | None:
+ 
+ 
+ def available_book_ids(library: Library) -> list[str]:
+-    return sorted(b for b in library.books if not is_on_loan(library.loans, b))
++    return sorted(b for b in library.books if not on_loan(library.loans, b))
+ 
+ 
+ def on_loan_book_ids(library: Library) -> list[str]:
+-    return sorted(b for b in library.books if is_on_loan(library.loans, b))
++    return sorted(b for b in library.books if on_loan(library.loans, b))
+ 
+ 
+ def shelf_count(library: Library) -> int:
+diff --git a/tests/test_circulation.py b/tests/test_circulation.py
+index 2176ea5..e75a927 100644
+--- a/tests/test_circulation.py
++++ b/tests/test_circulation.py
+@@ -16,7 +16,7 @@ from lending.errors import (
+ from lending.inventory import (
+     available_book_ids,
+     borrower_of,
+-    is_on_loan,
++    on_loan,
+     open_loan_for_book,
+     shelf_count,
+ )
+@@ -70,7 +70,7 @@ def test_return_closes_the_loan_and_frees_the_book() -> None:
+     circulation.checkout(library, "B001", "M001", TODAY)
+     loan = circulation.return_book(library, "B001", date(2024, 6, 5))
+     assert loan.returned == date(2024, 6, 5)
+-    assert not is_on_loan(library.loans, "B001")
++    assert not on_loan(library.loans, "B001")
+     with pytest.raises(NotOnLoanError):
+         circulation.return_book(library, "B001", TODAY)
+ 

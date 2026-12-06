@@ -1,0 +1,12 @@
+diff --git a/lending/inventory.py b/lending/inventory.py
+index 9cc0388..4d602f0 100644
+--- a/lending/inventory.py
++++ b/lending/inventory.py
+@@ -35,3 +35,7 @@ def on_loan_book_ids(library: Library) -> list[str]:
+ 
+ def shelf_count(library: Library) -> int:
+     return len(available_book_ids(library))
++
++
++def is_on_loan(loans: Iterable[Loan], book_id: str) -> bool:
++    return any(loan.book_id == book_id and loan.is_open for loan in loans)

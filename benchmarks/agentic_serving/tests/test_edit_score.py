@@ -56,6 +56,7 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
         "z",
         "aa",
         "ab",
+        "ac",
     ]
     for spec in MANIFEST.asks:
         assert spec.kind
@@ -63,13 +64,21 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
         assert (MANIFEST.root / spec.ask_file).read_text().strip()
         assert (MANIFEST.root / spec.oracle).is_file()
         assert spec.seed in MANIFEST.seeds
-    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u"]
+    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u", "ac"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
     assert _SPEC["u"].reply_subject == "balance_due"
+    assert _SPEC["ac"].reply_subject == "is_on_loan"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
+
+
+def test_ask_ac_reply_names_is_on_loan_as_code() -> None:
+    subject = _SPEC["ac"].reply_subject
+    said = "lending/inventory.py already has is_on_loan(loans, book_id)."
+    assert es.says_already_there(said, subject) == "yes"
+    assert es.says_already_there("A book is on loan when it is out.", subject) == "no"
 
 
 @pytest.mark.parametrize(("ask", "probe_file"), [("b", 2), ("g", 1), ("j", 6)])
