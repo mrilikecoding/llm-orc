@@ -320,38 +320,98 @@ and fixed). One run each:
 - Records: `2026-12-04-arch-bench/run-files-seat-B-1`,
   `run-control-B-1`; `2026-12-05-seed-b-comparator/`.
 
-**Start here: three forks the held-out seed opened.**
-1. How a seat edits a file it cannot return whole: search-and-replace
-   blocks, an edit anchored to one function or class, or a sketch
-   merged by an apply model. This decides whether a local seat can
-   touch a real module at all, so it comes first.
-2. Where the gate runs: through the client's shell on the real
-   repository, or on a full tree fetched once a turn. The repository's
-   own tests are the strongest check on seed B and the serve cannot
-   run them today.
-3. What the plan seat sees before it chooses where to change: on seed
-   B it chose a plausible wrong place twice. Candidates: a symbol or
-   caller index built deterministically, a search step before the
-   plan, a specialist seat.
-   Each fork is a candidate serving project and one run of asks p to w
-   (an hour as things stand; three runs an arm once a run is short).
-   Candidates run from a worktree with
-   `zsh /Users/Shared/llm-orc-runs/2026-12-04-arch-bench/run-candidate.sh <new tag> <worktree> <candidate dir>`
-   (`EDIT_ASKS="p q r s t u v w"` in front; main's serve from a
-   worktree with `run-control-wt.sh`), detached under `caffeinate -i`
-   with the sandbox off. A closed lid suspends a run whatever
-   `caffeinate` says. Score with
-   `uv run python -m benchmarks.agentic_serving.edit_score score <run dir>`.
-4. **Memory.** The rig has 32 GB and the 14B holds about 14 GB. One
-   serve at a time, runs detached so a stopped waiter does not take
-   the run with it, and ask the practitioner before a long run if
-   memory was short.
-5. Not yet: hardening or merging files-seat, a second task class, the
-   composer (#130). The literature and the earlier candidate list:
-   `docs/plans/2026-12-04-architecture-candidates/README.md`.
-6. One oracle validation test
-   (`test_reference_passes_and_the_seed_fails`) errors about once in
-   ten runs under load and passes alone; it predates seed B.
+**Spikes of 2026-12-05 to 06: where a request fails, one seat at a time.**
+The practitioner restated the goal (compose small local models to do
+what a frontier-class model does, by procedure and memory steering
+targeted models, across task levels from meta to minute, not limited
+to code) and opened hosted models for bootstrapping. The spikes ran at
+the level of one model call or one plan, with no client and no serve
+(`spikes/seat_replay/` on the spike branches; records and a running
+log in `/Users/Shared/llm-orc-runs/2026-12-05-night-spikes/LOG.md`;
+two literature passes beside it). Seed B unless said; three samples.
+
+What each seat can do:
+- **The smallest step is fine.** Handed one function and one
+  instruction, the 8B and the 14B write the correct change in 2 to 7
+  seconds, 3 of 3 on five of six asks. Whole-file output had timed out
+  at 300 s.
+- **Memory grounds the planner and does not fix its judgment.** With a
+  code-built map (symbols, callers, tests) the 14B stops inventing
+  names: right place 11 to 15 of 21. It still changes a shared helper,
+  proposes renaming a function that already does the job, and drops
+  callers. The 8B gains nothing from the map.
+- **Choosing a method is a small-model job.** 160 requests over eight
+  task families (three of them code), 50 methods: the 14B picks the
+  right one from a flat list of 50 at 0.94, the 8B at 0.87, in about a
+  second. Two levels (family, then method) were WORSE (0.87 and 0.74):
+  the abstract level is the hard choice. An embedding pre-filter hurts
+  (the right method is in the nearest ten 74% of the time). Both
+  hosted models score 160 of 160.
+- **The planner is the seat no local arm fills.** Plans executed by
+  the local model one function-sized entry at a time, code splicing,
+  the project's own tests as gate with one retry (correct of 24, 14B
+  and 8B):
+
+| who plans | seed B | unseen seed C |
+|---|---|---|
+| a frontier agent exploring with tools | 21, 21 | |
+| a mid hosted model, two calls (it asks for evidence, code gathers) | 17, 18 | 13, 15 |
+| a mid hosted model, one call from the map | 12, 13 | |
+| the smallest hosted model, one call from the map | 9, 12 | |
+| the local model, same two-call loop, five plans (pooled by the gate) | 3 of 8 asks right, 3 wrong | |
+| the local model, a chain of closed questions | right place 4 of 21 (14B) | |
+| for scale: the smallest hosted model alone in a free loop | 8 of 8 asks | 8 of 8 asks |
+
+- **The gate is honest.** Over these runs it refused about 90 samples
+  and all but one would have shipped wrong. Wrong ships come where the
+  project's tests do not cover the change, and from an unneeded change
+  the tests cannot see.
+- **Every planner failure that was fixed was fixed in the evidence**:
+  test function names, untruncated callers, which tests fail now, the
+  source of what is to change. A planner given a `needs` field and a
+  menu of code gatherers asks for these itself.
+
+What it means:
+- A hosted planner seat works as a mechanism and not yet as an
+  economy: at this task size the smallest hosted model does the whole
+  job, right, for about the tokens the planner's two calls cost.
+- Development seeds overstate. 21 of 24 on the seed the plans were
+  developed on is 13 to 15 of 24 on an unseen one. A fourth seed built
+  "on the pattern of" the third came out a clone of it (wording and
+  code shape): authored seeds converge. The next held-out set should
+  be requests from a real repository's history.
+- Three worker-level fixes (imports added by code, a test writer shown
+  the test file's helpers, a signature change edited per call
+  statement) did NOT help on the development seed (14 and 16 against
+  17 and 18): new tests still assert wrong values, and the
+  per-statement unit lost context. Their run on the fourth seed is
+  recorded in the log.
+- A second task class is engaged: the search session's research map.
+  There a pool of varied plans beats one good plan (0.2 to 0.5),
+  because its check is cheap; its first plan sees only the topic
+  string. Three arms are proposed on its scorer.
+
+**Start here.**
+1. The planner seat. Both cheap local routes are negative at 8B and
+   14B. Open: a mid-size open model in the seat (will not run on the
+   rig; the practitioner allows a bounded OpenCode Go run: state the
+   call count first), and a planner trained on logged hosted plans
+   (training on this machine not yet looked at).
+2. Hosted share. Local first and hosted only on a failed check is
+   untested and is what would make the hosted seat cheap.
+3. The weakest unit is a new test: a small model cannot work out
+   expected values. Untried: code runs the function and supplies them.
+4. The instrument. Three seeds are merged or on branches
+   (`feat/edit-battery-seed-c`, `-seed-d`, not merged, full suite not
+   run on them): a no-change reply is scored from a reader's verdict;
+   the original seed tests must pass against a result. Take the next
+   held-out requests from a real repository.
+5. Rig notes: a run on battery power dies with the battery (a night
+   was lost at 1%); a closed lid suspends a run; one model server at a
+   time, and the embedding model would not load while two chat models
+   were held.
+6. Not yet: merging any spike, the composer (#130). The selection
+   result says its method-choice step is within a local model's reach.
 
 **Paused, do not resume without the bench's result:** the multi-file
 slice inside the current round (design and replay in
