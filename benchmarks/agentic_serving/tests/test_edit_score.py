@@ -107,6 +107,45 @@ def test_seed_b_has_the_shape_the_asks_need() -> None:
     assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
 
 
+def test_seed_c_suite_is_green_and_seed_c_bug_is_red_in_one_test(
+    tmp_path: Path,
+) -> None:
+    plain = tmp_path / "c"
+    bug = tmp_path / "c-bug"
+    es.materialize_seed(MANIFEST, "C", plain)
+    es.materialize_seed(MANIFEST, "C-bug", bug)
+    assert es.suite_state(es.run_pytest_in_copy(plain)) == "green"
+    run = es.run_pytest_in_copy(bug)
+    assert es.suite_state(run) == "red"
+    assert [i.split(" ")[0] for i in run.failed_ids] == list(
+        MANIFEST.seeds["C-bug"].expected_red
+    )
+    assert MANIFEST.seeds["C-bug"].expected_red == (
+        "tests/test_limits_policy.py::test_a_member_at_the_limit_cannot_borrow",
+    )
+
+
+def test_seed_c_has_the_shape_the_asks_need() -> None:
+    root = MANIFEST.root / "seed_c"
+    lines = {
+        p.relative_to(root).as_posix(): len(p.read_text().splitlines())
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    assert 600 <= lines["lending/stats.py"] <= 800
+    assert 400 <= lines["lending/catalog.py"] <= 500
+    sources = [n for n in lines if n.startswith("lending/")]
+    assert (
+        len([n for n in sources if n not in ("lending/stats.py", "lending/catalog.py")])
+        >= 8
+    )
+    assert any(n.count("/") >= 2 for n in sources)
+    assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
+    assert 2500 <= sum(lines.values()) + 100 <= 3600
+    assert (root / "lending" / "policy.json").is_file()
+    assert (root / "README.md").is_file()
+
+
 def test_seed_a_suite_is_green_and_seed_a_bug_is_red_in_one_test() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         plain = _ws(Path(tmp) / "a", "a")

@@ -28,6 +28,20 @@
       "expected_red": [
         "tests/test_dates.py::test_due_today_is_not_overdue"
       ]
+    },
+    "C": {
+      "dir": "seed_c",
+      "patch": null,
+      "suite": "python -m pytest -q",
+      "expected_red": []
+    },
+    "C-bug": {
+      "dir": "seed_c",
+      "patch": "seed_c_bug.patch",
+      "suite": "python -m pytest -q",
+      "expected_red": [
+        "tests/test_limits_policy.py::test_a_member_at_the_limit_cannot_borrow"
+      ]
     }
   },
   "asks": [

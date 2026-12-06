@@ -1,0 +1,18 @@
+[project]
+name = "lending-cli"
+version = "0.2.0"
+description = "Small library lending toolkit: books, members, loans, fines and statistics."
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["lending*"]
+
+[tool.setuptools.package-data]
+lending = ["policy.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
