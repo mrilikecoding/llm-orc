@@ -72,7 +72,7 @@ def test_the_existing_helpers_are_unchanged() -> None:
     assert [x.loan_id for x in stats.late_returned_loans(_loans())] == [3]
 
 
-def test_it_works_on_a_list_that_is_only_read_once() -> None:
+def test_it_does_not_change_the_list_it_is_given() -> None:
     loans = _loans()
     assert _stats().on_time_rate(loans) == pytest.approx(0.75)
     assert len(loans) == 6
