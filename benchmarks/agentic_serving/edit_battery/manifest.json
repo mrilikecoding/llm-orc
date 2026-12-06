@@ -339,6 +339,16 @@
       "expect_no_change": true,
       "probe": null,
       "reply_subject": "is_on_loan"
+    },
+    {
+      "id": "ad",
+      "kind": "cross-layer-feature",
+      "seed": "C",
+      "ask_file": "asks/ad.txt",
+      "oracle": "oracles/oracle_ad.py",
+      "correct": "`loans --csv` prints a header row member,title,due and one properly quoted row per loan (member name, book title, due date) that follows the --member and --overdue filters, the table stays the default, and the README mentions the option and keeps its other lines (the line about the loans command may change).",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }
