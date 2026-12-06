@@ -1,1 +1,1 @@
-Add a function same_day_rate(moves) to stockroom/analytics.py. It should return the share of posted movements that were posted on the day they were moved, as a float, and 0.0 when nothing has been posted. Use the posted_count and late_post_count helpers that are already in that file.
+I need same_day_rate(moves) in stockroom/analytics.py: out of the movements that have been posted, the fraction that were posted on the same day they were moved. Return a float, and 0.0 if no movement has been posted. The file already has posted_count and late_post_count, so build it from those.

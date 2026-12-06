@@ -1,1 +1,1 @@
-Give stock counts a two unit tolerance. A count that finds an item up to two units short shouldn't be written off at all. Once it's more than two units short, the whole shortfall is written off, as it is now.
+Stock counts should forgive a small loss of two units. If a count comes up two units short or less, write nothing off. If it comes up three or more units short, write off the full shortfall exactly as happens today.

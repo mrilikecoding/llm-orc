@@ -1,1 +1,1 @@
-In stockroom/analytics.py, change monthly_throughput so it counts each movement in the month it was posted, not the month it was moved. Movements that haven't been posted yet shouldn't be counted.
+monthly_throughput in stockroom/analytics.py groups movements by the month they were moved. Group them by the month they were posted instead, and leave out any movement that hasn't been posted.
