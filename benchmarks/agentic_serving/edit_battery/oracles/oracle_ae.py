@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -58,27 +59,36 @@ def _is_test_file(path: str) -> bool:
     )
 
 
-def _outcome(*breaks: tuple[str, str]) -> int:
-    """pytest's exit code for the changed test files on a copy with the breaks."""
+@pytest.fixture(scope="module")
+def copy() -> Iterator[Path]:
+    """One copy of the workspace for every run, with the real stats.py kept."""
+    with tempfile.TemporaryDirectory(prefix="edit-oracle-ae-") as tmp:
+        target = Path(tmp) / "ws"
+        shutil.copytree(
+            _ROOT,
+            target,
+            ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"),
+        )
+        yield target
+
+
+def _outcome(copy: Path, *breaks: tuple[str, str]) -> int:
+    """pytest's exit code for the changed test files with the breaks applied to
+    the copy's stats.py (put back afterwards). One pytest process per call."""
     files = [p for p in _changed() if _is_test_file(p) and (_ROOT / p).is_file()]
     if not files:
         return -1
-    with tempfile.TemporaryDirectory(prefix="edit-oracle-ae-") as tmp:
-        copy = Path(tmp) / "ws"
-        shutil.copytree(
-            _ROOT,
-            copy,
-            ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache"),
-        )
-        source = (copy / _STATS).read_text(encoding="utf-8")
-        for old, new in breaks:
-            assert source.count(old) == 1, f"oracle cannot find {old!r}"
-            source = source.replace(old, new)
-        ast.parse(source)
-        (copy / _STATS).write_text(source, encoding="utf-8")
+    real = (_ROOT / _STATS).read_text(encoding="utf-8")
+    source = real
+    for old, new in breaks:
+        assert source.count(old) == 1, f"oracle cannot find {old!r}"
+        source = source.replace(old, new)
+    ast.parse(source)
+    (copy / _STATS).write_text(source, encoding="utf-8")
+    try:
         env = {
             "PATH": os.environ.get("PATH", ""),
-            "HOME": tmp,
+            "HOME": str(copy.parent),
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONPATH": str(copy),
             "PYTHONHASHSEED": "0",
@@ -90,6 +100,8 @@ def _outcome(*breaks: tuple[str, str]) -> int:
             argv, cwd=copy, env=env, capture_output=True, text=True, timeout=40
         )
         return run.returncode
+    finally:
+        (copy / _STATS).write_text(real, encoding="utf-8")
 
 
 def test_only_test_files_changed_and_one_is_collected() -> None:
@@ -99,23 +111,25 @@ def test_only_test_files_changed_and_one_is_collected() -> None:
     assert any(_is_test_file(p) for p in changed), changed
 
 
-def test_the_new_tests_pass_on_the_real_code() -> None:
-    assert _outcome() == 0
+def test_the_new_tests_pass_on_the_real_code(copy: Path) -> None:
+    assert _outcome(copy) == 0
 
 
-def test_the_tests_notice_when_loans_are_not_counted() -> None:
-    assert _outcome(_SUMS_DAYS) == 1
+def test_the_tests_notice_when_loans_are_not_counted(copy: Path) -> None:
+    assert _outcome(copy, _SUMS_DAYS) == 1
 
 
-def test_the_tests_notice_when_length_is_ignored() -> None:
-    assert _outcome(_IGNORES_LENGTH) == 1
+def test_the_tests_notice_when_length_is_ignored(copy: Path) -> None:
+    assert _outcome(copy, _IGNORES_LENGTH) == 1
 
 
-def test_the_tests_notice_at_least_one_subtler_break() -> None:
-    killed = [
-        _outcome(broken) == 1 for broken in (_MERGES_LONGEST, _COUNTS_OPEN, _BOUNDARY)
-    ]
-    assert sum(killed) >= 1, killed
+def test_the_tests_notice_at_least_one_subtler_break(copy: Path) -> None:
+    killed: list[bool] = []
+    for broken in (_MERGES_LONGEST, _COUNTS_OPEN, _BOUNDARY):
+        killed.append(_outcome(copy, broken) == 1)
+        if killed[-1]:
+            break
+    assert any(killed), killed
 
 
 def test_the_oracle_is_not_vacuous_on_the_untouched_seed() -> None:
