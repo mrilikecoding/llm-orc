@@ -3,7 +3,8 @@
 Checked through the command line only, so the option may be threaded through
 the export module or written in the command. An item name with a comma and a
 quotation mark catches a writer that joins fields by hand. The filters of the
-command still apply, and the table stays the default.
+command still apply, and the table stays the default. The existing ``export``
+command keeps its header and rows.
 """
 
 from __future__ import annotations
@@ -18,7 +19,8 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(os.environ["EDIT_WORKSPACE"])
-_NAMES = ['Bolt, "Big" M8', "Plain Item", "Semi; Colon | Bar"]
+# name order (the table's order) differs from SKU order: A-2 sorts first
+_NAMES = ["Plain Item", 'Bolt, "Big" M8', "Semi; Colon | Bar"]
 # every README line except the one about the stock command, which may change but
 # must keep its existing options (checked apart)
 _README_LINES = (
@@ -126,8 +128,8 @@ def test_csv_has_a_header_and_one_quoted_row_per_stocked_item(
     rows = _rows(_run(tmp_path, capsys, "--csv"))
     assert rows[0] == ["sku", "name", "on_hand"]
     assert rows[1:] == [
-        ["A-1", 'Bolt, "Big" M8', "17"],
-        ["A-2", "Plain Item", "20"],
+        ["A-2", 'Bolt, "Big" M8', "20"],
+        ["A-1", "Plain Item", "17"],
         ["A-3", "Semi; Colon | Bar", "5"],
     ]
     assert all(len(r) == 3 for r in rows)
@@ -137,7 +139,7 @@ def test_the_filters_still_apply_to_csv(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     here = _rows(_run(tmp_path, capsys, "--csv", "--location", "A1"))
-    assert [(r[0], r[2]) for r in here[1:]] == [("A-1", "10"), ("A-2", "20")]
+    assert [(r[0], r[2]) for r in here[1:]] == [("A-2", "20"), ("A-1", "10")]
     low = _rows(_run(tmp_path, capsys, "--csv", "--low"))
     assert [r[0] for r in low[1:]] == ["A-1", "A-3"]
     both = _rows(_run(tmp_path, capsys, "--csv", "--location", "B1", "--low"))
@@ -149,6 +151,19 @@ def test_no_items_gives_just_the_header(
 ) -> None:
     rows = _rows(_run(tmp_path, capsys, "--csv", "--location", "Z9"))
     assert rows == [["sku", "name", "on_hand"]]
+
+
+def test_the_export_command_keeps_its_header_and_rows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cli = importlib.import_module("stockroom.cli")
+    out = tmp_path / "items.csv"
+    argv = ["--store", str(_store(tmp_path)), "export", str(out)]
+    assert cli.main(argv) == 0
+    rows = _rows(out.read_text(encoding="utf-8"))
+    assert rows[0] == ["sku", "name", "category", "unit_cost", "reorder_level"]
+    assert rows[1] == ["A-2", 'Bolt, "Big" M8', "standard", "1.00", "0"]
+    assert len(rows) == 5
 
 
 def test_the_table_is_still_the_default(
