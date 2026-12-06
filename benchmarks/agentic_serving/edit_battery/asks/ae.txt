@@ -1,1 +1,1 @@
-There are no tests for loan_length_buckets in lending/stats.py. Please add some.
+There are no tests for loan_length_buckets in lending/stats.py. Please add tests that cover each bucket, the edges between buckets, and loans that are still out.

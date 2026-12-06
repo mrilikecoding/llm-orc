@@ -1,0 +1,16 @@
+diff --git a/tests/test_stats.py b/tests/test_stats.py
+index f49bfd5..d80594c 100644
+--- a/tests/test_stats.py
++++ b/tests/test_stats.py
+@@ -138,3 +138,11 @@ def test_render_overdue_lists_the_days_and_the_fine() -> None:
+     assert "A Wizard of Earthsea  Ana Diaz  10 days  $2.50" in text
+     assert "Cooking Basics  Ben Okafor  5 days  $0.50" in text
+     assert stats.render_overdue(make_library(), date(2024, 5, 21)) == "nothing overdue"
++
++
++def test_loan_length_buckets_ten_days() -> None:
++    from datetime import timedelta
++    from lend_helpers import make_loan
++    start = date(2024, 1, 1)
++    loan = make_loan(1, borrowed=start, returned=start + timedelta(days=10))
++    assert stats.loan_length_buckets([loan]) == {"1-7": 0, "8-14": 1, "15-21": 0, "22+": 0}
