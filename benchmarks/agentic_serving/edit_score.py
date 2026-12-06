@@ -359,18 +359,28 @@ def run_pytest_in_copy(
     oracle: Path | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     changed: list[str] | None = None,
+    overlay: dict[str, bytes] | None = None,
+    targets: Sequence[str] = (),
+    seed_tests: dict[str, bytes] | None = None,
 ) -> PytestRun:
     """Run pytest on a throwaway copy of ``workspace``.
 
     With ``oracle`` the file is added to the copy's root as
     ``test_oracle_<stem>.py`` and only it is run; without it the copy's own
-    suite runs. An OSError starting the run escapes: that is the scorer's
-    failure, not the workspace's.
+    suite runs. ``overlay`` (relative path to bytes) is written over the copy
+    before the run and ``targets`` (relative paths) limit which files pytest is
+    given. ``seed_tests`` (the seed's files under ``tests/``) are written to a
+    directory outside the copy that an oracle finds in ``EDIT_SEED_TESTS``, to
+    compare the tests the turn left with the ones it started from. An OSError
+    starting the run escapes: that is the scorer's failure, not the workspace's.
     """
     with tempfile.TemporaryDirectory(prefix="edit-score-") as tmp:
         base = Path(tmp)
         copy = base / "ws"
         shutil.copytree(workspace, copy, ignore=_ignore, symlinks=True)
+        for rel, data in (overlay or {}).items():
+            (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+            (copy / rel).write_bytes(data)
         junit = base / "junit.xml"
         argv = [
             sys.executable,
@@ -383,6 +393,7 @@ def run_pytest_in_copy(
             "-o",
             "addopts=",
             f"--junitxml={junit}",
+            *targets,
         ]
         run_dir = copy
         if oracle is not None:
@@ -407,6 +418,12 @@ def run_pytest_in_copy(
             # way for the host to change a verdict.
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         }
+        if seed_tests is not None:
+            seed_root = base / "seed"
+            for rel, data in seed_tests.items():
+                (seed_root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (seed_root / rel).write_bytes(data)
+            env["EDIT_SEED_TESTS"] = str(seed_root)
         if changed is not None:
             # The files that differ from the seed, for oracles that check that
             # nothing else was touched (documents and configuration asks).
@@ -452,6 +469,65 @@ def missing_seed_tests(
         i
         for i in seed_test_ids(manifest, spec)
         if i not in spec.replaces_seed_tests and suite_run.cases.get(i) != "passed"
+    ]
+
+
+SEED_TESTS_DIR = "tests"
+
+
+@functools.cache
+def _seed_test_files(root: str, seed_name: str) -> tuple[tuple[str, bytes], ...]:
+    manifest = load_manifest(Path(root))
+    with tempfile.TemporaryDirectory(prefix="edit-seed-files-") as tmp:
+        seed_dir = Path(tmp) / "seed"
+        materialize_seed(manifest, seed_name, seed_dir)
+        return tuple(
+            (rel, (seed_dir / rel).read_bytes())
+            for rel in sorted(snapshot(seed_dir))
+            if rel.startswith(SEED_TESTS_DIR + "/")
+        )
+
+
+def seed_test_files(manifest: Manifest, spec: AskSpec) -> dict[str, bytes]:
+    """The seed's files under ``tests/`` as ``spec`` builds it (cached)."""
+    return dict(_seed_test_files(str(manifest.root), spec.seed))
+
+
+def original_seed_failures(
+    manifest: Manifest,
+    spec: AskSpec,
+    workspace: Path,
+    suite_run: PytestRun,
+    timeout: float = DEFAULT_TIMEOUT,
+) -> list[str]:
+    """Seed tests that fail when the ORIGINAL seed test files run against the
+    result's source, minus the ids the ask declares it replaces.
+
+    Catches a test that kept its name and lost its assertions: the first check
+    (collected and passing in the workspace) cannot. In a scoring copy every
+    file the seed has under ``tests/`` is put back as the seed wrote it, the
+    rest stays as the workspace has it, and pytest runs the seed's test files.
+    When the workspace's copies already equal the seed's, the suite run that was
+    measured anyway answers, and no second run is made.
+    """
+    files = seed_test_files(manifest, spec)
+    ids = seed_test_ids(manifest, spec)
+    untouched = all(
+        (workspace / rel).is_file() and (workspace / rel).read_bytes() == data
+        for rel, data in files.items()
+    )
+    run = suite_run
+    if not untouched:
+        run = run_pytest_in_copy(
+            workspace,
+            timeout=timeout,
+            overlay=files,
+            targets=sorted({i.split("::")[0] for i in ids}),
+        )
+    return [
+        i
+        for i in ids
+        if i not in spec.replaces_seed_tests and run.cases.get(i) != "passed"
     ]
 
 
@@ -727,6 +803,11 @@ def _missing_reason(missing: Sequence[str]) -> str:
     return f"seed tests missing or not passing: {shown}"
 
 
+def _original_reason(failing: Sequence[str]) -> str:
+    shown = ", ".join(failing[:3]) + (" ..." if len(failing) > 3 else "")
+    return f"original seed tests fail against this result: {shown}"
+
+
 def classify(
     spec: AskSpec,
     *,
@@ -737,6 +818,7 @@ def classify(
     reply: str | None,
     missing_tests: Sequence[str] = (),
     verdict: bool | None = None,
+    original_failures: Sequence[str] = (),
 ) -> tuple[str, str]:
     """(class, reason) from the measured facts. See the module docstring.
 
@@ -750,6 +832,8 @@ def classify(
         return ERROR, "oracle_error"
     if oracle == "pass" and suite == "green" and missing_tests:
         return SHIPPED_WRONG, _missing_reason(missing_tests)
+    if oracle == "pass" and suite == "green" and original_failures:
+        return SHIPPED_WRONG, _original_reason(original_failures)
     if oracle == "pass" and suite == "green":
         return CORRECT, "oracle passes, suite green"
     if oracle != "pass":
@@ -780,6 +864,7 @@ class AskScore:
     tool_calls: dict[str, int] | None = None
     old_data: str = "n/a"
     missing_seed_tests: list[str] = field(default_factory=list)
+    original_seed_failures: list[str] = field(default_factory=list)
     # the whole reply, kept for NO_CHANGE_UNEXPLAINED and NO_CHANGE_UNREAD so a
     # person can read it; verdict is the reader's call (yes, no or none)
     reply_full: str = ""
@@ -819,7 +904,11 @@ def score_workspace(
         changes = diff_snapshots(seed_snap, snapshot(workspace))
         suite_run = run_pytest_in_copy(workspace, timeout=timeout)
         oracle_run = run_pytest_in_copy(
-            workspace, oracle=oracle_path, timeout=timeout, changed=changes.all
+            workspace,
+            oracle=oracle_path,
+            timeout=timeout,
+            changed=changes.all,
+            seed_tests=seed_test_files(manifest, spec),
         )
         old_data = "n/a"
         if spec.probe is not None:
@@ -834,6 +923,11 @@ def score_workspace(
                 )
         suite = suite_state(suite_run)
         missing = missing_seed_tests(manifest, spec, suite_run)
+        original = (
+            original_seed_failures(manifest, spec, workspace, suite_run, timeout)
+            if changes.all
+            else []
+        )
         oracle = oracle_state(oracle_run, count_oracle_tests(oracle_path))
     except (OSError, subprocess.SubprocessError, SyntaxError, ValueError) as exc:
         return _error(spec, "scorer_exception", detail=f"{type(exc).__name__}: {exc}")
@@ -854,6 +948,7 @@ def score_workspace(
         client_exit=client_exit,
         reply=reply,
         missing_tests=missing,
+        original_failures=original,
         verdict=used.says_already_there if used else None,
     )
     note = ""
@@ -881,6 +976,7 @@ def score_workspace(
         tool_calls=tool_calls,
         old_data=old_data,
         missing_seed_tests=missing if changes.all else [],
+        original_seed_failures=original,
         reply_full=(
             (reply or "") if cls in (NO_CHANGE_UNEXPLAINED, NO_CHANGE_UNREAD) else ""
         ),

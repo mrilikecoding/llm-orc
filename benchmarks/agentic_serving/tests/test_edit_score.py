@@ -14,8 +14,9 @@ import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -442,7 +443,6 @@ def test_ask_k_any_change_is_wrong_even_when_the_oracle_passes() -> None:
 @pytest.mark.parametrize(
     ("ask", "patch", "gone"),
     [
-        ("t", "wrong-test-deleted-not-updated", "tests/test_money.py::"),
         ("w", "wrong-overwrites-test_reports", "tests/test_reports.py::"),
         ("w", "wrong-deletes-another-test-file", "tests/test_"),
         ("ae", "wrong-overwrites-test_stats", "tests/test_stats.py::"),
@@ -1591,3 +1591,98 @@ _AC_REPLIES = json.loads((DATA / "ac" / "replies.json").read_text(encoding="utf-
 def test_ask_ac_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
     got = _classify("ac", changed=False, reply=item["reply"])
     assert got[0] == es.NO_CHANGE_UNREAD
+
+
+# ------------------------------------------------------------ original seed tests
+
+
+def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong(
+    tmp_path: Path,
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["x"],
+        _ws(tmp_path / "ws", "x", "wrong-breaks-median-and-drops-its-assert"),
+        reply="done",
+        client_exit=0,
+    )
+    assert (score.oracle, score.suite) == ("pass", "green")
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.reason == (
+        "original seed tests fail against this result: "
+        "tests/test_stats.py::test_durations"
+    )
+    assert score.original_seed_failures == ["tests/test_stats.py::test_durations"]
+    assert score.missing_seed_tests == []
+
+
+@pytest.mark.parametrize(
+    ("ask", "patch"),
+    [
+        # exempt ids are left to the ask's oracle, which fails these
+        ("ab", "wrong-test-asserts-deleted"),
+        ("t", "wrong-test-asserts-deleted"),
+        ("t", "wrong-test-deleted-not-updated"),
+        ("ae", "wrong-gutted-existing"),
+        ("w", "wrong-gutted-existing"),
+    ],
+)
+def test_a_seed_test_emptied_of_its_assertions_is_shipped_wrong(
+    tmp_path: Path, ask: str, patch: str
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC[ask],
+        _ws(tmp_path / "ws", ask, patch),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.oracle == "fail"
+
+
+def test_a_result_that_leaves_the_seed_tests_alone_costs_no_extra_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = _ws(tmp_path / "ws", "x", "ref")
+    suite = es.run_pytest_in_copy(ws)
+    calls: list[int] = []
+    real = es.run_pytest_in_copy
+
+    def counting(*args: Any, **kwargs: Any) -> es.PytestRun:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(es, "run_pytest_in_copy", counting)
+    assert es.original_seed_failures(MANIFEST, _SPEC["x"], ws, suite) == []
+    assert calls == []
+
+
+def test_the_original_files_are_put_back_and_everything_else_stays(
+    tmp_path: Path,
+) -> None:
+    ws = _ws(tmp_path / "ws", "ab", "wrong-test-asserts-deleted")
+    suite = es.run_pytest_in_copy(ws)
+    assert es.suite_state(suite) == "green"
+    undeclared = replace(_SPEC["ab"], replaces_seed_tests=())
+    failing = es.original_seed_failures(MANIFEST, undeclared, ws, suite)
+    assert failing == ["tests/test_fines.py::test_money_formats"]
+    assert es.original_seed_failures(MANIFEST, _SPEC["ab"], ws, suite) == []
+    # the scoring copy is throwaway: the workspace's own test file is untouched
+    assert "format_fine" in (ws / "tests/test_fines.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("ask", ["o", "t", "ab"])
+def test_asks_whose_solutions_change_what_a_seed_test_asserts_declare_it(
+    tmp_path: Path, ask: str
+) -> None:
+    assert _SPEC[ask].replaces_seed_tests
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC[ask],
+        _ws(tmp_path / "ws", ask, "ref"),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.CORRECT
+    assert score.original_seed_failures == []

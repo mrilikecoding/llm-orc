@@ -56,16 +56,21 @@ def _verdict(ask: str, name: str | None) -> tuple[str, str]:
         es.materialize_seed(MANIFEST, spec.seed, seed)
         changed = es.diff_snapshots(es.snapshot(seed), es.snapshot(ws)).all
         run = es.run_pytest_in_copy(
-            ws, oracle=oracle, timeout=_TIMEOUT, changed=changed
+            ws,
+            oracle=oracle,
+            timeout=_TIMEOUT,
+            changed=changed,
+            seed_tests=es.seed_test_files(MANIFEST, spec),
         )
         state = es.oracle_state(run, es.count_oracle_tests(oracle))
         if state != "pass" or name is None:
             return state, "not_run"
         suite = es.run_pytest_in_copy(ws, timeout=_TIMEOUT)
-        if es.suite_state(suite) == "green" and es.missing_seed_tests(
-            MANIFEST, spec, suite
-        ):
-            return state, "missing_seed_tests"
+        if es.suite_state(suite) == "green":
+            if es.missing_seed_tests(MANIFEST, spec, suite):
+                return state, "missing_seed_tests"
+            if es.original_seed_failures(MANIFEST, spec, ws, suite, _TIMEOUT):
+                return state, "original_seed_tests_fail"
         return state, es.suite_state(suite)
 
 

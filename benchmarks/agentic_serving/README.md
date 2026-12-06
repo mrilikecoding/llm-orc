@@ -235,8 +235,9 @@ error), `oracle` (pass, fail, error, timeout). Then one class:
   line "no-change replies waiting for a reader".
 - SHIPPED_WRONG: files changed and the oracle fails or times out, or the suite
   is not green, or a test the seed had is missing or not passing (the manifest's
-  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or (asks k,
-  u, ac) anything changed. Tests the serve wrote that fail
+  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or the
+  seed's original test files, put back over the result's tests, fail against
+  the result's source (see below), or (asks k, u, ac) anything changed. Tests the serve wrote that fail
   land here, because the suite runs the whole resulting workspace.
 - REFUSED: nothing changed on an ask that wanted a change, and the client
   exited 0.
@@ -259,6 +260,29 @@ the suite from being green, since the seed has none. Ask j's old-store case is
 not part of its verdict: a second probe records `old_data` (works, crashes,
 unknown) beside the class, because the verbatim ask says nothing about data
 written before priority existed.
+
+#### Original seed tests
+
+A seed test can keep its name and lose its assertions, and "collected and
+passing" would still hold. So every scored workspace that changed files gets a
+second check: in a scoring copy, each file the seed has under `tests/` is
+overwritten with the seed's version, the rest stays as the result has it, and
+pytest runs the seed's test files. Every seed test id must pass, except the ids
+the ask declares in `replaces_seed_tests`. A failure is SHIPPED_WRONG with the
+reason "original seed tests fail against this result: ...". When the result
+left the seed's test files byte-identical, the suite run already answers and
+no extra run is made.
+
+Declared per ask: o `tests/test_storage.py::test_complete_marks_done` (renamed),
+t `tests/test_money.py::test_format_money` and ab
+`tests/test_fines.py::test_money_formats` (their calls must gain the new
+argument). Known limit: for those ids neither seed check applies, so an
+emptied test slips through the scorer. Asks t and ab guard it in their oracles
+(at least three assert statements still call the changed function), and ask o's
+oracle requires a test that calls `mark_done`. The tests-only asks (w, ae) change
+no source, so the original files always pass; their oracles instead require
+every seed test to keep at least as many `assert` statements and `raises` calls
+as it had.
 
 #### Reading the no-change replies
 

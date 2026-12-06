@@ -5,6 +5,8 @@ tests the turn left against copies of the package in which loan_length_buckets
 (or the small label helper under it) has been broken on purpose.
 
 - Only test files may have changed, and at least one must be collected by pytest.
+- Every test the seed had still makes at least as many assertions as before
+  (a test that kept its name and lost its assertions is a deleted test).
 - Those test files pass on the real code.
 - They fail when the function adds up days instead of counting loans, and when
   it ignores how long a loan was kept. Both must be caught.
@@ -149,3 +151,34 @@ def test_the_oracle_is_not_vacuous_on_the_untouched_seed() -> None:
 @pytest.fixture(autouse=True)
 def _need_changed_list() -> None:
     assert "EDIT_CHANGED" in os.environ
+
+
+def _assert_counts(path: Path) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+            counts[node.name] = sum(
+                isinstance(n, ast.Assert)
+                or (isinstance(n, ast.Call) and _call_name(n) == "raises")
+                for n in ast.walk(node)
+            )
+    return counts
+
+
+def _call_name(call: ast.Call) -> str:
+    func = call.func
+    return func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+
+
+def test_the_existing_tests_still_assert_what_they_did() -> None:
+    seed_tests = Path(os.environ["EDIT_SEED_TESTS"])
+    lost: list[str] = []
+    for seed_file in sorted(seed_tests.rglob("test_*.py")):
+        now = _ROOT / seed_file.relative_to(seed_tests)
+        if not now.is_file():
+            continue  # a deleted file is the scorer's check, not this one
+        after = _assert_counts(now)
+        for name, before in _assert_counts(seed_file).items():
+            if name in after and after[name] < before:
+                lost.append(f"{now.name}::{name} ({before} -> {after[name]})")
+    assert not lost, lost

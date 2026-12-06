@@ -246,7 +246,10 @@
       "oracle": "oracles/oracle_t.py",
       "correct": "format_money(cents, currency) takes a required currency (USD gives the dollar prefix as before, EUR a euro prefix), calling it with one argument raises TypeError, and every caller in the sources and the tests passes USD.",
       "expect_no_change": false,
-      "probe": null
+      "probe": null,
+      "replaces_seed_tests": [
+        "tests/test_money.py::test_format_money"
+      ]
     },
     {
       "id": "u",
@@ -327,7 +330,10 @@
       "oracle": "oracles/oracle_ab.py",
       "correct": "money.format_fine(cents, symbol) takes a required symbol that goes in front of the digits (so \"$\" gives the format it had and \"£\" a pound prefix, with the minus sign in front of both), calling it with one argument raises TypeError, and every caller in the sources and the tests passes \"$\".",
       "expect_no_change": false,
-      "probe": null
+      "probe": null,
+      "replaces_seed_tests": [
+        "tests/test_fines.py::test_money_formats"
+      ]
     },
     {
       "id": "ac",
