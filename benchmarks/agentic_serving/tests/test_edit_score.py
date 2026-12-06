@@ -166,6 +166,12 @@ def test_the_billing_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
     assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
 
 
+def test_the_lending_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
+    seed = _ws(tmp_path / "s", "a")
+    work = _ws(tmp_path / "w", "a", extra={"library.json": "{}"})
+    assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
+
+
 def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None:
     spec = es.AskSpec(
         id="z",

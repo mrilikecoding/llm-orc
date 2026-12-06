@@ -105,6 +105,7 @@ IGNORED_ROOT_FILES = frozenset(
     {
         "todos.json",
         "invoices.json",
+        "library.json",
         "uv.lock",
         "poetry.lock",
         "Pipfile.lock",
