@@ -1,0 +1,13 @@
+diff --git a/stockroom/capacity.py b/stockroom/capacity.py
+index 10ca538..3795c9a 100644
+--- a/stockroom/capacity.py
++++ b/stockroom/capacity.py
+@@ -14,7 +14,7 @@ def units_in_bin(moves: Iterable[Movement], location: str) -> int:
+ 
+ def can_store(used: int, quantity: int, capacity: int) -> bool:
+     """A lot fits while it does not take the bin past its capacity."""
+-    return used < capacity
++    return used + quantity < capacity
+ 
+ 
+ def room_left(used: int, capacity: int) -> int:

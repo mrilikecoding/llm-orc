@@ -1,0 +1,136 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..094ff80 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -641,7 +641,7 @@ def render_waiting(ledger: Ledger, today: date) -> str:
+     for move in waiting:
+         item = ledger.items[move.sku]
+         age = days_between(move.moved, today)
+-        value = format_money(move.quantity * item.unit_cost_cents)
++        value = format_money(move.quantity * item.unit_cost_cents, "$")
+         lines.append(f"{item.name}  {move.kind}  {age} days  {value}")
+     return "\n".join(lines)
+ 
+@@ -658,8 +658,8 @@ def render_summary(ledger: Ledger, today: date) -> str:
+         ("to order", str(len(items_to_reorder(ledger)))),
+         ("empty", str(len(out_of_stock(ledger)))),
+         ("counts", str(len(ledger.counts))),
+-        ("written", format_money(total_writeoffs(ledger))),
+-        ("value", format_money(stock_value(ledger))),
++        ("written", format_money(total_writeoffs(ledger), "$")),
++        ("value", format_money(stock_value(ledger), "$")),
+     ]
+     return "\n".join(f"{label:<10}{value}" for label, value in rows)
+ 
+@@ -668,7 +668,7 @@ def render_writeoffs(ledger: Ledger) -> str:
+     rows = items_written_off(ledger)
+     if not rows:
+         return "no write-offs"
+-    return "\n".join(f"{item.name}  {format_money(cents)}" for item, cents in rows)
++    return "\n".join(f"{item.name}  {format_money(cents, "$")}" for item, cents in rows)
+ 
+ 
+ def render_categories(ledger: Ledger, moves: Sequence[Movement]) -> str:
+@@ -689,6 +689,6 @@ def render_value(ledger: Ledger) -> str:
+     values = value_by_category(ledger)
+     if not values:
+         return "no stock"
+-    lines = [f"{category}  {format_money(cents)}" for category, cents in values.items()]
+-    lines.append(f"total  {format_money(stock_value(ledger))}")
++    lines = [f"{category}  {format_money(cents, "$")}" for category, cents in values.items()]
++    lines.append(f"total  {format_money(stock_value(ledger), "$")}")
+     return "\n".join(lines)
+diff --git a/stockroom/cli.py b/stockroom/cli.py
+index e7a8fe9..70e870f 100644
+--- a/stockroom/cli.py
++++ b/stockroom/cli.py
+@@ -147,7 +147,7 @@ def _cmd_ship(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -> i
+     move = movements.ship(ledger, args.sku, args.quantity, args.location, _today(args))
+     store.save(ledger)
+     name = ledger.items[move.sku].name
+-    value = format_money(move.quantity * ledger.items[move.sku].unit_cost_cents)
++    value = format_money(move.quantity * ledger.items[move.sku].unit_cost_cents, "$")
+     print(f"shipped {move.quantity} {name} from {move.location}, worth {value}")
+     return 0
+ 
+diff --git a/stockroom/counts.py b/stockroom/counts.py
+index 81edc7c..473b699 100644
+--- a/stockroom/counts.py
++++ b/stockroom/counts.py
+@@ -30,5 +30,5 @@ def describe_count(item: Item, expected: int, counted: int) -> str:
+     short = shortfall(expected, counted)
+     if short == 0:
+         return f"{item.name}: no shortfall"
+-    amount = format_money(writeoff_cents(item, expected, counted))
++    amount = format_money(writeoff_cents(item, expected, counted), "$")
+     return f"{item.name}: {short} units short, written off {amount}"
+diff --git a/stockroom/money.py b/stockroom/money.py
+index a85c5ae..b5ab84b 100644
+--- a/stockroom/money.py
++++ b/stockroom/money.py
+@@ -22,8 +22,8 @@ def plain_amount(cents: int) -> str:
+     return f"{sign}{whole}.{part:02d}"
+ 
+ 
+-def format_money(cents: int) -> str:
+-    """Cents as dollars for people: 123456 -> "$1,234.56", -250 -> "-$2.50"."""
++def format_money(cents: int, symbol: str) -> str:
++    """Cents as money for people: (123456, "$") -> "$1,234.56", -250 -> "-$2.50"."""
+     sign = "-" if cents < 0 else ""
+     whole, part = divmod(abs(cents), 100)
+-    return f"{sign}${whole:,}.{part:02d}"
++    return f"{sign}{symbol}{whole:,}.{part:02d}"
+diff --git a/stockroom/output/render.py b/stockroom/output/render.py
+index 6aabe4d..20c8e61 100644
+--- a/stockroom/output/render.py
++++ b/stockroom/output/render.py
+@@ -49,7 +49,7 @@ def render_stock(ledger: Ledger, items: list[Item], location: str | None) -> str
+ def render_writeoff_table(ledger: Ledger) -> str:
+     """One line per item with a write-off, biggest first."""
+     rows = [
+-        [item.name, format_money(cents)] for item, cents in items_written_off(ledger)
++        [item.name, format_money(cents, "$")] for item, cents in items_written_off(ledger)
+     ]
+     return render_table(["item", "written off"], rows)
+ 
+@@ -59,8 +59,8 @@ def render_daily_report(ledger: Ledger, today: date) -> str:
+     lines = [f"Stock report for {format_date(today)}", ""]
+     levels = on_hand_by_sku(ledger)
+     lines.append("Value")
+-    lines.append(f"  on hand  {format_money(stock_value(ledger))}")
+-    lines.append(f"  written off  {format_money(total_writeoffs(ledger))}")
++    lines.append(f"  on hand  {format_money(stock_value(ledger), "$")}")
++    lines.append(f"  written off  {format_money(total_writeoffs(ledger), "$")}")
+     lines.append("")
+     low = items_to_reorder(ledger)
+     lines.append(f"Reorder ({len(low)})")
+@@ -73,7 +73,7 @@ def render_daily_report(ledger: Ledger, today: date) -> str:
+     empty = out_of_stock(ledger)
+     lines.append(f"Out of stock ({len(empty)})")
+     for item in empty:
+-        cost = format_money(item.unit_cost_cents)
++        cost = format_money(item.unit_cost_cents, "$")
+         lines.append(f"  {item.name} at {cost} a unit")
+     if not empty:
+         lines.append("  everything is in stock")
+@@ -94,5 +94,5 @@ def render_daily_report(ledger: Ledger, today: date) -> str:
+         lines.append("")
+         lines.append("Write-offs")
+         for item, cents in written:
+-            lines.append(f"  {item.name}  {format_money(cents)}")
++            lines.append(f"  {item.name}  {format_money(cents, "$")}")
+     return "\n".join(lines)
+diff --git a/tests/test_stock_counts.py b/tests/test_stock_counts.py
+index 0992ed1..8c3506a 100644
+--- a/tests/test_stock_counts.py
++++ b/tests/test_stock_counts.py
+@@ -23,9 +23,6 @@ def test_to_cents_rounds_half_to_even() -> None:
+ 
+ 
+ def test_money_formats() -> None:
+-    assert format_money(123456) == "$1,234.56"
+-    assert format_money(5) == "$0.05"
+-    assert format_money(-250) == "-$2.50"
+     assert plain_amount(150) == "1.50"
+     assert plain_amount(-7) == "-0.07"
+ 

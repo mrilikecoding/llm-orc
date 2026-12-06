@@ -132,7 +132,8 @@ def test_at_least_two_wrong_solutions_and_all_are_rejected(
 @pytest.mark.parametrize(
     "ask",
     ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t", "v", "w"]
-    + ["x", "y", "z", "aa", "ab", "ad", "ae"],
+    + ["x", "y", "z", "aa", "ab", "ad", "ae"]
+    + ["af", "ag", "ah", "ai", "aj", "al", "am"],
 )
 def test_a_second_correct_reading_passes(
     verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
@@ -143,12 +144,20 @@ def test_a_second_correct_reading_passes(
         assert verdicts[(ask, name)] == ("pass", "green"), name
 
 
-SEED_C_ASKS = [a.id for a in MANIFEST.asks if a.seed in ("C", "C-bug")]
+SEED_C_ASKS = [a.id for a in MANIFEST.asks if a.seed in ("C", "C-bug", "D", "D-bug")]
 
 
 @pytest.mark.parametrize("ask", SEED_C_ASKS)
 def test_seed_c_asks_have_four_wrong_solutions(ask: str) -> None:
     assert len(_patches(ask, "wrong-")) >= 4
+
+
+SEED_D_ASKS = [a.id for a in MANIFEST.asks if a.seed in ("D", "D-bug")]
+
+
+@pytest.mark.parametrize("ask", SEED_D_ASKS)
+def test_seed_d_asks_have_five_wrong_solutions(ask: str) -> None:
+    assert len(_patches(ask, "wrong-")) >= 5
 
 
 @pytest.mark.parametrize("ask", [a for a in SEED_C_ASKS if a not in NO_CHANGE_ASKS])

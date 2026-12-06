@@ -8,7 +8,7 @@
 #     [EDIT_PYTHON="uv run python"] [EDIT_PYTEST="python -m pytest"] \
 #     benchmarks/agentic_serving/edit_battery.sh
 #
-#   EDIT_ASKS picks asks by id, in order (default: every ask in the manifest, a to w, then x, y, z, aa to ae).
+#   EDIT_ASKS picks asks by id, in order (default: every ask in the manifest, a to w, then x, y, z, aa to ae, af to am).
 #   EDIT_DRY_RUN=1 does everything except call the client: it builds each
 #   ask's repository, checks the seed, writes the ask and a workspace copy,
 #   and marks the run as dry so the scorer reports ERROR for it.

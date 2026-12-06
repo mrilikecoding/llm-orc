@@ -1,0 +1,12 @@
+diff --git a/stockroom/catalog.py b/stockroom/catalog.py
+index 784851c..348db7d 100644
+--- a/stockroom/catalog.py
++++ b/stockroom/catalog.py
+@@ -431,3 +431,7 @@ def companions_for(
+         key=lambda i: (-scores[i.sku], sort_name(i.name)),
+     )
+     return ranked[:limit]
++
++
++def needs_restock(ledger: Ledger, item: Item) -> bool:
++    return item in low_stock_items(ledger)

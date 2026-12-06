@@ -137,8 +137,8 @@ ladder — the live convergence-via-escalation evidence (ADR-041 §6).
 
 ## Edit battery (version 0)
 
-Thirty-one independent single-turn edit asks (a to w, then x, y, z, aa, ab, ac,
-ad, ae) against three small existing packages, each judged by a hidden pytest file, so a serve change can
+Thirty-nine independent single-turn edit asks (a to w, then x, y, z, aa, ab, ac,
+ad, ae, then af, ag, ah, ai, aj, ak, al, am) against four small existing packages, each judged by a hidden pytest file, so a serve change can
 be measured on more than the ladder's two edit asks. No ask depends on another:
 every ask gets a fresh repository built from the seed, and a fresh client
 session.
@@ -151,6 +151,8 @@ session.
 | `edit_battery/seed_b_bug.patch` | seed B-bug: seed B plus one planted bug and its failing test (ask s) | unit |
 | `edit_battery/seed_c/` | seed C: the `lending` library package, about 3,000 lines in 35 files, a 702-line `stats.py`, a 422-line `catalog.py`, two sub-packages, a CLI, a README, a policy file, nine test files | unit |
 | `edit_battery/seed_c_bug.patch` | seed C-bug: seed C plus one planted bug and its failing test (ask aa) | unit |
+| `edit_battery/seed_d/` | seed D: the `stockroom` warehouse ledger package, about 3,300 lines in 39 files, a 694-line `analytics.py`, a 433-line `catalog.py`, two sub-packages, a CLI, a README, a policy file, eleven test files | unit |
+| `edit_battery/seed_d_bug.patch` | seed D-bug: seed D plus one planted bug and its failing test (ask ai) | unit |
 | `edit_battery/asks/<id>.txt` | the exact text sent to the client | unit |
 | `edit_battery/oracles/oracle_<id>.py` | the hidden test, never in the workspace during the turn | unit |
 | `edit_battery/manifest.json` | seeds, and per ask: kind, one-line definition of correct, files | unit |
@@ -200,6 +202,18 @@ scorer ignores the CLI's default `library.json`, like `invoices.json`. Seed C's
 source modules use relative imports and its test files carry the same
 `# mypy: ignore-errors` header as seed B's; its test files have names no other
 seed uses, so the repository's type check sees no duplicate modules.
+
+Seed D (asks af to am) is a second held-out seed, written without sight of
+any system it tests: a warehouse stock ledger. Its eight asks are the same
+eight kinds as seed C's x to ae, in the same order: af `monthly_throughput`
+counts posts, ag `same_day_rate` on two helpers already in `analytics.py`, ah a
+two unit tolerance on write-offs stated in domain terms, ai a bin capacity bug
+reported by its symptom (`D-bug`), aj a required `symbol` parameter on
+`format_money` with callers in five files, ak a request for something that
+exists (reply subject `needs_reorder`), al `stock --csv` through the writer,
+the command and the README, am tests for `posting_delay_buckets`. The scorer
+ignores the CLI's default `ledger.json`. Its test files have names no other seed
+uses.
 
 ### Run
 

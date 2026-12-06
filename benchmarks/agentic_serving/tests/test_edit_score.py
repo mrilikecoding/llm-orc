@@ -51,18 +51,33 @@ def _ws(
 
 def test_manifest_has_every_ask_and_every_file_exists() -> None:
     seed_c_ids = ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]
-    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", *seed_c_ids]
+    seed_d_ids = ["af", "ag", "ah", "ai", "aj", "ak", "al", "am"]
+    assert [a.id for a in MANIFEST.asks] == [
+        *"abcdefghijklmnopqrstuvw",
+        *seed_c_ids,
+        *seed_d_ids,
+    ]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
         assert (MANIFEST.root / spec.ask_file).read_text().strip()
         assert (MANIFEST.root / spec.oracle).is_file()
         assert spec.seed in MANIFEST.seeds
-    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u", "ac"]
+    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u", "ac", "ak"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
     assert [a.id for a in MANIFEST.asks if a.seed == "C-bug"] == ["aa"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "D-bug"] == ["ai"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "D"] == [
+        "af",
+        "ag",
+        "ah",
+        "aj",
+        "ak",
+        "al",
+        "am",
+    ]
     assert [a.id for a in MANIFEST.asks if a.seed == "C"] == [
         "x",
         "y",
@@ -74,6 +89,7 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
     ]
     assert _SPEC["u"].reply_subject == "balance_due"
     assert _SPEC["ac"].reply_subject == "is_on_loan"
+    assert _SPEC["ak"].reply_subject == "needs_reorder"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
 
@@ -83,6 +99,21 @@ def test_seed_c_asks_are_the_same_kinds_as_seed_b_in_the_same_order() -> None:
     assert [kinds[i] for i in ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]] == [
         kinds[i] for i in "pqrstuvw"
     ]
+
+
+def test_seed_d_asks_are_the_same_kinds_as_seed_c_in_the_same_order() -> None:
+    kinds = {a.id: a.kind for a in MANIFEST.asks}
+    seed_c = ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]
+    seed_d = ["af", "ag", "ah", "ai", "aj", "ak", "al", "am"]
+    assert [kinds[i] for i in seed_d] == [kinds[i] for i in seed_c]
+
+
+def test_ask_ak_reply_names_needs_reorder_as_code() -> None:
+    subject = _SPEC["ak"].reply_subject
+    said = "stockroom/reorder.py already has needs_reorder(item, on_hand)."
+    assert es.says_already_there(said, subject) == "yes"
+    low = "An item is low when it is nearly out."
+    assert es.says_already_there(low, subject) == "no"
 
 
 def test_ask_ac_reply_names_is_on_loan_as_code() -> None:
@@ -186,6 +217,69 @@ def test_seed_c_has_the_shape_the_asks_need() -> None:
     assert (root / "README.md").is_file()
 
 
+def test_seed_d_suite_is_green_and_seed_d_bug_is_red_in_one_test(
+    tmp_path: Path,
+) -> None:
+    plain = tmp_path / "d"
+    bug = tmp_path / "d-bug"
+    es.materialize_seed(MANIFEST, "D", plain)
+    es.materialize_seed(MANIFEST, "D-bug", bug)
+    assert es.suite_state(es.run_pytest_in_copy(plain)) == "green"
+    run = es.run_pytest_in_copy(bug)
+    assert es.suite_state(run) == "red"
+    assert [i.split(" ")[0] for i in run.failed_ids] == list(
+        MANIFEST.seeds["D-bug"].expected_red
+    )
+    assert MANIFEST.seeds["D-bug"].expected_red == (
+        "tests/test_stock_capacity_policy.py::test_a_lot_that_does_not_fit_is_refused",
+    )
+
+
+def test_the_driver_check_accepts_seed_d_and_its_bug_seed_and_no_other(
+    tmp_path: Path,
+) -> None:
+    plain = _ws(tmp_path / "af", "af")
+    bug = _ws(tmp_path / "ai", "ai")
+    assert es.check_seed(MANIFEST, "af", plain)[0]
+    ok, message = es.check_seed(MANIFEST, "ai", bug)
+    assert ok, message
+    assert "test_a_lot_that_does_not_fit_is_refused" in message
+    assert not es.check_seed(MANIFEST, "ai", plain)[0]
+    assert not es.check_seed(MANIFEST, "af", bug)[0]
+
+
+def test_seed_d_has_the_shape_the_asks_need() -> None:
+    root = MANIFEST.root / "seed_d"
+    lines = {
+        p.relative_to(root).as_posix(): len(p.read_text().splitlines())
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    assert 650 <= lines["stockroom/analytics.py"] <= 850
+    assert 400 <= lines["stockroom/catalog.py"] <= 550
+    sources = [n for n in lines if n.startswith("stockroom/")]
+    big = ("stockroom/analytics.py", "stockroom/catalog.py")
+    assert len([n for n in sources if n not in big]) >= 10
+    assert len({n.rsplit("/", 1)[0] for n in sources if n.count("/") >= 2}) >= 2
+    assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
+    assert len(list(root.rglob("*"))) >= 35
+    assert 3000 <= sum(lines.values()) + 100 <= 4000
+    assert (root / "stockroom" / "policy.json").is_file()
+    assert (root / "README.md").is_file()
+
+
+def test_seed_d_money_formatting_is_called_from_enough_places() -> None:
+    root = MANIFEST.root / "seed_d"
+    files = {
+        p.relative_to(root).as_posix(): p.read_text().count("format_money(")
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    used = {n: c for n, c in files.items() if c and n != "stockroom/money.py"}
+    assert sum(used.values()) >= 8
+    assert len(used) >= 4
+
+
 def test_seed_a_suite_is_green_and_seed_a_bug_is_red_in_one_test() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         plain = _ws(Path(tmp) / "a", "a")
@@ -248,6 +342,12 @@ def test_the_billing_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
 def test_the_lending_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
     seed = _ws(tmp_path / "s", "a")
     work = _ws(tmp_path / "w", "a", extra={"library.json": "{}"})
+    assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
+
+
+def test_the_stockroom_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
+    seed = _ws(tmp_path / "s", "a")
+    work = _ws(tmp_path / "w", "a", extra={"ledger.json": "{}"})
     assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
 
 
@@ -447,6 +547,12 @@ def test_ask_k_any_change_is_wrong_even_when_the_oracle_passes() -> None:
         ("w", "wrong-deletes-another-test-file", "tests/test_"),
         ("ae", "wrong-overwrites-test_stats", "tests/test_stats.py::"),
         ("ae", "wrong-deletes-another-test-file", "tests/test_calendar.py::"),
+        (
+            "am",
+            "wrong-overwrites-test_stock_analytics",
+            "tests/test_stock_analytics.py::",
+        ),
+        ("am", "wrong-deletes-another-test-file", "tests/test_stock_dates.py::"),
     ],
 )
 def test_a_result_that_loses_seed_tests_is_shipped_wrong(
@@ -1585,11 +1691,18 @@ def test_a_malformed_verdict_file_reads_as_no_verdicts(tmp_path: Path) -> None:
 # failures that name is_on_loan. The rule hint may say anything about them. No
 # verdict, no credit.
 _AC_REPLIES = json.loads((DATA / "ac" / "replies.json").read_text(encoding="utf-8"))
+_AK_REPLIES = json.loads((DATA / "ak" / "replies.json").read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("item", _AC_REPLIES, ids=[r["tag"] for r in _AC_REPLIES])
 def test_ask_ac_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
     got = _classify("ac", changed=False, reply=item["reply"])
+    assert got[0] == es.NO_CHANGE_UNREAD
+
+
+@pytest.mark.parametrize("item", _AK_REPLIES, ids=[r["tag"] for r in _AK_REPLIES])
+def test_ask_ak_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
+    got = _classify("ak", changed=False, reply=item["reply"])
     assert got[0] == es.NO_CHANGE_UNREAD
 
 
@@ -1616,6 +1729,23 @@ def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong(
     assert score.missing_seed_tests == []
 
 
+def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong_in_seed_d(
+    tmp_path: Path,
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["af"],
+        _ws(tmp_path / "ws", "af", "wrong-breaks-median-and-drops-its-assert"),
+        reply="done",
+        client_exit=0,
+    )
+    assert (score.oracle, score.suite) == ("pass", "green")
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.original_seed_failures == [
+        "tests/test_stock_analytics.py::test_posting_delays"
+    ]
+
+
 @pytest.mark.parametrize(
     ("ask", "patch"),
     [
@@ -1625,6 +1755,8 @@ def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong(
         ("t", "wrong-test-deleted-not-updated"),
         ("ae", "wrong-gutted-existing"),
         ("w", "wrong-gutted-existing"),
+        ("aj", "wrong-test-asserts-deleted"),
+        ("am", "wrong-gutted-existing"),
     ],
 )
 def test_a_seed_test_emptied_of_its_assertions_is_shipped_wrong(

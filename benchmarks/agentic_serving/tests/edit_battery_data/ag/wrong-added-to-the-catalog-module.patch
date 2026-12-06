@@ -1,0 +1,20 @@
+diff --git a/stockroom/catalog.py b/stockroom/catalog.py
+index 784851c..ce54829 100644
+--- a/stockroom/catalog.py
++++ b/stockroom/catalog.py
+@@ -377,6 +377,15 @@ def page_count(total: int, size: int = 10) -> int:
+ # ------------------------------------------------------------------ with stock
+ 
+ 
++def same_day_rate(moves: Sequence[Movement]) -> float:
++    """The share of posted movements that were posted on the day they were made."""
++    posted = sum(1 for m in moves if m.posted)
++    if not posted:
++        return 0.0
++    return (posted - sum(1 for m in moves if m.posted and m.posted > m.moved)) / posted
++
++
++
+ def stocked_items(ledger: Ledger) -> list[Item]:
+     """Items with at least one unit somewhere in the building, in name order."""
+     return sorted_by_name(

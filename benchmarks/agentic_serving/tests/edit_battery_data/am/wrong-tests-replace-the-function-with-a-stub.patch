@@ -1,0 +1,44 @@
+diff --git a/tests/test_stock_delay_buckets.py b/tests/test_stock_delay_buckets.py
+new file mode 100644
+index 0000000..fd12a43
+--- /dev/null
++++ b/tests/test_stock_delay_buckets.py
+@@ -0,0 +1,38 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++from stock_helpers import make_move
++
++MOVED = date(2024, 3, 1)
++
++
++def _after(days: int, move_id: int = 1):
++    return make_move(move_id, moved=MOVED, posted=MOVED + timedelta(days=days))
++
++
++def _unposted(move_id: int = 1):
++    return make_move(move_id, moved=MOVED)
++
++
++def posting_delay_buckets(moves):
++    buckets = {"same day": 0, "1-2": 0, "3-7": 0, "8+": 0}
++    for move in moves:
++        if move.posted is None:
++            continue
++        days = (move.posted - move.moved).days
++        key = "same day" if days <= 0 else "1-2" if days <= 2 else "3-7" if days <= 7 else "8+"
++        buckets[key] += 1
++    return buckets
++
++
++def test_own_copy_of_the_buckets() -> None:
++    moves = [_after(0, 1), _after(2, 2), _after(3, 3), _after(9, 4), _unposted(5)]
++    assert posting_delay_buckets(moves) == {
++        "same day": 1,
++        "1-2": 1,
++        "3-7": 1,
++        "8+": 1,
++    }

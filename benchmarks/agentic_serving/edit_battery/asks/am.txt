@@ -1,0 +1,1 @@
+There are no tests for posting_delay_buckets in stockroom/analytics.py. Please add tests that cover each bucket, the edges between buckets, and movements that haven't been posted yet.

@@ -1,0 +1,14 @@
+diff --git a/stockroom/movements.py b/stockroom/movements.py
+index 8feb874..cee1f1f 100644
+--- a/stockroom/movements.py
++++ b/stockroom/movements.py
+@@ -39,7 +39,8 @@ def receive(
+     _check_records(ledger, sku, location)
+     validate_quantity(quantity)
+     capacity = ledger.bins[location].capacity
+-    if not can_store(units_in_bin(ledger.moves, location), quantity, capacity):
++    used = units_in_bin(ledger.moves, location)
++    if used + quantity > capacity:
+         raise CapacityExceededError(f"{location} cannot take {quantity} more units")
+     move = Movement(ledger.next_move_id(), sku, "receive", quantity, day, location)
+     ledger.moves.append(move)

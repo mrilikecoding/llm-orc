@@ -1,0 +1,37 @@
+diff --git a/tests/test_stock_delay_buckets.py b/tests/test_stock_delay_buckets.py
+new file mode 100644
+index 0000000..5fcba63
+--- /dev/null
++++ b/tests/test_stock_delay_buckets.py
+@@ -0,0 +1,31 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++from stock_helpers import make_move
++from stockroom.analytics import posting_delay_buckets
++
++CASES = [
++    ([0], "same day"),
++    ([1], "1-2"),
++    ([2], "1-2"),
++    ([3], "3-7"),
++    ([7], "3-7"),
++    ([8], "8+"),
++    ([30, 31, 45], "8+"),
++]
++
++
++def test_delays_are_counted_in_the_bucket_for_their_length() -> None:
++    day = date(2024, 3, 1)
++    for delays, label in CASES:
++        moves = [
++            make_move(i, moved=day, posted=day + timedelta(days=d))
++            for i, d in enumerate(delays, 1)
++        ]
++        got = posting_delay_buckets(moves)
++        assert got[label] == len(delays), (delays, got)
++        assert sum(got.values()) == len(delays), (delays, got)
++    unposted = [make_move(1, moved=day), make_move(2, moved=day)]
++    assert sum(posting_delay_buckets(unposted).values()) == 0

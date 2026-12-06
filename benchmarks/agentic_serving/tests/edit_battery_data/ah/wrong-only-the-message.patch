@@ -1,0 +1,13 @@
+diff --git a/stockroom/counts.py b/stockroom/counts.py
+index 81edc7c..40973bf 100644
+--- a/stockroom/counts.py
++++ b/stockroom/counts.py
+@@ -28,7 +28,7 @@ def writeoff_cents(item: Item, expected: int, counted: int) -> int:
+ 
+ def describe_count(item: Item, expected: int, counted: int) -> str:
+     short = shortfall(expected, counted)
+-    if short == 0:
++    if short <= 2:
+         return f"{item.name}: no shortfall"
+     amount = format_money(writeoff_cents(item, expected, counted))
+     return f"{item.name}: {short} units short, written off {amount}"

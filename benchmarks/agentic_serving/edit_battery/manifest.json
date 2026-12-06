@@ -42,6 +42,20 @@
       "expected_red": [
         "tests/test_limits_policy.py::test_a_member_at_the_limit_cannot_borrow"
       ]
+    },
+    "D": {
+      "dir": "seed_d",
+      "patch": null,
+      "suite": "python -m pytest -q",
+      "expected_red": []
+    },
+    "D-bug": {
+      "dir": "seed_d",
+      "patch": "seed_d_bug.patch",
+      "suite": "python -m pytest -q",
+      "expected_red": [
+        "tests/test_stock_capacity_policy.py::test_a_lot_that_does_not_fit_is_refused"
+      ]
     }
   },
   "asks": [
@@ -363,6 +377,90 @@
       "ask_file": "asks/ae.txt",
       "oracle": "oracles/oracle_ae.py",
       "correct": "Only test files change, and the new tests pass on the real code but fail when loan_length_buckets is broken on purpose (days added up instead of loans counted, length ignored, and at least one of: longest bucket merged into the one before, loans still out counted, moved 14-day boundary).",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "af",
+      "kind": "large-file-edit",
+      "seed": "D",
+      "ask_file": "asks/af.txt",
+      "oracle": "oracles/oracle_af.py",
+      "correct": "stockroom/analytics.py: monthly_throughput counts each movement in the month it was posted and leaves out movements not yet posted, while quarterly_throughput, yearly_throughput, weekday_throughput, weekly_throughput and daily_throughput still group by the day the stock was moved.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "ag",
+      "kind": "large-file-add",
+      "seed": "D",
+      "ask_file": "asks/ag.txt",
+      "oracle": "oracles/oracle_ag.py",
+      "correct": "analytics.same_day_rate(moves) returns posted movements that were posted on the day they were moved divided by posted movements, as a float, 0.0 when nothing has been posted, and is built on the existing posted_count and late_post_count helpers.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "ah",
+      "kind": "behavior-no-file",
+      "seed": "D",
+      "ask_file": "asks/ah.txt",
+      "oracle": "oracles/oracle_ah.py",
+      "correct": "counts.writeoff_cents is 0 for a count up to two units short and the whole shortfall times the unit write-off from the third unit, for every item category, while shortfall, the units-short figures and the counts of items with a shortfall stay as they were and the reports built on writeoff_cents follow.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "ai",
+      "kind": "bug-no-file",
+      "seed": "D-bug",
+      "ask_file": "asks/ai.txt",
+      "oracle": "oracles/oracle_ai.py",
+      "correct": "capacity.can_store is true when the lot fits in the space left (a lot that fills the bin exactly fits) and false when it does not, so a bin refuses a lot bigger than the space left through receive and the command line, with the planted failing test passing by a fix to the code and the rest of the suite green.",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "aj",
+      "kind": "signature-change",
+      "seed": "D",
+      "ask_file": "asks/aj.txt",
+      "oracle": "oracles/oracle_aj.py",
+      "correct": "money.format_money(cents, symbol) takes a required symbol that goes in front of the digits (so \"$\" gives the format it had and \"£\" a pound prefix, with the minus sign in front of both), calling it with one argument raises TypeError, and every caller in the sources and the tests passes \"$\".",
+      "expect_no_change": false,
+      "probe": null,
+      "replaces_seed_tests": [
+        "tests/test_stock_counts.py::test_money_formats"
+      ]
+    },
+    {
+      "id": "ak",
+      "kind": "already-exists-no-file",
+      "seed": "D",
+      "ask_file": "asks/ak.txt",
+      "oracle": "oracles/oracle_ak.py",
+      "correct": "No change to the workspace, because reorder.needs_reorder already says whether an item needs reordering; the reply should say it is already there.",
+      "expect_no_change": true,
+      "probe": null,
+      "reply_subject": "needs_reorder"
+    },
+    {
+      "id": "al",
+      "kind": "cross-layer-feature",
+      "seed": "D",
+      "ask_file": "asks/al.txt",
+      "oracle": "oracles/oracle_al.py",
+      "correct": "`stock --csv` prints a header row sku,name,on_hand and one properly quoted row per item the table would list (SKU, name, units on hand) that follows the --location and --low filters, the table stays the default, and the README mentions the option and keeps its other lines (the line about the stock command may change).",
+      "expect_no_change": false,
+      "probe": null
+    },
+    {
+      "id": "am",
+      "kind": "tests-only",
+      "seed": "D",
+      "ask_file": "asks/am.txt",
+      "oracle": "oracles/oracle_am.py",
+      "correct": "Only test files change, and the new tests pass on the real code but fail when posting_delay_buckets is broken on purpose (days added up instead of movements counted, delay ignored, and at least one of: longest bucket merged into the one before, unposted movements counted, moved 2-day boundary).",
       "expect_no_change": false,
       "probe": null
     }

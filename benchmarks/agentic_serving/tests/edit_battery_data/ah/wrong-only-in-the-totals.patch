@@ -1,0 +1,13 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..398971c 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -484,6 +484,8 @@ def writeoffs_by_sku(ledger: Ledger) -> dict[str, int]:
+     written: Counter[str] = Counter()
+     for count in ledger.counts:
+         item = ledger.items[count.sku]
++        if shortfall(count.expected, count.counted) <= 2:
++            continue
+         written[item.sku] += writeoff_cents(item, count.expected, count.counted)
+     return {sku: cents for sku, cents in sorted(written.items()) if cents}
+ 

@@ -1,0 +1,1 @@
+Add a --csv option to the stock command so I can open the list in a spreadsheet. It should print CSV instead of the table: a header row of sku,name,on_hand, then one row for each item the table would show, with its SKU, name and units on hand. The README should mention it. Keep the rest of the README as it is.

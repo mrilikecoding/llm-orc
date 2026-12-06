@@ -1,0 +1,14 @@
+diff --git a/stockroom/counts.py b/stockroom/counts.py
+index 81edc7c..5dd0e6d 100644
+--- a/stockroom/counts.py
++++ b/stockroom/counts.py
+@@ -9,7 +9,8 @@ from .policy import writeoff_percent_for
+ 
+ def shortfall(expected: int, counted: int) -> int:
+     """Units missing: what the ledger expects minus what was counted."""
+-    return max(0, expected - counted)
++    missing = max(0, expected - counted)
++    return 0 if missing <= 2 else missing
+ 
+ 
+ def surplus(expected: int, counted: int) -> int:

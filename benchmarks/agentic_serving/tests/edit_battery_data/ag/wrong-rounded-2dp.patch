@@ -1,0 +1,19 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..b3aaca7 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -606,6 +606,14 @@ def late_post_share(moves: Sequence[Movement]) -> float:
+     return late_post_count(moves) / len(moves) if moves else 0.0
+ 
+ 
++def same_day_rate(moves: Sequence[Movement]) -> float:
++    """The share of posted movements that were posted on the day they were made."""
++    posted = posted_count(moves)
++    if not posted:
++        return 0.0
++    return round((posted - late_post_count(moves)) / posted, 2)
++
++
+ def posted_by_location(moves: Iterable[Movement]) -> dict[str, int]:
+     counts: Counter[str] = Counter(move.location for move in posted_moves(moves))
+     return dict(sorted(counts.items()))

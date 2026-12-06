@@ -1,0 +1,16 @@
+diff --git a/stockroom/cli.py b/stockroom/cli.py
+index e7a8fe9..d6aa27c 100644
+--- a/stockroom/cli.py
++++ b/stockroom/cli.py
+@@ -134,6 +134,11 @@ def _cmd_add_bin(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -
+ 
+ 
+ def _cmd_receive(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -> int:
++    if args.location in ledger.bins:
++        used = movements.on_hand(ledger.moves, args.sku, args.location)
++        if used + args.quantity > ledger.bins[args.location].capacity:
++            print("error: too many units for the bin")
++            return 1
+     move = movements.receive(
+         ledger, args.sku, args.quantity, args.location, _today(args)
+     )

@@ -1,0 +1,33 @@
+diff --git a/stockroom/money.py b/stockroom/money.py
+index a85c5ae..b5ab84b 100644
+--- a/stockroom/money.py
++++ b/stockroom/money.py
+@@ -22,8 +22,8 @@ def plain_amount(cents: int) -> str:
+     return f"{sign}{whole}.{part:02d}"
+ 
+ 
+-def format_money(cents: int) -> str:
+-    """Cents as dollars for people: 123456 -> "$1,234.56", -250 -> "-$2.50"."""
++def format_money(cents: int, symbol: str) -> str:
++    """Cents as money for people: (123456, "$") -> "$1,234.56", -250 -> "-$2.50"."""
+     sign = "-" if cents < 0 else ""
+     whole, part = divmod(abs(cents), 100)
+-    return f"{sign}${whole:,}.{part:02d}"
++    return f"{sign}{symbol}{whole:,}.{part:02d}"
+diff --git a/tests/test_stock_counts.py b/tests/test_stock_counts.py
+index 0992ed1..4327118 100644
+--- a/tests/test_stock_counts.py
++++ b/tests/test_stock_counts.py
+@@ -23,9 +23,9 @@ def test_to_cents_rounds_half_to_even() -> None:
+ 
+ 
+ def test_money_formats() -> None:
+-    assert format_money(123456) == "$1,234.56"
+-    assert format_money(5) == "$0.05"
+-    assert format_money(-250) == "-$2.50"
++    assert format_money(123456, "$") == "$1,234.56"
++    assert format_money(5, "$") == "$0.05"
++    assert format_money(-250, "$") == "-$2.50"
+     assert plain_amount(150) == "1.50"
+     assert plain_amount(-7) == "-0.07"
+ 

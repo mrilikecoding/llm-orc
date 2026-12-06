@@ -1,0 +1,1 @@
+Give stock counts a two unit tolerance. A count that finds an item up to two units short shouldn't be written off at all. Once it's more than two units short, the whole shortfall is written off, as it is now.
