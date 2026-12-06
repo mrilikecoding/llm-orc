@@ -1,0 +1,26 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..004be90 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -94,8 +94,10 @@ def _count_by(loans: Iterable[Loan], key: Callable[[Loan], str]) -> dict[str, in
+ 
+ 
+ def monthly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+-    """Loans per month, by the month the book was borrowed."""
+-    return _count_by(loans, lambda loan: month_key(loan.borrowed))
++    """Returned loans per month, by the month the book came back."""
++    return _count_by(
++        returned_loans(loans), lambda loan: month_key(loan.returned or loan.borrowed)
++    )
+ 
+ 
+ def quarterly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+@@ -557,7 +559,7 @@ def weekly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+     """Loans per ISO week, keyed like "2024-W09"."""
+ 
+     def week(loan: Loan) -> str:
+-        year, number, _ = loan.borrowed.isocalendar()
++        year, number, _ = (loan.returned or loan.borrowed).isocalendar()
+         return f"{year:04d}-W{number:02d}"
+ 
+     return _count_by(loans, week)

@@ -1,7 +1,7 @@
 """Ask x: monthly_circulation counts returns by month, and nothing else moves.
 
 Loans that are still out are left out. Quarterly and yearly circulation, the
-weekday and daily counts keep using the borrowed date, so a change applied to
+weekday, weekly and daily counts keep using the borrowed date, so a change applied to
 the wrong function or to a shared helper fails here. The reports built on
 monthly_circulation follow it, including through the command line.
 """
@@ -80,6 +80,11 @@ def test_the_other_groupings_still_use_the_borrowed_date() -> None:
         date(2024, 3, 27): 1,
     }
     assert stats.weekday_circulation(loans) == {"Wed": 3}
+    assert stats.weekly_circulation(loans) == {
+        "2023-W51": 1,
+        "2024-W12": 1,
+        "2024-W13": 1,
+    }
 
 
 def test_reports_built_on_monthly_circulation_follow_it() -> None:
