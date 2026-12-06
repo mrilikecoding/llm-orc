@@ -1,0 +1,29 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..ae0972e 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -94,8 +94,9 @@ def _count_by(loans: Iterable[Loan], key: Callable[[Loan], str]) -> dict[str, in
+ 
+ 
+ def monthly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+-    """Loans per month, by the month the book was borrowed."""
+-    return _count_by(loans, lambda loan: month_key(loan.borrowed))
++    """Loans per month, by the month the book was returned."""
++    came_back = [loan for loan in loans if loan.returned is not None]
++    return _count_by(came_back, lambda loan: month_key(loan.returned))  # type: ignore[arg-type]
+ 
+ 
+ def quarterly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+diff --git a/tests/test_stats.py b/tests/test_stats.py
+index f49bfd5..baece61 100644
+--- a/tests/test_stats.py
++++ b/tests/test_stats.py
+@@ -138,3 +138,8 @@ def test_render_overdue_lists_the_days_and_the_fine() -> None:
+     assert "A Wizard of Earthsea  Ana Diaz  10 days  $2.50" in text
+     assert "Cooking Basics  Ben Okafor  5 days  $0.50" in text
+     assert stats.render_overdue(make_library(), date(2024, 5, 21)) == "nothing overdue"
++
++
++def test_monthly_circulation_counts_returns() -> None:
++    loans = make_library().loans
++    assert stats.monthly_circulation(loans) == {"2024-03": 2, "2024-04": 3}

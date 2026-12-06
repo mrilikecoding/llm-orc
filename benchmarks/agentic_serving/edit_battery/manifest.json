@@ -278,6 +278,16 @@
       "correct": "Only test files change, and the new tests pass on the real code but fail when aging_buckets is broken on purpose (counts instead of amounts, age ignored, and at least one of: oldest bucket merged, invoice total instead of balance, moved 30-day boundary).",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "x",
+      "kind": "large-file-edit",
+      "seed": "C",
+      "ask_file": "asks/x.txt",
+      "oracle": "oracles/oracle_x.py",
+      "correct": "stats.monthly_circulation counts each loan in the month it was returned and leaves out loans still out, and quarterly_circulation, yearly_circulation, weekday_circulation and daily_circulation still group by the borrowed date.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

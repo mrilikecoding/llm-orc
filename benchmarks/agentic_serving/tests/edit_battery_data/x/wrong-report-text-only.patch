@@ -1,0 +1,15 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..8baf440 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -636,7 +636,9 @@ def hold_wait_days(library: Library, book_id: str, today: date) -> list[int]:
+ 
+ 
+ def render_circulation(loans: Sequence[Loan]) -> str:
+-    months = monthly_circulation(loans)
++    months = _count_by(
++        returned_loans(loans), lambda loan: month_key(loan.returned or loan.borrowed)
++    )
+     if not months:
+         return "no loans"
+     return "\n".join(f"{key}  {count}" for key, count in months.items())

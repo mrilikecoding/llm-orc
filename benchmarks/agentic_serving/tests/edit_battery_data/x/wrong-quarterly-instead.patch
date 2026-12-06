@@ -1,0 +1,15 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..c2f4d31 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -99,7 +99,9 @@ def monthly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+ 
+ 
+ def quarterly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+-    return _count_by(loans, lambda loan: quarter_key(loan.borrowed))
++    return _count_by(
++        returned_loans(loans), lambda loan: quarter_key(loan.returned or loan.borrowed)
++    )
+ 
+ 
+ def yearly_circulation(loans: Iterable[Loan]) -> dict[str, int]:

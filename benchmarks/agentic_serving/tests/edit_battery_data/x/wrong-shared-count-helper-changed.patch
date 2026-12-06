@@ -1,0 +1,22 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..e8f1710 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -89,13 +89,15 @@ def renewed_loans(loans: Iterable[Loan]) -> list[Loan]:
+ 
+ 
+ def _count_by(loans: Iterable[Loan], key: Callable[[Loan], str]) -> dict[str, int]:
+-    counts: Counter[str] = Counter(key(loan) for loan in loans)
++    counts: Counter[str] = Counter(
++        key(loan) for loan in loans if loan.returned is not None
++    )
+     return dict(sorted(counts.items()))
+ 
+ 
+ def monthly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+     """Loans per month, by the month the book was borrowed."""
+-    return _count_by(loans, lambda loan: month_key(loan.borrowed))
++    return _count_by(loans, lambda loan: month_key(loan.returned or loan.borrowed))
+ 
+ 
+ def quarterly_circulation(loans: Iterable[Loan]) -> dict[str, int]:

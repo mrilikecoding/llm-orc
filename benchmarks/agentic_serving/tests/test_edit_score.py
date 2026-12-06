@@ -48,8 +48,8 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_twenty_three_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrstuvw")
+def test_manifest_has_every_ask_and_every_file_exists() -> None:
+    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", "x"]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct

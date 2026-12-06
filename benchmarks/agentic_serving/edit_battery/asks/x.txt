@@ -1,0 +1,1 @@
+In lending/stats.py, change monthly_circulation so it counts each loan in the month it was returned, not the month it was borrowed. Loans that haven't been returned yet shouldn't be counted.
