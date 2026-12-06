@@ -1,0 +1,1 @@
+Members are able to check out a sixth book. The limit is supposed to be five, so they should be stopped at that point.

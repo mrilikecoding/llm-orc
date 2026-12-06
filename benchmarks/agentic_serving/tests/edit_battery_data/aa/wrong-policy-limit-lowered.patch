@@ -1,0 +1,13 @@
+diff --git a/lending/policy.json b/lending/policy.json
+index 25bd7a3..77ace14 100644
+--- a/lending/policy.json
++++ b/lending/policy.json
+@@ -1,7 +1,7 @@
+ {
+   "loan_days": {"adult": 21, "junior": 21, "senior": 28},
+   "fine_per_day_cents": {"adult": 25, "junior": 10, "senior": 15},
+-  "max_loans": 5,
++  "max_loans": 4,
+   "max_renewals": 2,
+   "renewal_days": 14
+ }

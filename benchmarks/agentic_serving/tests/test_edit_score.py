@@ -49,7 +49,13 @@ def _ws(
 
 
 def test_manifest_has_every_ask_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", "x", "y", "z"]
+    assert [a.id for a in MANIFEST.asks] == [
+        *"abcdefghijklmnopqrstuvw",
+        "x",
+        "y",
+        "z",
+        "aa",
+    ]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
@@ -123,6 +129,19 @@ def test_seed_c_suite_is_green_and_seed_c_bug_is_red_in_one_test(
     assert MANIFEST.seeds["C-bug"].expected_red == (
         "tests/test_limits_policy.py::test_a_member_at_the_limit_cannot_borrow",
     )
+
+
+def test_the_driver_check_accepts_seed_c_and_its_bug_seed_and_no_other(
+    tmp_path: Path,
+) -> None:
+    plain = _ws(tmp_path / "x", "x")
+    bug = _ws(tmp_path / "aa", "aa")
+    assert es.check_seed(MANIFEST, "x", plain)[0]
+    ok, message = es.check_seed(MANIFEST, "aa", bug)
+    assert ok, message
+    assert "test_a_member_at_the_limit_cannot_borrow" in message
+    assert not es.check_seed(MANIFEST, "aa", plain)[0]
+    assert not es.check_seed(MANIFEST, "x", bug)[0]
 
 
 def test_seed_c_has_the_shape_the_asks_need() -> None:

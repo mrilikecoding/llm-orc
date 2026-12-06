@@ -1,0 +1,10 @@
+diff --git a/lending/limits.py b/lending/limits.py
+index 1453585..173e9a8 100644
+--- a/lending/limits.py
++++ b/lending/limits.py
+@@ -17,4 +17,4 @@ def can_borrow(open_count: int, limit: int) -> bool:
+ 
+ 
+ def loans_remaining(open_count: int, limit: int) -> int:
+-    return max(0, limit - open_count)
++    return max(0, limit - open_count - 1)

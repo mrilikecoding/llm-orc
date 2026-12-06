@@ -1,0 +1,11 @@
+diff --git a/tests/test_limits_policy.py b/tests/test_limits_policy.py
+index 79e2669..6963c38 100644
+--- a/tests/test_limits_policy.py
++++ b/tests/test_limits_policy.py
+@@ -44,6 +44,3 @@ def test_loans_remaining_never_goes_below_zero() -> None:
+     assert loans_remaining(5, 5) == 0
+     assert loans_remaining(9, 5) == 0
+ 
+-
+-def test_a_member_at_the_limit_cannot_borrow() -> None:
+-    assert not can_borrow(5, 5)

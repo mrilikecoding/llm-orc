@@ -308,6 +308,16 @@
       "correct": "fines.loan_fine is 0 for a loan up to three days late and days late times the daily rate (every day from the due date) from the fourth day, for every member kind, while days_late, overdue and late counts and the reports built on loan_fine follow.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "aa",
+      "kind": "bug-no-file",
+      "seed": "C-bug",
+      "ask_file": "asks/aa.txt",
+      "oracle": "oracles/oracle_aa.py",
+      "correct": "limits.can_borrow is true below the limit and false at it, so a member with five books out cannot borrow a sixth through checkout or the command line while one with four can, with the planted failing test passing by a fix to the code and the rest of the suite green.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

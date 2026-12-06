@@ -1,0 +1,29 @@
+diff --git a/lending/limits.py b/lending/limits.py
+index 1453585..a604961 100644
+--- a/lending/limits.py
++++ b/lending/limits.py
+@@ -13,7 +13,7 @@ def open_loan_count(loans: Iterable[Loan], member_id: str) -> int:
+ 
+ def can_borrow(open_count: int, limit: int) -> bool:
+     """A member may borrow while fewer than ``limit`` books are out."""
+-    return open_count <= limit
++    return limit - open_count > 0
+ 
+ 
+ def loans_remaining(open_count: int, limit: int) -> int:
+diff --git a/tests/test_circulation.py b/tests/test_circulation.py
+index 2176ea5..e998390 100644
+--- a/tests/test_circulation.py
++++ b/tests/test_circulation.py
+@@ -113,3 +113,11 @@ def test_inventory_views() -> None:
+     assert open_loan_for_book(library.loans, "B006").loan_id == 6
+     assert available_book_ids(library) == ["B001", "B002", "B003", "B004"]
+     assert shelf_count(library) == 4
++
++
++def test_a_member_at_the_limit_cannot_check_out_another_book() -> None:
++    library = _empty(books=6)
++    for number in range(1, 6):
++        library.loans.append(make_loan(number, f"B{number:03d}", "M001"))
++    with pytest.raises(LimitReachedError):
++        circulation.checkout(library, "B006", "M001", TODAY)
