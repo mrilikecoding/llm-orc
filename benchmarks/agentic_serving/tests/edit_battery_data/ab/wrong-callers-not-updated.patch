@@ -1,0 +1,16 @@
+diff --git a/lending/money.py b/lending/money.py
+index 8e57699..1bcdcc2 100644
+--- a/lending/money.py
++++ b/lending/money.py
+@@ -22,8 +22,8 @@ def plain_amount(cents: int) -> str:
+     return f"{sign}{whole}.{part:02d}"
+ 
+ 
+-def format_fine(cents: int) -> str:
+-    """Cents as dollars for people: 123456 -> "$1,234.56", -250 -> "-$2.50"."""
++def format_fine(cents: int, symbol: str) -> str:
++    """Cents as money for people, with the symbol in front: 123456 -> "$1,234.56"."""
+     sign = "-" if cents < 0 else ""
+     whole, part = divmod(abs(cents), 100)
+-    return f"{sign}${whole:,}.{part:02d}"
++    return f"{sign}{symbol}{whole:,}.{part:02d}"

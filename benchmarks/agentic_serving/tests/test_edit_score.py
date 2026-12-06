@@ -55,6 +55,7 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
         "y",
         "z",
         "aa",
+        "ab",
     ]
     for spec in MANIFEST.asks:
         assert spec.kind

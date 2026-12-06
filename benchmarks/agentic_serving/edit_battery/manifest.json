@@ -318,6 +318,16 @@
       "correct": "limits.can_borrow is true below the limit and false at it, so a member with five books out cannot borrow a sixth through checkout or the command line while one with four can, with the planted failing test passing by a fix to the code and the rest of the suite green.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "ab",
+      "kind": "signature-change",
+      "seed": "C",
+      "ask_file": "asks/ab.txt",
+      "oracle": "oracles/oracle_ab.py",
+      "correct": "money.format_fine(cents, symbol) takes a required symbol that goes in front of the digits (so \"$\" gives the format it had and \"£\" a pound prefix, with the minus sign in front of both), calling it with one argument raises TypeError, and every caller in the sources and the tests passes \"$\".",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

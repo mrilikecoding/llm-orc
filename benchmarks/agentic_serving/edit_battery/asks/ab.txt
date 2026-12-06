@@ -1,0 +1,1 @@
+Add a required symbol parameter to format_fine, right after cents. The symbol goes in front of the amount, so format_fine(150, "$") gives "$1.50" like it does now, and format_fine(150, "£") gives "£1.50". Update every caller to pass "$".
