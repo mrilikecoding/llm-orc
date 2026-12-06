@@ -49,7 +49,7 @@ def _ws(
 
 
 def test_manifest_has_every_ask_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", "x", "y"]
+    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", "x", "y", "z"]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct

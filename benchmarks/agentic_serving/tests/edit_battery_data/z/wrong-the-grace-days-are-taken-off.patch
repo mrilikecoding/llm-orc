@@ -1,0 +1,14 @@
+diff --git a/lending/fines.py b/lending/fines.py
+index 68cd471..1b334e0 100644
+--- a/lending/fines.py
++++ b/lending/fines.py
+@@ -21,8 +21,7 @@ def daily_rate(member: Member) -> int:
+ 
+ 
+ def loan_fine(loan: Loan, member: Member, today: date) -> int:
+-    """The fine for one loan: days late times the member's daily rate."""
+-    return days_late(loan, today) * daily_rate(member)
++    return max(0, days_late(loan, today) - 3) * daily_rate(member)
+ 
+ 
+ def describe_fine(loan: Loan, member: Member, book: Book, today: date) -> str:

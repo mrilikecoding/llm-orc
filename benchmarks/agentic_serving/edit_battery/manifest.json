@@ -298,6 +298,16 @@
       "correct": "stats.on_time_rate(loans) returns returned loans that came back on or before their due date divided by returned loans, as a float, 0.0 when nothing has been returned, and is built on the existing returned_count and late_count helpers.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "z",
+      "kind": "behavior-no-file",
+      "seed": "C",
+      "ask_file": "asks/z.txt",
+      "oracle": "oracles/oracle_z.py",
+      "correct": "fines.loan_fine is 0 for a loan up to three days late and days late times the daily rate (every day from the due date) from the fourth day, for every member kind, while days_late, overdue and late counts and the reports built on loan_fine follow.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

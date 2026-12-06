@@ -1,0 +1,68 @@
+diff --git a/lending/fines.py b/lending/fines.py
+index 68cd471..6cc16a9 100644
+--- a/lending/fines.py
++++ b/lending/fines.py
+@@ -7,7 +7,7 @@ from datetime import date
+ from .dates import days_between
+ from .models import Book, Loan, Member
+ from .money import format_fine
+-from .policy import fine_rate_for
++from .policy import fine_rate_for, grace_days
+ 
+ 
+ def days_late(loan: Loan, today: date) -> int:
+@@ -21,8 +21,12 @@ def daily_rate(member: Member) -> int:
+ 
+ 
+ def loan_fine(loan: Loan, member: Member, today: date) -> int:
+-    """The fine for one loan: days late times the member's daily rate."""
+-    return days_late(loan, today) * daily_rate(member)
++    """The fine for one loan: nothing inside the grace period, else days late
++    times the member's daily rate."""
++    late = days_late(loan, today)
++    if late <= grace_days():
++        return 0
++    return late * daily_rate(member)
+ 
+ 
+ def describe_fine(loan: Loan, member: Member, book: Book, today: date) -> str:
+diff --git a/lending/policy.json b/lending/policy.json
+index 25bd7a3..bb1c0c6 100644
+--- a/lending/policy.json
++++ b/lending/policy.json
+@@ -3,5 +3,6 @@
+   "fine_per_day_cents": {"adult": 25, "junior": 10, "senior": 15},
+   "max_loans": 5,
+   "max_renewals": 2,
+-  "renewal_days": 14
++  "renewal_days": 14,
++  "grace_days": 3
+ }
+diff --git a/lending/policy.py b/lending/policy.py
+index a298c03..eabd493 100644
+--- a/lending/policy.py
++++ b/lending/policy.py
+@@ -18,6 +18,7 @@ class Policy:
+     max_loans: int
+     max_renewals: int
+     renewal_days: int
++    grace_days: int
+ 
+ 
+ @cache
+@@ -29,6 +30,7 @@ def load_policy() -> Policy:
+         max_loans=int(raw["max_loans"]),
+         max_renewals=int(raw["max_renewals"]),
+         renewal_days=int(raw["renewal_days"]),
++        grace_days=int(raw["grace_days"]),
+     )
+ 
+ 
+@@ -54,3 +56,7 @@ def max_renewals() -> int:
+ 
+ def renewal_days() -> int:
+     return load_policy().renewal_days
++
++
++def grace_days() -> int:
++    return load_policy().grace_days

@@ -1,0 +1,13 @@
+diff --git a/lending/fines.py b/lending/fines.py
+index 68cd471..af923f3 100644
+--- a/lending/fines.py
++++ b/lending/fines.py
+@@ -13,7 +13,7 @@ from .policy import fine_rate_for
+ def days_late(loan: Loan, today: date) -> int:
+     """Days past the due date: up to the return date, or today if still out."""
+     end = loan.returned or today
+-    return max(0, days_between(loan.due, end))
++    return max(0, days_between(loan.due, end) - 3)
+ 
+ 
+ def daily_rate(member: Member) -> int:
