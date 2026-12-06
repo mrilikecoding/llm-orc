@@ -1,9 +1,9 @@
 """Ask af: monthly_throughput counts posts by month, and nothing else moves.
 
 Movements that are not posted yet are left out. Quarterly and yearly throughput
-and the weekday, weekly and daily counts keep using the day the stock was
-moved, so a change applied to the wrong function or to a shared helper fails
-here. The reports built on monthly_throughput follow it, including through the
+and the weekday, weekly, daily and units-by-month counts keep using the day the
+stock was moved, so a change applied to the wrong function or to a shared helper
+fails here. The reports built on monthly_throughput follow it, including through the
 command line.
 """
 
@@ -79,6 +79,10 @@ def test_the_other_groupings_still_use_the_day_it_was_moved() -> None:
         date(2024, 3, 27): 1,
     }
     assert analytics.weekday_throughput(moves) == {"Wed": 3}
+    assert analytics.units_by_month(moves, "receive") == {
+        "2023-12": 5,
+        "2024-03": 10,
+    }
     assert analytics.weekly_throughput(moves) == {
         "2023-W51": 1,
         "2024-W12": 1,
