@@ -70,6 +70,17 @@ def test_any_symbol_goes_in_front_of_the_amount() -> None:
     assert fmt(5, "kr ") == "kr 0.05"
 
 
+def test_plain_amount_and_to_cents_are_unchanged() -> None:
+    money = importlib.import_module("stockroom.money")
+    assert money.plain_amount(123456) == "1234.56"
+    assert money.plain_amount(-100000) == "-1000.00"
+    assert money.plain_amount(5) == "0.05"
+    assert money.to_cents("$1.50") == 150
+    assert money.to_cents("1,234.56") == 123456
+    assert money.to_cents("-$2.50") == -250
+    assert money.to_cents("-2.5") == -250
+
+
 def test_the_symbol_is_required() -> None:
     fmt = importlib.import_module("stockroom.money").format_money
     with pytest.raises(TypeError):
