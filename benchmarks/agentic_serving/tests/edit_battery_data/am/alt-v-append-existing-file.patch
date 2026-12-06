@@ -1,0 +1,21 @@
+diff -ruN a/tests/test_stock_analytics.py b/tests/test_stock_analytics.py
+--- a/tests/test_stock_analytics.py	2026-12-06 13:12:01
++++ b/tests/test_stock_analytics.py	2026-12-06 13:30:58
+@@ -173,3 +173,17 @@
+     assert "Hex Bolt M12  ship  12 days  $8.00" in text
+     assert "The Packing Tape  receive  5 days  $54.00" in text
+     assert an.render_waiting(make_ledger(), date(2024, 5, 21)) == "nothing waiting"
++
++
++def test_posting_delay_buckets_cover_each_bucket_and_edge() -> None:
++    from datetime import timedelta
++
++    from stock_helpers import make_move
++
++    d = date(2024, 3, 4)
++    moves = [
++        make_move(n, moved=d, posted=d + timedelta(days=k))
++        for n, k in enumerate([0, 1, 2, 3, 7, 8, 9], 1)
++    ]
++    moves.append(make_move(99, moved=d, posted=None))
++    assert an.posting_delay_buckets(moves) == {"same day": 1, "1-2": 2, "3-7": 2, "8+": 2}

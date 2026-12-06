@@ -1,0 +1,43 @@
+diff -ruN a/tests/test_posting_buckets.py b/tests/test_posting_buckets.py
+--- a/tests/test_posting_buckets.py	1969-12-31 16:00:00
++++ b/tests/test_posting_buckets.py	2026-12-06 13:30:56
+@@ -0,0 +1,39 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++from stock_helpers import make_ledger, make_move
++from stockroom.analytics import posting_delay_buckets
++
++D = date(2024, 3, 4)
++
++
++def _m(n: int, days: int | None):
++    posted = None if days is None else D + timedelta(days=days)
++    return make_move(n, moved=D, posted=posted)
++
++
++def test_empty_gives_every_bucket_at_zero() -> None:
++    assert posting_delay_buckets([]) == {"same day": 0, "1-2": 0, "3-7": 0, "8+": 0}
++
++
++@pytest.mark.parametrize(
++    ("days", "bucket"),
++    [(0, "same day"), (1, "1-2"), (2, "1-2"), (3, "3-7"), (7, "3-7"), (8, "8+"), (30, "8+")],
++)
++def test_each_delay_lands_in_its_bucket(days: int, bucket: str) -> None:
++    result = posting_delay_buckets([_m(1, days)])
++    assert result[bucket] == 1
++    assert sum(result.values()) == 1
++
++
++def test_movements_are_counted_not_days() -> None:
++    moves = [_m(1, 5), _m(2, 6), _m(3, 10)]
++    assert posting_delay_buckets(moves) == {"same day": 0, "1-2": 0, "3-7": 2, "8+": 1}
++
++
++def test_unposted_movements_are_left_out() -> None:
++    moves = [_m(1, None), _m(2, None), _m(3, 1)]
++    assert posting_delay_buckets(moves) == {"same day": 0, "1-2": 1, "3-7": 0, "8+": 0}

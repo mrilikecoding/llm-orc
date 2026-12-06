@@ -10,9 +10,10 @@ tests the turn left against copies of the package in which posting_delay_buckets
 - Those test files pass on the real code.
 - They fail when the function adds up days instead of counting movements, and
   when it ignores how long a posting took. Both must be caught.
-- They fail for at least one of three subtler breaks: the longest bucket merged
-  into the one before it, movements that are still unposted counted, and the
-  2-day boundary moved by a day.
+- They fail when the longest bucket is merged into the one before it, and when
+  movements that are still unposted are counted.
+- They fail for at least two of three edge breaks: 0 days counted as 1-2, the
+  2-day edge moved by a day, and the 7-day edge moved by a day.
 
 The breaks are applied to the copy's stockroom/analytics.py by exact text, so the
 oracle stops with an error, not a pass, if the seed's text is not what it expects.
@@ -45,7 +46,10 @@ _COUNTS_UNPOSTED = (
     "    for move in posted_moves(moves):\n",
     "    for move in moves:\n",
 )
-_BOUNDARY = ("    if days <= 2:\n", "    if days < 2:\n")
+_EDGE_0_1 = ("    if days <= 0:\n", "    if days <= 1:\n")
+_EDGE_2_3 = ("    if days <= 2:\n", "    if days < 2:\n")
+_EDGE_7_8 = ("    if days <= 7:\n", "    if days < 7:\n")
+_EDGES = (_EDGE_0_1, _EDGE_2_3, _EDGE_7_8)
 
 
 def _changed() -> list[str]:
@@ -125,13 +129,17 @@ def test_the_tests_notice_when_length_is_ignored(copy: Path) -> None:
     assert _outcome(copy, _IGNORES_DELAY) == 1
 
 
-def test_the_tests_notice_at_least_one_subtler_break(copy: Path) -> None:
-    killed: list[bool] = []
-    for broken in (_MERGES_LONGEST, _COUNTS_UNPOSTED, _BOUNDARY):
-        killed.append(_outcome(copy, broken) == 1)
-        if killed[-1]:
-            break
-    assert any(killed), killed
+def test_the_tests_notice_when_the_longest_bucket_is_merged(copy: Path) -> None:
+    assert _outcome(copy, _MERGES_LONGEST) == 1
+
+
+def test_the_tests_notice_when_unposted_movements_are_counted(copy: Path) -> None:
+    assert _outcome(copy, _COUNTS_UNPOSTED) == 1
+
+
+def test_the_tests_notice_at_least_two_edge_breaks(copy: Path) -> None:
+    killed = [_outcome(copy, broken) == 1 for broken in _EDGES]
+    assert sum(killed) >= 2, killed
 
 
 def test_the_oracle_is_not_vacuous_on_the_untouched_seed() -> None:
@@ -141,7 +149,7 @@ def test_the_oracle_is_not_vacuous_on_the_untouched_seed() -> None:
         _IGNORES_DELAY,
         _MERGES_LONGEST,
         _COUNTS_UNPOSTED,
-        _BOUNDARY,
+        *_EDGES,
     ):
         source = (_ROOT / _STATS).read_text(encoding="utf-8")
         assert source.count(broken[0]) == 1
