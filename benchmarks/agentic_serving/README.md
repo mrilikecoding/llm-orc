@@ -215,6 +215,11 @@ the command and the README, am tests for `posting_delay_buckets`. The scorer
 ignores the CLI's default `ledger.json`. Its test files have names no other seed
 uses.
 
+Seed D shares its eight kinds and its overall code shape with seed C: it is a
+same-template replicate on a different repository, not an independent sample of
+request kinds. Its asks are worded apart from seed C's, but ask for the same
+things.
+
 ### Run
 
 ```sh
