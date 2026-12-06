@@ -49,17 +49,8 @@ def _ws(
 
 
 def test_manifest_has_every_ask_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == [
-        *"abcdefghijklmnopqrstuvw",
-        "x",
-        "y",
-        "z",
-        "aa",
-        "ab",
-        "ac",
-        "ad",
-        "ae",
-    ]
+    seed_c_ids = ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]
+    assert [a.id for a in MANIFEST.asks] == [*"abcdefghijklmnopqrstuvw", *seed_c_ids]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
@@ -70,10 +61,27 @@ def test_manifest_has_every_ask_and_every_file_exists() -> None:
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
+    assert [a.id for a in MANIFEST.asks if a.seed == "C-bug"] == ["aa"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "C"] == [
+        "x",
+        "y",
+        "z",
+        "ab",
+        "ac",
+        "ad",
+        "ae",
+    ]
     assert _SPEC["u"].reply_subject == "balance_due"
     assert _SPEC["ac"].reply_subject == "is_on_loan"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
+
+
+def test_seed_c_asks_are_the_same_kinds_as_seed_b_in_the_same_order() -> None:
+    kinds = {a.id: a.kind for a in MANIFEST.asks}
+    assert [kinds[i] for i in ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]] == [
+        kinds[i] for i in "pqrstuvw"
+    ]
 
 
 def test_ask_ac_reply_names_is_on_loan_as_code() -> None:

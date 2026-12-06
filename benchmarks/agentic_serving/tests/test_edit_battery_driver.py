@@ -92,6 +92,29 @@ def test_dry_run_builds_seed_b_and_its_bug_seed(tmp_path: Path) -> None:
         assert es.snapshot(d / "workspace") == es.snapshot(d / "repo")
 
 
+def test_dry_run_builds_seed_c_and_its_bug_seed_with_two_letter_ids(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+    done = _drive(out, EDIT_ASKS="x aa ac ae")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (out / "asks.txt").read_text().split() == ["x", "aa", "ac", "ae"]
+    assert "seed C: suite green" in done.stdout
+    assert "seed C-bug: suite red" in done.stdout
+    assert "test_a_member_at_the_limit_cannot_borrow" in done.stdout
+    limits = out / "ask-aa" / "repo" / "tests" / "test_limits_policy.py"
+    assert "test_a_member_at_the_limit_cannot_borrow" in limits.read_text()
+    plain = out / "ask-x" / "repo" / "tests" / "test_limits_policy.py"
+    assert "test_a_member_at_the_limit_cannot_borrow" not in plain.read_text()
+    for ask in ("x", "aa", "ac", "ae"):
+        d = out / f"ask-{ask}"
+        assert es.snapshot(d / "workspace") == es.snapshot(d / "repo")
+    run = es.score_run(es.load_manifest(), out)
+    assert sorted(s.ask for s in run.scores) == ["aa", "ac", "ae", "x"]
+    assert run.missing == []
+    assert run.unreadable == []
+
+
 def test_a_dry_run_scores_as_error_never_as_a_real_class(tmp_path: Path) -> None:
     out = tmp_path / "out"
     assert _drive(out, EDIT_ASKS="a k").returncode == 0
