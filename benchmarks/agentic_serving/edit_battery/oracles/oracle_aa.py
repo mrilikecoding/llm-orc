@@ -84,7 +84,10 @@ def test_the_checkout_command_follows_the_limit(
 ) -> None:
     cli = importlib.import_module("lending.cli")
     full = ["--today", "2024-06-01", "checkout", "B006", "M001"]
-    assert cli.main(["--store", str(_store(tmp_path, 5)), *full]) == 1
-    assert "limit" in capsys.readouterr().out
+    full_store = _store(tmp_path, 5)
+    assert cli.main(["--store", str(full_store), *full]) == 1
+    capsys.readouterr()
+    saved = importlib.import_module("lending.storage.library").LibraryStore(full_store)
+    assert len(saved.load().loans) == 5
     assert cli.main(["--store", str(_store(tmp_path, 4)), *full]) == 0
     assert "Ana Diaz borrowed Title 6" in capsys.readouterr().out

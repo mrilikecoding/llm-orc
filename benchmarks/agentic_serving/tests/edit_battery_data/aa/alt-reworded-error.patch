@@ -1,0 +1,26 @@
+diff --git a/lending/circulation.py b/lending/circulation.py
+index 6a5092e..e59a560 100644
+--- a/lending/circulation.py
++++ b/lending/circulation.py
+@@ -28,7 +28,7 @@ def checkout(library: Library, book_id: str, member_id: str, today: date) -> Loa
+     if is_on_loan(library.loans, book_id):
+         raise AlreadyOnLoanError(f"{book_id} is already on loan")
+     if not can_borrow(open_loan_count(library.loans, member_id), max_loans()):
+-        raise LimitReachedError(f"{member_id} has reached the limit of {max_loans()}")
++        raise LimitReachedError(f"{member_id} already has {max_loans()} books out")
+     member = library.members[member_id]
+     loan = Loan(
+         loan_id=library.next_loan_id(),
+diff --git a/lending/limits.py b/lending/limits.py
+index 1453585..a3777d8 100644
+--- a/lending/limits.py
++++ b/lending/limits.py
+@@ -13,7 +13,7 @@ def open_loan_count(loans: Iterable[Loan], member_id: str) -> int:
+ 
+ def can_borrow(open_count: int, limit: int) -> bool:
+     """A member may borrow while fewer than ``limit`` books are out."""
+-    return open_count <= limit
++    return open_count < limit
+ 
+ 
+ def loans_remaining(open_count: int, limit: int) -> int:
