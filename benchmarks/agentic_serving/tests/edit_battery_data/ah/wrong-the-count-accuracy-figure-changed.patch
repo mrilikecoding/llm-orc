@@ -1,0 +1,32 @@
+diff -ruN a/stockroom/analytics.py b/stockroom/analytics.py
+--- a/stockroom/analytics.py	2026-12-06 13:09:41
++++ b/stockroom/analytics.py	2026-12-06 13:27:58
+@@ -525,7 +525,7 @@
+     """The share of counts that matched the ledger exactly; 1.0 with no counts."""
+     if not ledger.counts:
+         return 1.0
+-    exact = sum(1 for c in ledger.counts if c.counted == c.expected)
++    exact = sum(1 for c in ledger.counts if shortfall(c.expected, c.counted) <= 2 and c.counted <= c.expected)
+     return exact / len(ledger.counts)
+ 
+ 
+diff -ruN a/stockroom/counts.py b/stockroom/counts.py
+--- a/stockroom/counts.py	2026-12-06 13:07:19
++++ b/stockroom/counts.py	2026-12-06 13:27:58
+@@ -22,8 +22,14 @@
+ 
+ 
+ def writeoff_cents(item: Item, expected: int, counted: int) -> int:
+-    """The write-off for one count: missing units times the unit write-off."""
+-    return shortfall(expected, counted) * unit_writeoff(item)
++    """The write-off for one count: missing units times the unit write-off.
++
++    A count up to two units short is not written off at all.
++    """
++    short = shortfall(expected, counted)
++    if short <= 2:
++        return 0
++    return short * unit_writeoff(item)
+ 
+ 
+ def describe_count(item: Item, expected: int, counted: int) -> str:

@@ -60,6 +60,11 @@ def test_how_short_a_count_is_does_not_change() -> None:
     assert counts.shortfall(10, 3) == 7
     assert counts.shortfall(10, 12) == 0
     assert counts.unit_writeoff(_item("bulky", 2200)) == 1100
+    analytics = importlib.import_module("stockroom.analytics")
+    # one exact count, one two short, one three short: only the exact one is exact
+    ledger = _ledger({"GLV-010": 2, "PNT-500": 3})
+    ledger.counts.append(_models().Count("TPE-001", "A1", date(2024, 6, 1), 20, 20))
+    assert analytics.count_accuracy(ledger) == 1 / 3
     assert counts.describe_count(_item(), 10, 3) == (
         "Work Gloves: 7 units short, written off $31.50"
     )
