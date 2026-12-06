@@ -1,0 +1,30 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..d323ad5 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -700,3 +700,11 @@ def render_holds(library: Library) -> str:
+         for book_id, n in counts.items()
+         if book_id in library.books
+     )
++
++
++def on_time_rate(loans: Sequence[Loan]) -> float:
++    """Share of returned loans that came back on or before the due date."""
++    if not returned_count(loans):
++        return 0.0
++    on_time = returned_count(loans) - late_count(loans)
++    return on_time / returned_count(loans)
+diff --git a/tests/test_stats.py b/tests/test_stats.py
+index f49bfd5..5e20426 100644
+--- a/tests/test_stats.py
++++ b/tests/test_stats.py
+@@ -138,3 +138,9 @@ def test_render_overdue_lists_the_days_and_the_fine() -> None:
+     assert "A Wizard of Earthsea  Ana Diaz  10 days  $2.50" in text
+     assert "Cooking Basics  Ben Okafor  5 days  $0.50" in text
+     assert stats.render_overdue(make_library(), date(2024, 5, 21)) == "nothing overdue"
++
++
++def test_on_time_rate() -> None:
++    loans = make_library().loans
++    assert stats.on_time_rate(loans) == pytest.approx(0.8)
++    assert stats.on_time_rate([]) == 0.0

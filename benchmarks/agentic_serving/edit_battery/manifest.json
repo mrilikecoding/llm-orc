@@ -288,6 +288,16 @@
       "correct": "stats.monthly_circulation counts each loan in the month it was returned and leaves out loans still out, and quarterly_circulation, yearly_circulation, weekday_circulation and daily_circulation still group by the borrowed date.",
       "expect_no_change": false,
       "probe": null
+    },
+    {
+      "id": "y",
+      "kind": "large-file-add",
+      "seed": "C",
+      "ask_file": "asks/y.txt",
+      "oracle": "oracles/oracle_y.py",
+      "correct": "stats.on_time_rate(loans) returns returned loans that came back on or before their due date divided by returned loans, as a float, 0.0 when nothing has been returned, and is built on the existing returned_count and late_count helpers.",
+      "expect_no_change": false,
+      "probe": null
     }
   ]
 }

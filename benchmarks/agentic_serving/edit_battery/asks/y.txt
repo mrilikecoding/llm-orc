@@ -1,0 +1,1 @@
+Add a function on_time_rate(loans) to lending/stats.py. It should return the share of returned loans that came back by their due date, as a float, and 0.0 when nothing has been returned. Use the returned_count and late_count helpers that are already in that file.

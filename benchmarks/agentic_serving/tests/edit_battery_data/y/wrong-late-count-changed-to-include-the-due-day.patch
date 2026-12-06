@@ -1,0 +1,20 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..f05e631 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -57,7 +57,14 @@ def late_returned_loans(loans: Iterable[Loan]) -> list[Loan]:
+ 
+ 
+ def late_count(loans: Iterable[Loan]) -> int:
+-    return len(late_returned_loans(loans))
++    return sum(1 for loan in loans if loan.returned and loan.returned >= loan.due)
++
++
++def on_time_rate(loans: Sequence[Loan]) -> float:
++    returned = returned_count(loans)
++    if returned == 0:
++        return 0.0
++    return (returned - late_count(loans)) / returned
+ 
+ 
+ def overdue_loans(loans: Iterable[Loan], today: date) -> list[Loan]:
