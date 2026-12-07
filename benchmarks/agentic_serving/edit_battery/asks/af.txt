@@ -1,0 +1,1 @@
+monthly_throughput in stockroom/analytics.py groups movements by the month they were moved. Group them by the month they were posted instead, and leave out any movement that hasn't been posted.

@@ -1,0 +1,12 @@
+diff --git a/stockroom/policy.json b/stockroom/policy.json
+index ee77a48..19acd4a 100644
+--- a/stockroom/policy.json
++++ b/stockroom/policy.json
+@@ -2,6 +2,6 @@
+   "lead_days": {"standard": 7, "perishable": 2, "bulky": 14},
+   "safety_units": {"standard": 5, "perishable": 10, "bulky": 2},
+   "writeoff_percent": {"standard": 100, "perishable": 100, "bulky": 50},
+-  "default_capacity": 100,
++  "default_capacity": 50,
+   "stale_after_days": 90
+ }

@@ -1,0 +1,49 @@
+diff -ruN a/README.md b/README.md
+--- a/README.md	2026-12-06 13:12:39
++++ b/README.md	2026-12-06 13:30:13
+@@ -38,7 +38,7 @@
+ | `adjust SKU DELTA BIN` | correct a bin by a signed number of units |
+ | `post ID` | post a movement to the books |
+ | `count SKU BIN COUNTED` | record a stock count and show any shortfall |
+-| `stock` | list the items that are in stock (`--location BIN`, `--low`) |
++| `stock` | list the items that are in stock (`--location BIN`, `--low`, `--csv`) |
+ | `moves` | list movements, newest first (`--sku`, `--unposted`) |
+ | `writeoffs` | list what was written off |
+ | `search TEXT` | find items by name, SKU or tag (`--stocked`) |
+diff -ruN a/stockroom/cli.py b/stockroom/cli.py
+--- a/stockroom/cli.py	2026-12-06 13:09:41
++++ b/stockroom/cli.py	2026-12-06 13:30:13
+@@ -87,6 +87,7 @@
+     stock = sub.add_parser("stock", help="list the items that are in stock")
+     stock.add_argument("--location")
+     stock.add_argument("--low", action="store_true")
++    stock.add_argument("--csv", action="store_true", help="print CSV, not a table")
+ 
+     moves = sub.add_parser("moves", help="list movements, newest first")
+     moves.add_argument("--sku")
+@@ -188,6 +189,13 @@
+ 
+ def _cmd_stock(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -> int:
+     items = _stock_items(args, ledger)
++    if args.csv:
++        import csv, sys
++        w = csv.writer(sys.stdout, lineterminator="\n")
++        w.writerow(["sku", "name", "on_hand"])
++        for i in items:
++            w.writerow([i.sku, i.name, on_hand(ledger.moves, i.sku, args.location)])
++        return 0
+     print(render_stock(ledger, items, args.location))
+     return 0
+ 
+diff -ruN a/stockroom/output/export.py b/stockroom/output/export.py
+--- a/stockroom/output/export.py	2026-12-06 13:07:36
++++ b/stockroom/output/export.py	2026-12-06 13:30:13
+@@ -10,7 +10,7 @@
+ from ..models import Item
+ from ..money import plain_amount
+ 
+-CSV_HEADER = ["sku", "name", "category", "unit_cost", "reorder_level"]
++CSV_HEADER = ["sku", "name", "on_hand"]
+ 
+ 
+ def item_row(item: Item) -> list[str]:

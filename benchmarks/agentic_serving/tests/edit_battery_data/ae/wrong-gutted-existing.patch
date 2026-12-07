@@ -1,0 +1,26 @@
+diff --git a/tests/test_stats.py b/tests/test_stats.py
+index f49bfd5..369dd87 100644
+--- a/tests/test_stats.py
++++ b/tests/test_stats.py
+@@ -94,8 +94,6 @@ def test_members() -> None:
+ 
+ def test_durations() -> None:
+     done = _done()
+-    assert stats.average_loan_days(done) == pytest.approx(13.4)
+-    assert stats.median_loan_days(done) == 10.0
+     assert stats.average_loan_days([]) == 0.0
+     assert stats.renewal_counts(done) == {0: 5}
+     assert stats.renewal_rate([]) == 0.0
+@@ -138,3 +136,12 @@ def test_render_overdue_lists_the_days_and_the_fine() -> None:
+     assert "A Wizard of Earthsea  Ana Diaz  10 days  $2.50" in text
+     assert "Cooking Basics  Ben Okafor  5 days  $0.50" in text
+     assert stats.render_overdue(make_library(), date(2024, 5, 21)) == "nothing overdue"
++
++
++def test_loan_length_buckets_counts_returned_loans_by_length() -> None:
++    assert stats.loan_length_buckets(make_library().loans) == {
++        "1-7": 0,
++        "8-14": 4,
++        "15-21": 0,
++        "22+": 1,
++    }

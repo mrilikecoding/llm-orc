@@ -1,0 +1,31 @@
+diff --git a/tests/test_stock_delay_buckets.py b/tests/test_stock_delay_buckets.py
+new file mode 100644
+index 0000000..8ba1c4f
+--- /dev/null
++++ b/tests/test_stock_delay_buckets.py
+@@ -0,0 +1,25 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++from stock_helpers import make_move
++from stockroom.analytics import delay_label, posting_delay_buckets
++
++MOVED = date(2024, 3, 1)
++
++
++def _after(days: int, move_id: int = 1):
++    return make_move(move_id, moved=MOVED, posted=MOVED + timedelta(days=days))
++
++
++def _unposted(move_id: int = 1):
++    return make_move(move_id, moved=MOVED)
++
++
++def test_buckets_are_a_dict() -> None:
++    result = posting_delay_buckets([_after(1), _after(9), _unposted()])
++    assert isinstance(result, dict)
++    assert len(result) == 4
++    assert delay_label(0)

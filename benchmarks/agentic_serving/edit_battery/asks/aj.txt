@@ -1,0 +1,1 @@
+format_money needs to take a currency symbol. Make symbol a required parameter, placed straight after cents and printed ahead of the amount: format_money(150, "$") must still give "$1.50", and format_money(150, "£") gives "£1.50". Have each existing call pass "$".

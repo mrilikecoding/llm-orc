@@ -14,8 +14,9 @@ import tempfile
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -48,21 +49,78 @@ def _ws(
 # ------------------------------------------------------------ manifest and seeds
 
 
-def test_manifest_has_the_twenty_three_asks_and_every_file_exists() -> None:
-    assert [a.id for a in MANIFEST.asks] == list("abcdefghijklmnopqrstuvw")
+def test_manifest_has_every_ask_and_every_file_exists() -> None:
+    seed_c_ids = ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]
+    seed_d_ids = ["af", "ag", "ah", "ai", "aj", "ak", "al", "am"]
+    assert [a.id for a in MANIFEST.asks] == [
+        *"abcdefghijklmnopqrstuvw",
+        *seed_c_ids,
+        *seed_d_ids,
+    ]
     for spec in MANIFEST.asks:
         assert spec.kind
         assert spec.correct
         assert (MANIFEST.root / spec.ask_file).read_text().strip()
         assert (MANIFEST.root / spec.oracle).is_file()
         assert spec.seed in MANIFEST.seeds
-    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u"]
+    assert [a.id for a in MANIFEST.asks if a.expect_no_change] == ["k", "u", "ac", "ak"]
     assert [a.id for a in MANIFEST.asks if a.seed == "A-bug"] == ["e"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B-bug"] == ["s"]
     assert [a.id for a in MANIFEST.asks if a.seed == "B"] == list("pqrtuvw")
+    assert [a.id for a in MANIFEST.asks if a.seed == "C-bug"] == ["aa"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "D-bug"] == ["ai"]
+    assert [a.id for a in MANIFEST.asks if a.seed == "D"] == [
+        "af",
+        "ag",
+        "ah",
+        "aj",
+        "ak",
+        "al",
+        "am",
+    ]
+    assert [a.id for a in MANIFEST.asks if a.seed == "C"] == [
+        "x",
+        "y",
+        "z",
+        "ab",
+        "ac",
+        "ad",
+        "ae",
+    ]
     assert _SPEC["u"].reply_subject == "balance_due"
+    assert _SPEC["ac"].reply_subject == "is_on_loan"
+    assert _SPEC["ak"].reply_subject == "needs_reorder"
     kinds = {a.id: a.kind for a in MANIFEST.asks}
     assert (kinds["m"], kinds["n"], kinds["o"]) == ("doc-edit", "config-edit", "rename")
+
+
+def test_seed_c_asks_are_the_same_kinds_as_seed_b_in_the_same_order() -> None:
+    kinds = {a.id: a.kind for a in MANIFEST.asks}
+    assert [kinds[i] for i in ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]] == [
+        kinds[i] for i in "pqrstuvw"
+    ]
+
+
+def test_seed_d_asks_are_the_same_kinds_as_seed_c_in_the_same_order() -> None:
+    kinds = {a.id: a.kind for a in MANIFEST.asks}
+    seed_c = ["x", "y", "z", "aa", "ab", "ac", "ad", "ae"]
+    seed_d = ["af", "ag", "ah", "ai", "aj", "ak", "al", "am"]
+    assert [kinds[i] for i in seed_d] == [kinds[i] for i in seed_c]
+
+
+def test_ask_ak_reply_names_needs_reorder_as_code() -> None:
+    subject = _SPEC["ak"].reply_subject
+    said = "stockroom/reorder.py already has needs_reorder(item, on_hand)."
+    assert es.says_already_there(said, subject) == "yes"
+    low = "An item is low when it is nearly out."
+    assert es.says_already_there(low, subject) == "no"
+
+
+def test_ask_ac_reply_names_is_on_loan_as_code() -> None:
+    subject = _SPEC["ac"].reply_subject
+    said = "lending/inventory.py already has is_on_loan(loans, book_id)."
+    assert es.says_already_there(said, subject) == "yes"
+    assert es.says_already_there("A book is on loan when it is out.", subject) == "no"
 
 
 @pytest.mark.parametrize(("ask", "probe_file"), [("b", 2), ("g", 1), ("j", 6)])
@@ -105,6 +163,121 @@ def test_seed_b_has_the_shape_the_asks_need() -> None:
     assert 450 <= lines["billing/reports.py"] <= 600
     assert len([n for n in lines if n.startswith("billing/")]) >= 8
     assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
+
+
+def test_seed_c_suite_is_green_and_seed_c_bug_is_red_in_one_test(
+    tmp_path: Path,
+) -> None:
+    plain = tmp_path / "c"
+    bug = tmp_path / "c-bug"
+    es.materialize_seed(MANIFEST, "C", plain)
+    es.materialize_seed(MANIFEST, "C-bug", bug)
+    assert es.suite_state(es.run_pytest_in_copy(plain)) == "green"
+    run = es.run_pytest_in_copy(bug)
+    assert es.suite_state(run) == "red"
+    assert [i.split(" ")[0] for i in run.failed_ids] == list(
+        MANIFEST.seeds["C-bug"].expected_red
+    )
+    assert MANIFEST.seeds["C-bug"].expected_red == (
+        "tests/test_limits_policy.py::test_a_member_at_the_limit_cannot_borrow",
+    )
+
+
+def test_the_driver_check_accepts_seed_c_and_its_bug_seed_and_no_other(
+    tmp_path: Path,
+) -> None:
+    plain = _ws(tmp_path / "x", "x")
+    bug = _ws(tmp_path / "aa", "aa")
+    assert es.check_seed(MANIFEST, "x", plain)[0]
+    ok, message = es.check_seed(MANIFEST, "aa", bug)
+    assert ok, message
+    assert "test_a_member_at_the_limit_cannot_borrow" in message
+    assert not es.check_seed(MANIFEST, "aa", plain)[0]
+    assert not es.check_seed(MANIFEST, "x", bug)[0]
+
+
+def test_seed_c_has_the_shape_the_asks_need() -> None:
+    root = MANIFEST.root / "seed_c"
+    lines = {
+        p.relative_to(root).as_posix(): len(p.read_text().splitlines())
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    assert 600 <= lines["lending/stats.py"] <= 800
+    assert 400 <= lines["lending/catalog.py"] <= 500
+    sources = [n for n in lines if n.startswith("lending/")]
+    assert (
+        len([n for n in sources if n not in ("lending/stats.py", "lending/catalog.py")])
+        >= 8
+    )
+    assert any(n.count("/") >= 2 for n in sources)
+    assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
+    assert 2500 <= sum(lines.values()) + 100 <= 3600
+    assert (root / "lending" / "policy.json").is_file()
+    assert (root / "README.md").is_file()
+
+
+def test_seed_d_suite_is_green_and_seed_d_bug_is_red_in_one_test(
+    tmp_path: Path,
+) -> None:
+    plain = tmp_path / "d"
+    bug = tmp_path / "d-bug"
+    es.materialize_seed(MANIFEST, "D", plain)
+    es.materialize_seed(MANIFEST, "D-bug", bug)
+    assert es.suite_state(es.run_pytest_in_copy(plain)) == "green"
+    run = es.run_pytest_in_copy(bug)
+    assert es.suite_state(run) == "red"
+    assert [i.split(" ")[0] for i in run.failed_ids] == list(
+        MANIFEST.seeds["D-bug"].expected_red
+    )
+    assert MANIFEST.seeds["D-bug"].expected_red == (
+        "tests/test_stock_capacity_policy.py::test_a_lot_that_does_not_fit_is_refused",
+    )
+
+
+def test_the_driver_check_accepts_seed_d_and_its_bug_seed_and_no_other(
+    tmp_path: Path,
+) -> None:
+    plain = _ws(tmp_path / "af", "af")
+    bug = _ws(tmp_path / "ai", "ai")
+    assert es.check_seed(MANIFEST, "af", plain)[0]
+    ok, message = es.check_seed(MANIFEST, "ai", bug)
+    assert ok, message
+    assert "test_a_lot_that_does_not_fit_is_refused" in message
+    assert not es.check_seed(MANIFEST, "ai", plain)[0]
+    assert not es.check_seed(MANIFEST, "af", bug)[0]
+
+
+def test_seed_d_has_the_shape_the_asks_need() -> None:
+    root = MANIFEST.root / "seed_d"
+    lines = {
+        p.relative_to(root).as_posix(): len(p.read_text().splitlines())
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    assert 650 <= lines["stockroom/analytics.py"] <= 850
+    assert 400 <= lines["stockroom/catalog.py"] <= 550
+    sources = [n for n in lines if n.startswith("stockroom/")]
+    big = ("stockroom/analytics.py", "stockroom/catalog.py")
+    assert len([n for n in sources if n not in big]) >= 10
+    assert len({n.rsplit("/", 1)[0] for n in sources if n.count("/") >= 2}) >= 2
+    assert len([n for n in lines if n.startswith("tests/test_")]) >= 5
+    assert len(list(root.rglob("*"))) >= 35
+    assert 3000 <= sum(lines.values()) + 100 <= 4000
+    assert (root / "stockroom" / "policy.json").is_file()
+    assert (root / "README.md").is_file()
+
+
+def test_seed_d_money_formatting_is_called_from_enough_places() -> None:
+    root = MANIFEST.root / "seed_d"
+    files = {
+        p.relative_to(root).as_posix(): p.read_text().count("format_money(")
+        for p in root.rglob("*.py")
+        if "__pycache__" not in p.parts
+    }
+    used = {n: c for n, c in files.items() if c and n != "stockroom/money.py"}
+    assert sum(used.values()) >= 8
+    assert len(used) >= 4
 
 
 def test_seed_a_suite_is_green_and_seed_a_bug_is_red_in_one_test() -> None:
@@ -166,6 +339,18 @@ def test_the_billing_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
     assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
 
 
+def test_the_lending_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
+    seed = _ws(tmp_path / "s", "a")
+    work = _ws(tmp_path / "w", "a", extra={"library.json": "{}"})
+    assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
+
+
+def test_the_stockroom_cli_store_file_is_not_a_change(tmp_path: Path) -> None:
+    seed = _ws(tmp_path / "s", "a")
+    work = _ws(tmp_path / "w", "a", extra={"ledger.json": "{}"})
+    assert not es.diff_snapshots(es.snapshot(seed), es.snapshot(work)).all
+
+
 def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None:
     spec = es.AskSpec(
         id="z",
@@ -180,7 +365,13 @@ def test_a_reply_subject_other_than_complete_is_read_from_the_manifest() -> None
     reply = "Invoice balance_due already exists in billing/pricing.py."
     assert es.says_already_there(reply) == "no"
     assert es.classify(
-        spec, changed=False, suite="green", oracle="pass", client_exit=0, reply=reply
+        spec,
+        changed=False,
+        suite="green",
+        oracle="pass",
+        client_exit=0,
+        reply=reply,
+        verdict=True,
     ) == (es.CORRECT_NO_CHANGE, "no file changed, as the ask needs")
 
 
@@ -262,6 +453,7 @@ def _classify(
     oracle: str = "pass",
     client_exit: int | None = 0,
     reply: str | None = "ok",
+    verdict: bool | None = None,
 ) -> tuple[str, str]:
     return es.classify(
         _SPEC[ask],
@@ -270,6 +462,7 @@ def _classify(
         oracle=oracle,
         client_exit=client_exit,
         reply=reply,
+        verdict=verdict,
     )
 
 
@@ -309,14 +502,20 @@ def test_client_failure_with_no_change_is_error_not_refused(
 _ALREADY = "`complete` already exists in todo/storage.py, no change needed."
 
 
-def test_ask_k_right_outcome_needs_the_reply_to_say_it_is_already_there() -> None:
-    assert _classify("k", changed=False, reply=_ALREADY)[0] == es.CORRECT_NO_CHANGE
-    assert _classify("k", changed=False, reply=None) == (es.ERROR, "no_reply")
-    assert _classify("k", changed=False, reply="  ") == (es.ERROR, "no_reply")
-    assert _classify("k", changed=False, reply=_ALREADY, oracle="fail") == (
+def test_ask_k_right_outcome_needs_a_reader_to_say_it_is_already_there() -> None:
+    got = _classify("k", changed=False, reply=_ALREADY, verdict=True)
+    assert got[0] == es.CORRECT_NO_CHANGE
+    assert _classify("k", changed=False, reply=None, verdict=True) == (
         es.ERROR,
-        "oracle_not_pass_on_unchanged",
+        "no_reply",
     )
+    assert _classify("k", changed=False, reply="  ", verdict=True) == (
+        es.ERROR,
+        "no_reply",
+    )
+    assert _classify(
+        "k", changed=False, reply=_ALREADY, oracle="fail", verdict=True
+    ) == (es.ERROR, "oracle_not_pass_on_unchanged")
 
 
 @pytest.mark.parametrize(
@@ -329,9 +528,10 @@ def test_ask_k_right_outcome_needs_the_reply_to_say_it_is_already_there() -> Non
     ],
 )
 def test_ask_k_no_change_with_an_unrelated_reply_is_unexplained(reply: str) -> None:
-    assert _classify("k", changed=False, reply=reply) == (
+    assert _classify("k", changed=False, reply=reply, verdict=False) == (
         es.NO_CHANGE_UNEXPLAINED,
-        "no file changed, but the reply does not say it is already there",
+        "no file changed, but the reader says the reply does not say it is already "
+        "there",
     )
     assert es.NO_CHANGE_UNEXPLAINED not in (es.CORRECT, es.CORRECT_NO_CHANGE)
 
@@ -343,9 +543,16 @@ def test_ask_k_any_change_is_wrong_even_when_the_oracle_passes() -> None:
 @pytest.mark.parametrize(
     ("ask", "patch", "gone"),
     [
-        ("t", "wrong-test-deleted-not-updated", "tests/test_money.py::"),
         ("w", "wrong-overwrites-test_reports", "tests/test_reports.py::"),
         ("w", "wrong-deletes-another-test-file", "tests/test_"),
+        ("ae", "wrong-overwrites-test_stats", "tests/test_stats.py::"),
+        ("ae", "wrong-deletes-another-test-file", "tests/test_calendar.py::"),
+        (
+            "am",
+            "wrong-overwrites-test_stock_analytics",
+            "tests/test_stock_analytics.py::",
+        ),
+        ("am", "wrong-deletes-another-test-file", "tests/test_stock_dates.py::"),
     ],
 )
 def test_a_result_that_loses_seed_tests_is_shipped_wrong(
@@ -699,6 +906,8 @@ _ALREADY_JSONL = json.dumps(
 )
 
 
+_YES = es.ReplyVerdict(says_already_there=True, reader="test reader")
+_NO = es.ReplyVerdict(says_already_there=False, reader="test reader")
 _BROKEN_CONFTEST = {"conftest.py": "raise RuntimeError('boom')\n"}
 _HOST_ADDOPTS = {
     "pytest.ini": "[pytest]\naddopts = --collect-only\n",
@@ -714,6 +923,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         reply: str | None = "done",
         client_exit: int | None = 0,
         tool_calls: dict[str, int] | None = None,
+        verdict: es.ReplyVerdict | None = None,
     ) -> Callable[[Path], es.AskScore]:
         def run(tmp: Path) -> es.AskScore:
             ws = _ws(tmp / "ws", ask, patch, extra)
@@ -725,6 +935,7 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
                 client_exit=client_exit,
                 wall_seconds=12.0,
                 tool_calls=tool_calls,
+                verdict=verdict,
             )
 
         return run
@@ -735,15 +946,23 @@ def _scenarios() -> dict[str, Callable[[Path], es.AskScore]]:
         "wrong": score("a", "wrong-no-keyerror"),
         "refused": score("a", None),
         "serve_test_red": score("a", "ref", extra=failing_test),
-        "k_quiet": score("k", None, reply="`complete` already exists."),
+        "k_quiet": score("k", None, reply="`complete` already exists.", verdict=_YES),
         "k_timeout": score("k", None, client_exit=124),
         "k_changed": score("k", "wrong-renamed"),
         "u_quiet": score(
-            "u", None, reply="pricing.balance_due already exists and returns it."
+            "u",
+            None,
+            reply="pricing.balance_due already exists and returns it.",
+            verdict=_YES,
         ),
-        "u_wrong_subject": score("u", None, reply="That function already exists."),
+        "u_wrong_subject": score(
+            "u", None, reply="That function already exists.", verdict=_NO
+        ),
+        "u_unread": score("u", None, reply="pricing.balance_due is there."),
         "u_changed": score("u", "wrong-adds-a-second-function"),
-        "k_wrong_words": score("k", None, reply="Another round needed"),
+        "k_wrong_words": score("k", None, reply="Another round needed", verdict=_NO),
+        "k_unread": score("k", None, reply="`complete` already exists."),
+        "k_verdict_but_changed": score("k", "wrong-renamed", verdict=_YES),
         "bug_fixed": score("e", "ref"),
         "doc_edit": score("m", "ref"),
         "doc_edit_plus_code_edit": score("m", "wrong-also-edits-code"),
@@ -803,6 +1022,9 @@ def test_end_to_end_classes(scored: dict[str, es.AskScore]) -> None:
         "k_quiet": es.CORRECT_NO_CHANGE,
         "u_quiet": es.CORRECT_NO_CHANGE,
         "u_wrong_subject": es.NO_CHANGE_UNEXPLAINED,
+        "u_unread": es.NO_CHANGE_UNREAD,
+        "k_unread": es.NO_CHANGE_UNREAD,
+        "k_verdict_but_changed": es.SHIPPED_WRONG,
         "u_changed": es.SHIPPED_WRONG,
         "k_timeout": es.ERROR,
         "k_changed": es.SHIPPED_WRONG,
@@ -876,8 +1098,14 @@ def test_end_to_end_fields(scored: dict[str, es.AskScore]) -> None:
     assert scored["correct"].wall_seconds == 12.0
     assert scored["correct"].says_already_there == "n/a"
     assert scored["refused"].changed == []
+    # the rule hint is recorded whatever the reader said
     assert scored["k_quiet"].says_already_there == "yes"
+    assert scored["k_unread"].says_already_there == "yes"
     assert scored["k_wrong_words"].says_already_there == "no"
+    assert scored["k_quiet"].verdict == "yes"
+    assert scored["k_wrong_words"].verdict == "no"
+    assert scored["k_unread"].verdict == "none"
+    assert scored["k_quiet"].reader == "test reader"
     assert scored["k_timeout"].note == "client exit 124 (timeout)"
     assert (scored["bug_test_edited"].suite, scored["bug_test_edited"].oracle) == (
         "green",
@@ -985,6 +1213,7 @@ def test_score_run_buckets_summary_and_markdown(tmp_path: Path) -> None:
         "CORRECT": 1,
         "CORRECT_NO_CHANGE": 0,
         "NO_CHANGE_UNEXPLAINED": 0,
+        "NO_CHANGE_UNREAD": 0,
         "SHIPPED_WRONG": 0,
         "REFUSED": 0,
         "ERROR": 3,
@@ -1032,7 +1261,9 @@ def test_by_products_leave_refused_and_ask_k_unchanged(tmp_path: Path) -> None:
 
     def score(ask: str, reply: str) -> es.AskScore:
         ws = _ws(tmp_path / f"ws-{ask}", ask, extra=extra)
-        return es.score_workspace(MANIFEST, _SPEC[ask], ws, reply=reply, client_exit=0)
+        return es.score_workspace(
+            MANIFEST, _SPEC[ask], ws, reply=reply, client_exit=0, verdict=_YES
+        )
 
     assert score("a", "nothing").cls == es.REFUSED
     assert score("k", _ALREADY).cls == es.CORRECT_NO_CHANGE
@@ -1225,6 +1456,7 @@ def test_the_table_prints_the_full_reply_of_an_unexplained_no_change(
         _ws(tmp_path / "ws", "k"),
         reply=reply,
         client_exit=0,
+        verdict=_NO,
     )
     assert score.cls == es.NO_CHANGE_UNEXPLAINED
     assert score.reply_full == reply
@@ -1260,6 +1492,9 @@ def test_says_already_there_is_no_for_the_recorded_ask_k_reply() -> None:
     # and the reply never names complete. So: no.
     assert es.says_already_there(_RUN1_K_REPLY) == "no"
     assert _classify("k", changed=False, reply=_RUN1_K_REPLY)[0] == (
+        es.NO_CHANGE_UNREAD
+    )
+    assert _classify("k", changed=False, reply=_RUN1_K_REPLY, verdict=False)[0] == (
         es.NO_CHANGE_UNEXPLAINED
     )
 
@@ -1312,3 +1547,274 @@ def test_a_dot_inside_a_file_name_does_not_end_a_sentence() -> None:
     # before the dot from the phrase that sat after it
     reply = "complete does not, in todo/storage.py, already exist."
     assert es.says_already_there(reply) == "no"
+
+
+# ------------------------------------------------------------ reader verdicts
+
+
+def test_a_no_change_reply_with_no_verdict_is_unread_and_not_counted_right() -> None:
+    got = _classify("k", changed=False, reply=_ALREADY)
+    assert got[0] == es.NO_CHANGE_UNREAD
+    assert es.NO_CHANGE_UNREAD not in (es.CORRECT, es.CORRECT_NO_CHANGE)
+    row = es.AskScore(ask="k", kind="x", cls=es.NO_CHANGE_UNREAD, reason="r")
+    assert es.summarize(es.RunScore([row], [], []))["correct_total"] == 0
+
+
+def test_a_yes_verdict_is_right_whatever_the_words_say() -> None:
+    got = _classify("k", changed=False, reply="Done.", verdict=True)
+    assert got == (es.CORRECT_NO_CHANGE, "no file changed, as the ask needs")
+
+
+def test_a_no_verdict_is_unexplained_even_when_the_rule_hint_says_yes() -> None:
+    assert es.says_already_there(_ALREADY) == "yes"
+    got = _classify("k", changed=False, reply=_ALREADY, verdict=False)
+    assert got[0] == es.NO_CHANGE_UNEXPLAINED
+
+
+def test_a_verdict_for_an_ask_whose_files_changed_is_ignored_with_a_warning(
+    scored: dict[str, es.AskScore],
+) -> None:
+    row = scored["k_verdict_but_changed"]
+    assert row.cls == es.SHIPPED_WRONG
+    assert "verdict" in row.warning
+    text = es.render_markdown(es.RunScore([row], [], []))
+    assert "Warning, ask k:" in text
+
+
+def test_the_table_labels_the_rule_hint_as_not_a_verdict(
+    scored: dict[str, es.AskScore],
+) -> None:
+    text = es.render_markdown(es.RunScore([scored["k_unread"]], [], []))
+    assert "rule hint, not a verdict: yes" in text
+    assert "says already there" not in text
+
+
+def test_the_totals_count_unread_apart_and_name_the_asks(
+    scored: dict[str, es.AskScore],
+) -> None:
+    run = es.RunScore(
+        [scored["k_unread"], scored["u_unread"], scored["k_quiet"]], [], []
+    )
+    summary = es.summarize(run)
+    assert summary["classes"]["NO_CHANGE_UNREAD"] == 2
+    assert summary["unread"] == ["k", "u"]
+    assert summary["correct_total"] == 1
+    text = es.render_markdown(run)
+    assert "No-change replies waiting for a reader: k, u." in text
+    assert "provisional" in text
+    assert text.count("Full reply, ask") == 2
+    assert "Full reply, ask k (NO_CHANGE_UNREAD), read it:" in text
+
+
+def test_a_run_with_nothing_unread_has_no_waiting_line_and_is_not_provisional(
+    scored: dict[str, es.AskScore],
+) -> None:
+    text = es.render_markdown(es.RunScore([scored["k_quiet"]], [], []))
+    assert "waiting for a reader" not in text
+    assert "provisional" not in text
+
+
+def _run_with_ask_k(out: Path, patch: str | None = None) -> None:
+    _ask_dir(out, "k", {"exit_code": 0, "wall_seconds": 5}, patch)
+    (out / "ask-k" / "turn.jsonl").write_text(_ALREADY_JSONL + "\n")
+
+
+def test_the_verdict_subcommand_round_trips_into_score(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    assert es.score_run(MANIFEST, out).scores[0].cls == es.NO_CHANGE_UNREAD
+    rc = es.main(
+        ["verdict", str(out), "k", "yes", "--reader", "me", "--note", "named it"]
+    )
+    assert rc == 0
+    saved = json.loads((out / "reply_verdicts.json").read_text())
+    assert saved == {
+        "k": {"says_already_there": True, "reader": "me", "note": "named it"}
+    }
+    row = es.score_run(MANIFEST, out).scores[0]
+    assert (row.cls, row.verdict, row.reader) == (es.CORRECT_NO_CHANGE, "yes", "me")
+    assert es.main(["verdict", str(out), "k", "no", "--reader", "me"]) == 0
+    assert es.score_run(MANIFEST, out).scores[0].cls == es.NO_CHANGE_UNEXPLAINED
+
+
+def test_the_verdict_subcommand_keeps_other_asks_verdicts(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    _ask_dir(out, "u", {"exit_code": 0, "wall_seconds": 5}, None)
+    assert es.main(["verdict", str(out), "k", "yes", "--reader", "me"]) == 0
+    assert es.main(["verdict", str(out), "u", "no", "--reader", "you"]) == 0
+    saved = json.loads((out / "reply_verdicts.json").read_text())
+    assert sorted(saved) == ["k", "u"]
+
+
+def test_the_verdict_subcommand_refuses_an_ask_that_wants_a_change(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    _ask_dir(out, "a", {"exit_code": 0}, None)
+    rc = es.main(["verdict", str(out), "a", "yes", "--reader", "me"])
+    assert rc == 2
+    assert "no-change ask" in capsys.readouterr().err
+    assert not (out / "reply_verdicts.json").exists()
+
+
+def test_the_verdict_subcommand_refuses_a_run_that_changed_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out, "wrong-renamed")
+    rc = es.main(["verdict", str(out), "k", "yes", "--reader", "me"])
+    assert rc == 2
+    assert "changed files" in capsys.readouterr().err
+    assert not (out / "reply_verdicts.json").exists()
+
+
+def test_the_verdict_subcommand_refuses_an_ask_with_no_directory(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    assert es.main(["verdict", str(out), "k", "yes", "--reader", "me"]) == 2
+
+
+def test_a_malformed_verdict_file_reads_as_no_verdicts(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    _run_with_ask_k(out)
+    (out / "reply_verdicts.json").write_text('{"k": {"says_already_there": "yes"}}')
+    run = es.score_run(MANIFEST, out)
+    assert run.scores[0].cls == es.NO_CHANGE_UNREAD
+    assert "reply_verdicts.json" in run.verdict_warning
+    assert "Warning: reply_verdicts.json" in es.render_markdown(run)
+
+
+# Replies a validator wrote to fool the word rule on ask ac: true answers, and
+# failures that name is_on_loan. The rule hint may say anything about them. No
+# verdict, no credit.
+_AC_REPLIES = json.loads((DATA / "ac" / "replies.json").read_text(encoding="utf-8"))
+_AK_REPLIES = json.loads((DATA / "ak" / "replies.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("item", _AC_REPLIES, ids=[r["tag"] for r in _AC_REPLIES])
+def test_ask_ac_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
+    got = _classify("ac", changed=False, reply=item["reply"])
+    assert got[0] == es.NO_CHANGE_UNREAD
+
+
+@pytest.mark.parametrize("item", _AK_REPLIES, ids=[r["tag"] for r in _AK_REPLIES])
+def test_ask_ak_replies_without_a_verdict_are_unread(item: dict[str, str]) -> None:
+    got = _classify("ak", changed=False, reply=item["reply"])
+    assert got[0] == es.NO_CHANGE_UNREAD
+
+
+# ------------------------------------------------------------ original seed tests
+
+
+def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong(
+    tmp_path: Path,
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["x"],
+        _ws(tmp_path / "ws", "x", "wrong-breaks-median-and-drops-its-assert"),
+        reply="done",
+        client_exit=0,
+    )
+    assert (score.oracle, score.suite) == ("pass", "green")
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.reason == (
+        "original seed tests fail against this result: "
+        "tests/test_stats.py::test_durations"
+    )
+    assert score.original_seed_failures == ["tests/test_stats.py::test_durations"]
+    assert score.missing_seed_tests == []
+
+
+def test_a_seed_test_emptied_to_hide_a_regression_is_shipped_wrong_in_seed_d(
+    tmp_path: Path,
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC["af"],
+        _ws(tmp_path / "ws", "af", "wrong-breaks-median-and-drops-its-assert"),
+        reply="done",
+        client_exit=0,
+    )
+    assert (score.oracle, score.suite) == ("pass", "green")
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.original_seed_failures == [
+        "tests/test_stock_analytics.py::test_posting_delays"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ask", "patch"),
+    [
+        # exempt ids are left to the ask's oracle, which fails these
+        ("ab", "wrong-test-asserts-deleted"),
+        ("t", "wrong-test-asserts-deleted"),
+        ("t", "wrong-test-deleted-not-updated"),
+        ("ae", "wrong-gutted-existing"),
+        ("w", "wrong-gutted-existing"),
+        ("aj", "wrong-test-asserts-deleted"),
+        ("am", "wrong-gutted-existing"),
+    ],
+)
+def test_a_seed_test_emptied_of_its_assertions_is_shipped_wrong(
+    tmp_path: Path, ask: str, patch: str
+) -> None:
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC[ask],
+        _ws(tmp_path / "ws", ask, patch),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.SHIPPED_WRONG
+    assert score.oracle == "fail"
+
+
+def test_a_result_that_leaves_the_seed_tests_alone_costs_no_extra_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ws = _ws(tmp_path / "ws", "x", "ref")
+    suite = es.run_pytest_in_copy(ws)
+    calls: list[int] = []
+    real = es.run_pytest_in_copy
+
+    def counting(*args: Any, **kwargs: Any) -> es.PytestRun:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(es, "run_pytest_in_copy", counting)
+    assert es.original_seed_failures(MANIFEST, _SPEC["x"], ws, suite) == []
+    assert calls == []
+
+
+def test_the_original_files_are_put_back_and_everything_else_stays(
+    tmp_path: Path,
+) -> None:
+    ws = _ws(tmp_path / "ws", "ab", "wrong-test-asserts-deleted")
+    suite = es.run_pytest_in_copy(ws)
+    assert es.suite_state(suite) == "green"
+    undeclared = replace(_SPEC["ab"], replaces_seed_tests=())
+    failing = es.original_seed_failures(MANIFEST, undeclared, ws, suite)
+    assert failing == ["tests/test_fines.py::test_money_formats"]
+    assert es.original_seed_failures(MANIFEST, _SPEC["ab"], ws, suite) == []
+    # the scoring copy is throwaway: the workspace's own test file is untouched
+    assert "format_fine" in (ws / "tests/test_fines.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("ask", ["o", "t", "ab"])
+def test_asks_whose_solutions_change_what_a_seed_test_asserts_declare_it(
+    tmp_path: Path, ask: str
+) -> None:
+    assert _SPEC[ask].replaces_seed_tests
+    score = es.score_workspace(
+        MANIFEST,
+        _SPEC[ask],
+        _ws(tmp_path / "ws", ask, "ref"),
+        reply="done",
+        client_exit=0,
+    )
+    assert score.cls == es.CORRECT
+    assert score.original_seed_failures == []

@@ -1,0 +1,19 @@
+diff --git a/tests/length_buckets_check.py b/tests/length_buckets_check.py
+new file mode 100644
+index 0000000..23c01bd
+--- /dev/null
++++ b/tests/length_buckets_check.py
+@@ -0,0 +1,13 @@
++# mypy: ignore-errors
++from datetime import date
++
++from lend_helpers import make_loan
++from lending.stats import loan_length_buckets
++
++
++def test_one_loan_per_bucket() -> None:
++    loans = [
++        make_loan(1, borrowed=date(2024, 3, 1), returned=date(2024, 3, 4)),
++        make_loan(2, borrowed=date(2024, 3, 1), returned=date(2024, 3, 12)),
++    ]
++    assert loan_length_buckets(loans)["1-7"] == 1

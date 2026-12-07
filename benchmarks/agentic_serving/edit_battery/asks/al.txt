@@ -1,0 +1,1 @@
+I want to load the stock list into a spreadsheet, so give the stock command a --csv flag. With it, print CSV rather than the table: first a header row sku,name,on_hand, then a row for every item the table would list, holding its SKU, name and units on hand. Mention the flag in the README and leave everything else in the README alone.

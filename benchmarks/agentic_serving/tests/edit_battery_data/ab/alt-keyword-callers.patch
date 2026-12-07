@@ -1,0 +1,103 @@
+diff --git a/lending/cli.py b/lending/cli.py
+index 8c40b9d..7536b72 100644
+--- a/lending/cli.py
++++ b/lending/cli.py
+@@ -133,7 +133,7 @@ def _cmd_return(args: argparse.Namespace, library: Library, store: LibraryStore)
+     store.save(library)
+     title = library.books[loan.book_id].title
+     fine = loan_fine(loan, library.members[loan.member_id], today)
+-    suffix = f", fine {format_fine(fine)}" if fine else ""
++    suffix = f", fine {format_fine(fine, symbol="$")}" if fine else ""
+     print(f"returned {title}{suffix}")
+     return 0
+ 
+diff --git a/lending/fines.py b/lending/fines.py
+index 68cd471..641c436 100644
+--- a/lending/fines.py
++++ b/lending/fines.py
+@@ -29,5 +29,5 @@ def describe_fine(loan: Loan, member: Member, book: Book, today: date) -> str:
+     late = days_late(loan, today)
+     if late == 0:
+         return f"{book.title}: no fine"
+-    amount = format_fine(loan_fine(loan, member, today))
++    amount = format_fine(loan_fine(loan, member, today), symbol="$")
+     return f"{book.title}: {late} days late, fine {amount}"
+diff --git a/lending/money.py b/lending/money.py
+index 8e57699..1bcdcc2 100644
+--- a/lending/money.py
++++ b/lending/money.py
+@@ -22,8 +22,8 @@ def plain_amount(cents: int) -> str:
+     return f"{sign}{whole}.{part:02d}"
+ 
+ 
+-def format_fine(cents: int) -> str:
+-    """Cents as dollars for people: 123456 -> "$1,234.56", -250 -> "-$2.50"."""
++def format_fine(cents: int, symbol: str) -> str:
++    """Cents as money for people, with the symbol in front: 123456 -> "$1,234.56"."""
+     sign = "-" if cents < 0 else ""
+     whole, part = divmod(abs(cents), 100)
+-    return f"{sign}${whole:,}.{part:02d}"
++    return f"{sign}{symbol}{whole:,}.{part:02d}"
+diff --git a/lending/output/render.py b/lending/output/render.py
+index 126dac3..57cb42b 100644
+--- a/lending/output/render.py
++++ b/lending/output/render.py
+@@ -41,7 +41,7 @@ def render_loans(library: Library, loans: list[Loan]) -> str:
+ def render_fines(library: Library, today: date) -> str:
+     """One line per member who owes a fine, biggest first."""
+     rows = [
+-        [member.name, format_fine(cents)]
++        [member.name, format_fine(cents, symbol="$")]
+         for member, cents in members_owing(library, today)
+     ]
+     return render_table(["member", "fine"], rows)
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..e8fe504 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -657,7 +657,7 @@ def render_overdue(library: Library, today: date) -> str:
+     for loan in late:
+         who = library.members[loan.member_id]
+         what = library.books[loan.book_id]
+-        fine = format_fine(loan_fine(loan, who, today))
++        fine = format_fine(loan_fine(loan, who, today), symbol="$")
+         lines.append(f"{what.title}  {who.name}  {days_late(loan, today)} days  {fine}")
+     return "\n".join(lines)
+ 
+@@ -671,8 +671,8 @@ def render_summary(library: Library, today: date) -> str:
+         ("out now", str(open_count(loans))),
+         ("overdue", str(overdue_count(loans, today))),
+         ("holds", str(len(library.holds))),
+-        ("fines", format_fine(total_fines(library, today))),
+-        ("value", format_fine(collection_value(library))),
++        ("fines", format_fine(total_fines(library, today), symbol="$")),
++        ("value", format_fine(collection_value(library), symbol="$")),
+     ]
+     return "\n".join(f"{label:<9}{value}" for label, value in rows)
+ 
+@@ -681,7 +681,7 @@ def render_owing(library: Library, today: date) -> str:
+     rows = members_owing(library, today)
+     if not rows:
+         return "no fines"
+-    return "\n".join(f"{member.name}  {format_fine(cents)}" for member, cents in rows)
++    return "\n".join(f"{member.name}  {format_fine(cents, symbol="$")}" for member, cents in rows)
+ 
+ 
+ def render_genres(library: Library, loans: Sequence[Loan]) -> str:
+diff --git a/tests/test_fines.py b/tests/test_fines.py
+index f68716c..5ec614e 100644
+--- a/tests/test_fines.py
++++ b/tests/test_fines.py
+@@ -22,9 +22,9 @@ def test_to_cents_rounds_half_to_even() -> None:
+ 
+ 
+ def test_money_formats() -> None:
+-    assert format_fine(123456) == "$1,234.56"
+-    assert format_fine(5) == "$0.05"
+-    assert format_fine(-250) == "-$2.50"
++    assert format_fine(123456, symbol="$") == "$1,234.56"
++    assert format_fine(5, symbol="$") == "$0.05"
++    assert format_fine(-250, symbol="$") == "-$2.50"
+     assert plain_amount(150) == "1.50"
+     assert plain_amount(-7) == "-0.07"
+ 

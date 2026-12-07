@@ -1,0 +1,68 @@
+diff --git a/README.md b/README.md
+index e5b7ad9..42ced2c 100644
+--- a/README.md
++++ b/README.md
+@@ -38,7 +38,7 @@ makes every command behave as if it were that date.
+ | `adjust SKU DELTA BIN` | correct a bin by a signed number of units |
+ | `post ID` | post a movement to the books |
+ | `count SKU BIN COUNTED` | record a stock count and show any shortfall |
+-| `stock` | list the items that are in stock (`--location BIN`, `--low`) |
++| `stock` | list the items that are in stock (`--location BIN`, `--low`, `--csv`) |
+ | `moves` | list movements, newest first (`--sku`, `--unposted`) |
+ | `writeoffs` | list what was written off |
+ | `search TEXT` | find items by name, SKU or tag (`--stocked`) |
+diff --git a/stockroom/cli.py b/stockroom/cli.py
+index e7a8fe9..120151f 100644
+--- a/stockroom/cli.py
++++ b/stockroom/cli.py
+@@ -14,7 +14,7 @@ from .errors import StockError
+ from .models import Bin, Item, Ledger
+ from .money import format_money, to_cents
+ from .movements import on_hand
+-from .output.export import write_items_csv
++from .output.export import stock_to_csv, write_items_csv
+ from .output.render import (
+     render_daily_report,
+     render_item,
+@@ -87,6 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
+     stock = sub.add_parser("stock", help="list the items that are in stock")
+     stock.add_argument("--location")
+     stock.add_argument("--low", action="store_true")
++    stock.add_argument("--csv", action="store_true")
+ 
+     moves = sub.add_parser("moves", help="list movements, newest first")
+     moves.add_argument("--sku")
+@@ -188,7 +189,11 @@ def _stock_items(args: argparse.Namespace, ledger: Ledger) -> list[Item]:
+ 
+ def _cmd_stock(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -> int:
+     items = _stock_items(args, ledger)
+-    print(render_stock(ledger, items, args.location))
++    if args.csv:
++        rows = [(i, on_hand(ledger.moves, i.sku, args.location)) for i in items]
++        print(stock_to_csv([(i.__class__(i.sku, i.sku, i.category, 0, 0), n) for i, n in rows]), end="")
++    else:
++        print(render_stock(ledger, items, args.location))
+     return 0
+ 
+ 
+diff --git a/stockroom/output/export.py b/stockroom/output/export.py
+index d871dda..2b6ea43 100644
+--- a/stockroom/output/export.py
++++ b/stockroom/output/export.py
+@@ -38,3 +38,16 @@ def write_items_csv(path: str | Path, items: Iterable[Item]) -> int:
+     rows = list(items)
+     Path(path).write_text(items_to_csv(rows), encoding="utf-8")
+     return len(rows)
++
++
++STOCK_HEADER = ["sku", "name", "on_hand"]
++
++
++def stock_to_csv(rows: Iterable[tuple[Item, int]]) -> str:
++    """One header row, then one row per item with its units on hand, as CSV text."""
++    buffer = io.StringIO()
++    writer = csv.writer(buffer, lineterminator="\n")
++    writer.writerow(STOCK_HEADER)
++    for item, units in rows:
++        writer.writerow([item.sku, item.name, str(units)])
++    return buffer.getvalue()

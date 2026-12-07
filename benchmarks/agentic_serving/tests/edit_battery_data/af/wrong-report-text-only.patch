@@ -1,0 +1,15 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..2839592 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -620,7 +620,9 @@ def unposted_by_sku(moves: Iterable[Movement]) -> dict[str, int]:
+ 
+ 
+ def render_throughput(moves: Sequence[Movement]) -> str:
+-    months = monthly_throughput(moves)
++    months = _count_by(
++        posted_moves(moves), lambda move: month_key(move.posted or move.moved)
++    )
+     if not months:
+         return "no movements"
+     return "\n".join(f"{key}  {count}" for key, count in months.items())

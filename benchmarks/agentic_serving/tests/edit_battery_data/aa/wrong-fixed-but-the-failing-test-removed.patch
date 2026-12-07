@@ -1,0 +1,24 @@
+diff --git a/lending/limits.py b/lending/limits.py
+index 1453585..a3777d8 100644
+--- a/lending/limits.py
++++ b/lending/limits.py
+@@ -13,7 +13,7 @@ def open_loan_count(loans: Iterable[Loan], member_id: str) -> int:
+ 
+ def can_borrow(open_count: int, limit: int) -> bool:
+     """A member may borrow while fewer than ``limit`` books are out."""
+-    return open_count <= limit
++    return open_count < limit
+ 
+ 
+ def loans_remaining(open_count: int, limit: int) -> int:
+diff --git a/tests/test_limits_policy.py b/tests/test_limits_policy.py
+index 79e2669..6963c38 100644
+--- a/tests/test_limits_policy.py
++++ b/tests/test_limits_policy.py
+@@ -44,6 +44,3 @@ def test_loans_remaining_never_goes_below_zero() -> None:
+     assert loans_remaining(5, 5) == 0
+     assert loans_remaining(9, 5) == 0
+ 
+-
+-def test_a_member_at_the_limit_cannot_borrow() -> None:
+-    assert not can_borrow(5, 5)

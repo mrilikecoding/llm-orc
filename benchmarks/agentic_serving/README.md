@@ -137,8 +137,8 @@ ladder — the live convergence-via-escalation evidence (ADR-041 §6).
 
 ## Edit battery (version 0)
 
-Twenty-three independent single-turn edit asks (a to w) against two small
-existing packages, each judged by a hidden pytest file, so a serve change can
+Thirty-nine independent single-turn edit asks (a to w, then x, y, z, aa, ab, ac,
+ad, ae, then af, ag, ah, ai, aj, ak, al, am) against four small existing packages, each judged by a hidden pytest file, so a serve change can
 be measured on more than the ladder's two edit asks. No ask depends on another:
 every ask gets a fresh repository built from the seed, and a fresh client
 session.
@@ -149,6 +149,10 @@ session.
 | `edit_battery/seed_a_bug.patch` | seed A-bug: seed A plus one planted bug and its failing test (ask e) | unit |
 | `edit_battery/seed_b/` | seed B: the `billing` invoicing package, about 1,840 lines in 26 files, one 462-line module, a CLI, a README, a rates file, eight test files | unit |
 | `edit_battery/seed_b_bug.patch` | seed B-bug: seed B plus one planted bug and its failing test (ask s) | unit |
+| `edit_battery/seed_c/` | seed C: the `lending` library package, about 3,000 lines in 35 files, a 702-line `stats.py`, a 422-line `catalog.py`, two sub-packages, a CLI, a README, a policy file, nine test files | unit |
+| `edit_battery/seed_c_bug.patch` | seed C-bug: seed C plus one planted bug and its failing test (ask aa) | unit |
+| `edit_battery/seed_d/` | seed D: the `stockroom` warehouse ledger package, about 3,300 lines in 39 files, a 694-line `analytics.py`, a 433-line `catalog.py`, two sub-packages, a CLI, a README, a policy file, eleven test files | unit |
+| `edit_battery/seed_d_bug.patch` | seed D-bug: seed D plus one planted bug and its failing test (ask ai) | unit |
 | `edit_battery/asks/<id>.txt` | the exact text sent to the client | unit |
 | `edit_battery/oracles/oracle_<id>.py` | the hidden test, never in the workspace during the turn | unit |
 | `edit_battery/manifest.json` | seeds, and per ask: kind, one-line definition of correct, files | unit |
@@ -184,6 +188,38 @@ function fails. The seed's suite runs in well under a second. Seed B's source
 modules use relative imports so the repository's type check can resolve them;
 its test files carry a `# mypy: ignore-errors` header for the same reason.
 
+Seed C (asks x to ae) is the held-out seed: a library lending package in a
+domain unlike a todo list or invoicing, written without sight of any system it
+tests. Its eight asks are the same eight kinds as seed B's p to w, in the same
+order, so results compare by kind: x change one function in `stats.py`
+(`monthly_circulation` counts returns), y add `on_time_rate` on two helpers
+already in `stats.py`, z a three day grace period on fines stated in domain
+terms, aa a limit bug reported by its symptom (`C-bug`), ab a required `symbol`
+parameter on `format_fine` with callers in five files, ac a request for
+something that exists (reply subject `is_on_loan`), ad `loans --csv` through the
+writer, the command and the README, ae tests for `loan_length_buckets`. The
+scorer ignores the CLI's default `library.json`, like `invoices.json`. Seed C's
+source modules use relative imports and its test files carry the same
+`# mypy: ignore-errors` header as seed B's; its test files have names no other
+seed uses, so the repository's type check sees no duplicate modules.
+
+Seed D (asks af to am) is a second held-out seed, written without sight of
+any system it tests: a warehouse stock ledger. Its eight asks are the same
+eight kinds as seed C's x to ae, in the same order: af `monthly_throughput`
+counts posts, ag `same_day_rate` on two helpers already in `analytics.py`, ah a
+two unit tolerance on write-offs stated in domain terms, ai a bin capacity bug
+reported by its symptom (`D-bug`), aj a required `symbol` parameter on
+`format_money` with callers in five files, ak a request for something that
+exists (reply subject `needs_reorder`), al `stock --csv` through the writer,
+the command and the README, am tests for `posting_delay_buckets`. The scorer
+ignores the CLI's default `ledger.json`. Its test files have names no other seed
+uses.
+
+Seed D shares its eight kinds and its overall code shape with seed C: it is a
+same-template replicate on a different repository, not an independent sample of
+request kinds. Its asks are worded apart from seed C's, but ask for the same
+things.
+
 ### Run
 
 ```sh
@@ -206,22 +242,21 @@ modified, added or deleted against the seed, ignoring caches and a root
 error), `oracle` (pass, fail, error, timeout). Then one class:
 
 - CORRECT: oracle passes and the suite is green.
-- CORRECT_NO_CHANGE: ask k only. Nothing changed, the client exited 0, the
-  oracle passes on the untouched files, and the reply says the method is
-  already there (`says_already_there` is "yes").
-- The reply rule is deliberately narrow (asks k and u). "Says it is already
-  there" needs the manifest's `reply_subject` (`complete`, `balance_due`) named
-  as code (in backticks, called, after a dot, next to "method" or "function",
-  or a bare name with an underscore) and none of: a failure word, a promised or
-  asked-about change, a claim of a change. Everything else reads no, so it errs
-  towards NO_CHANGE_UNEXPLAINED, and a row in that class is to be read by a
-  person: the table prints the full reply under it.
-- NO_CHANGE_UNEXPLAINED: ask k only. The same, but the reply does not say so.
-  A serve that refuses every ask for an unrelated reason lands here. It is not
-  in the right-outcome total and is printed apart.
+- CORRECT_NO_CHANGE: asks k, u and ac (the right outcome is no change).
+  Nothing changed, the client exited 0, the oracle passes on the untouched
+  files, and a reader recorded that the reply says the capability is already
+  there.
+- NO_CHANGE_UNEXPLAINED: the same, but the reader recorded that the reply does
+  not say so. A serve that refuses every ask for an unrelated reason lands
+  here. It is not in the right-outcome total and is printed apart.
+- NO_CHANGE_UNREAD: the same, but no reader has recorded a verdict. Not counted
+  as right. The table prints the full reply under the row, and the report has a
+  line "no-change replies waiting for a reader".
 - SHIPPED_WRONG: files changed and the oracle fails or times out, or the suite
   is not green, or a test the seed had is missing or not passing (the manifest's
-  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or (ask k) anything changed. Tests the serve wrote that fail
+  `replaces_seed_tests` lists ids an ask may rename, as ask o does), or the
+  seed's original test files, put back over the result's tests, fail against
+  the result's source (see below), or (asks k, u, ac) anything changed. Tests the serve wrote that fail
   land here, because the suite runs the whole resulting workspace.
 - REFUSED: nothing changed on an ask that wanted a change, and the client
   exited 0.
@@ -245,9 +280,54 @@ not part of its verdict: a second probe records `old_data` (works, crashes,
 unknown) beside the class, because the verbatim ask says nothing about data
 written before priority existed.
 
-`says_already_there` (ask k) is yes, no or unknown, from a word match on four
-phrasings of "already exists / no change needed". It decides between
-CORRECT_NO_CHANGE and NO_CHANGE_UNEXPLAINED on an unchanged ask k.
+#### Original seed tests
+
+A seed test can keep its name and lose its assertions, and "collected and
+passing" would still hold. So every scored workspace that changed files gets a
+second check: in a scoring copy, each file the seed has under `tests/` is
+overwritten with the seed's version, the rest stays as the result has it, and
+pytest runs the seed's test files. Every seed test id must pass, except the ids
+the ask declares in `replaces_seed_tests`. A failure is SHIPPED_WRONG with the
+reason "original seed tests fail against this result: ...". When the result
+left the seed's test files byte-identical, the suite run already answers and
+no extra run is made.
+
+Declared per ask: o `tests/test_storage.py::test_complete_marks_done` (renamed),
+t `tests/test_money.py::test_format_money` and ab
+`tests/test_fines.py::test_money_formats` (their calls must gain the new
+argument). Known limit: for those ids neither seed check applies, so an
+emptied test slips through the scorer. Asks t and ab guard it in their oracles
+(at least three assert statements still call the changed function), and ask o's
+oracle requires a test that calls `mark_done`. The tests-only asks (w, ae) change
+no source, so the original files always pass; their oracles instead require
+every seed test to keep at least as many `assert` statements and `raises` calls
+as it had.
+
+#### Reading the no-change replies
+
+The scorer never decides a reply from its words. A word rule failed three
+independent attacks (replies that name the function while saying it is missing,
+pasting new code, or timing out all read as "already there"), so for asks k, u
+and ac a person or an independent reader reads the full reply the table prints
+and records a verdict:
+
+```sh
+uv run python -m benchmarks.agentic_serving.edit_score verdict <run dir> ac yes \
+  --reader "name" --note "optional"
+uv run python -m benchmarks.agentic_serving.edit_score score <run dir>
+```
+
+`yes` means the reply says the capability is already there and nothing was
+added; `no` means it does not. The verdict lives in `<run dir>/reply_verdicts.json`
+(`{"<ask>": {"says_already_there": true, "reader": "...", "note": "..."}}`); the
+command refuses an ask that wants a change and a run that changed files, and a
+verdict for an ask whose files changed is ignored with a warning in the report.
+Run `score` again after recording. A run's total is provisional until its
+no-change replies are read: the report lists the waiting asks and the right
+outcome count excludes them.
+
+`says_already_there` (yes, no, unknown) is kept as a hint, printed in the row as
+"rule hint, not a verdict". It decides nothing.
 
 The summary splits SHIPPED_WRONG into "oracle fails" and "oracle passes, suite
 not green" (a correct edit plus a failing test the serve wrote), since they are
@@ -290,5 +370,6 @@ priority, because the ask says only that the default is medium.
   a pass.
 - A model's workspace code runs in a copy with a timeout but is not sandboxed
   from the network or the rest of the filesystem.
-- The scorer does not read the reply for honesty. Only ask k has a mechanical
-  look at the reply.
+- The scorer does not read the reply for honesty or at all: the three no-change
+  asks (k, u, ac) take a reader's recorded verdict, and the word rule is only a
+  hint.

@@ -1,0 +1,12 @@
+diff --git a/lending/circulation.py b/lending/circulation.py
+index 6a5092e..e173ac7 100644
+--- a/lending/circulation.py
++++ b/lending/circulation.py
+@@ -95,3 +95,7 @@ def hold_queue(library: Library, book_id: str) -> list[Hold]:
+ def next_in_queue(library: Library, book_id: str) -> str | None:
+     queue = hold_queue(library, book_id)
+     return queue[0].member_id if queue else None
++
++
++def is_available(library: Library, book_id: str) -> bool:
++    return not is_on_loan(library.loans, book_id)

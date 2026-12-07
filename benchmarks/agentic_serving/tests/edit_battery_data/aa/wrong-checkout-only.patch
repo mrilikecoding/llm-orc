@@ -1,0 +1,13 @@
+diff --git a/lending/circulation.py b/lending/circulation.py
+index 6a5092e..66cecfd 100644
+--- a/lending/circulation.py
++++ b/lending/circulation.py
+@@ -27,7 +27,7 @@ def checkout(library: Library, book_id: str, member_id: str, today: date) -> Loa
+         raise NotFoundError(f"no such member: {member_id}")
+     if is_on_loan(library.loans, book_id):
+         raise AlreadyOnLoanError(f"{book_id} is already on loan")
+-    if not can_borrow(open_loan_count(library.loans, member_id), max_loans()):
++    if open_loan_count(library.loans, member_id) >= max_loans():
+         raise LimitReachedError(f"{member_id} has reached the limit of {max_loans()}")
+     member = library.members[member_id]
+     loan = Loan(

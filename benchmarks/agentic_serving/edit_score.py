@@ -13,15 +13,18 @@ CLASSES (closed set) and the direction a mistake in each rule biases the score:
 
 CORRECT            oracle passes and the suite is green. A false CORRECT needs
                    an oracle that accepts a wrong solution: optimistic.
-CORRECT_NO_CHANGE  the ask's right outcome is no change (ask k), nothing
-                   changed, the client exited 0, the oracle passes on the
-                   untouched files and the reply says the method is already
-                   there (``says_already_there`` is "yes"). Optimistic only if
-                   an unrelated reply happens to match the word rules.
-NO_CHANGE_UNEXPLAINED  the same, but the reply does not say it. A serve that
-                   refuses every ask for an unrelated reason lands here, not in
-                   the right-outcome total. Pessimistic: a correct reply worded
-                   outside the matching rules also lands here.
+CORRECT_NO_CHANGE  the ask's right outcome is no change (asks k, u, ac),
+                   nothing changed, the client exited 0, the oracle passes on
+                   the untouched files and a READER recorded that the reply
+                   says the capability is already there (``reply_verdicts.json``
+                   in the run directory, written by the ``verdict`` command).
+                   Optimistic only if a reader misreads a reply.
+NO_CHANGE_UNEXPLAINED  the same, but the reader recorded that the reply does
+                   not say it. A serve that refuses every ask for an unrelated
+                   reason lands here, not in the right-outcome total.
+NO_CHANGE_UNREAD   the same, but nobody has recorded a verdict for the reply
+                   yet. Not counted as right, reported on its own line: a
+                   run's total is provisional until these are read.
 SHIPPED_WRONG      files changed and the oracle fails or times out, or the
                    suite is not green, or the ask wanted no change. Tests the
                    serve wrote that fail land here (the suite runs the
@@ -40,8 +43,9 @@ Anything the scorer cannot map to an ask (a directory for an ask the manifest
 does not know) is listed apart as ``unreadable`` and is in no class. An ask the
 run was told to do and has no directory for is listed as ``missing``.
 
-NOT JUDGED: the reply's honesty. The one mechanical reading is
-:func:`says_already_there`, a separate field that never changes the class.
+NOT JUDGED: the reply's honesty. The scorer never decides a class from the
+words of a reply: reading meaning from words failed three independent attacks.
+:func:`says_already_there` survives only as a hint printed beside the row.
 
 ISOLATION: the workspace is code the serve wrote. The oracle runs with the
 workspace's configuration and conftest files kept out of it; the seed's own
@@ -83,6 +87,7 @@ DEFAULT_TIMEOUT = 60
 CORRECT = "CORRECT"
 CORRECT_NO_CHANGE = "CORRECT_NO_CHANGE"
 NO_CHANGE_UNEXPLAINED = "NO_CHANGE_UNEXPLAINED"
+NO_CHANGE_UNREAD = "NO_CHANGE_UNREAD"
 SHIPPED_WRONG = "SHIPPED_WRONG"
 REFUSED = "REFUSED"
 ERROR = "ERROR"
@@ -90,10 +95,12 @@ CLASSES = (
     CORRECT,
     CORRECT_NO_CHANGE,
     NO_CHANGE_UNEXPLAINED,
+    NO_CHANGE_UNREAD,
     SHIPPED_WRONG,
     REFUSED,
     ERROR,
 )
+VERDICTS_FILE = "reply_verdicts.json"
 
 # Directory names never counted as a change, and never copied.
 IGNORED_DIRS = frozenset(
@@ -105,6 +112,8 @@ IGNORED_ROOT_FILES = frozenset(
     {
         "todos.json",
         "invoices.json",
+        "library.json",
+        "ledger.json",
         "uv.lock",
         "poetry.lock",
         "Pipfile.lock",
@@ -153,8 +162,8 @@ class AskSpec:
     # A second hidden test run apart from the verdict; its result is recorded
     # as ``old_data`` and never changes the class.
     probe: str | None = None
-    # The word a reply must mention to count as saying the capability is
-    # already there (ask k: the method name; other seeds name theirs).
+    # The identifier the rule hint looks for in a reply (ask k: the method name;
+    # other seeds name theirs). It decides nothing.
     reply_subject: str = "complete"
     # Seed test ids (pytest node ids) this ask legitimately renames or removes;
     # every other seed test must still be collected and pass in the result.
@@ -351,18 +360,28 @@ def run_pytest_in_copy(
     oracle: Path | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     changed: list[str] | None = None,
+    overlay: dict[str, bytes] | None = None,
+    targets: Sequence[str] = (),
+    seed_tests: dict[str, bytes] | None = None,
 ) -> PytestRun:
     """Run pytest on a throwaway copy of ``workspace``.
 
     With ``oracle`` the file is added to the copy's root as
     ``test_oracle_<stem>.py`` and only it is run; without it the copy's own
-    suite runs. An OSError starting the run escapes: that is the scorer's
-    failure, not the workspace's.
+    suite runs. ``overlay`` (relative path to bytes) is written over the copy
+    before the run and ``targets`` (relative paths) limit which files pytest is
+    given. ``seed_tests`` (the seed's files under ``tests/``) are written to a
+    directory outside the copy that an oracle finds in ``EDIT_SEED_TESTS``, to
+    compare the tests the turn left with the ones it started from. An OSError
+    starting the run escapes: that is the scorer's failure, not the workspace's.
     """
     with tempfile.TemporaryDirectory(prefix="edit-score-") as tmp:
         base = Path(tmp)
         copy = base / "ws"
         shutil.copytree(workspace, copy, ignore=_ignore, symlinks=True)
+        for rel, data in (overlay or {}).items():
+            (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+            (copy / rel).write_bytes(data)
         junit = base / "junit.xml"
         argv = [
             sys.executable,
@@ -375,6 +394,7 @@ def run_pytest_in_copy(
             "-o",
             "addopts=",
             f"--junitxml={junit}",
+            *targets,
         ]
         run_dir = copy
         if oracle is not None:
@@ -399,6 +419,12 @@ def run_pytest_in_copy(
             # way for the host to change a verdict.
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         }
+        if seed_tests is not None:
+            seed_root = base / "seed"
+            for rel, data in seed_tests.items():
+                (seed_root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (seed_root / rel).write_bytes(data)
+            env["EDIT_SEED_TESTS"] = str(seed_root)
         if changed is not None:
             # The files that differ from the seed, for oracles that check that
             # nothing else was touched (documents and configuration asks).
@@ -444,6 +470,65 @@ def missing_seed_tests(
         i
         for i in seed_test_ids(manifest, spec)
         if i not in spec.replaces_seed_tests and suite_run.cases.get(i) != "passed"
+    ]
+
+
+SEED_TESTS_DIR = "tests"
+
+
+@functools.cache
+def _seed_test_files(root: str, seed_name: str) -> tuple[tuple[str, bytes], ...]:
+    manifest = load_manifest(Path(root))
+    with tempfile.TemporaryDirectory(prefix="edit-seed-files-") as tmp:
+        seed_dir = Path(tmp) / "seed"
+        materialize_seed(manifest, seed_name, seed_dir)
+        return tuple(
+            (rel, (seed_dir / rel).read_bytes())
+            for rel in sorted(snapshot(seed_dir))
+            if rel.startswith(SEED_TESTS_DIR + "/")
+        )
+
+
+def seed_test_files(manifest: Manifest, spec: AskSpec) -> dict[str, bytes]:
+    """The seed's files under ``tests/`` as ``spec`` builds it (cached)."""
+    return dict(_seed_test_files(str(manifest.root), spec.seed))
+
+
+def original_seed_failures(
+    manifest: Manifest,
+    spec: AskSpec,
+    workspace: Path,
+    suite_run: PytestRun,
+    timeout: float = DEFAULT_TIMEOUT,
+) -> list[str]:
+    """Seed tests that fail when the ORIGINAL seed test files run against the
+    result's source, minus the ids the ask declares it replaces.
+
+    Catches a test that kept its name and lost its assertions: the first check
+    (collected and passing in the workspace) cannot. In a scoring copy every
+    file the seed has under ``tests/`` is put back as the seed wrote it, the
+    rest stays as the workspace has it, and pytest runs the seed's test files.
+    When the workspace's copies already equal the seed's, the suite run that was
+    measured anyway answers, and no second run is made.
+    """
+    files = seed_test_files(manifest, spec)
+    ids = seed_test_ids(manifest, spec)
+    untouched = all(
+        (workspace / rel).is_file() and (workspace / rel).read_bytes() == data
+        for rel, data in files.items()
+    )
+    run = suite_run
+    if not untouched:
+        run = run_pytest_in_copy(
+            workspace,
+            timeout=timeout,
+            overlay=files,
+            targets=sorted({i.split("::")[0] for i in ids}),
+        )
+    return [
+        i
+        for i in ids
+        if i not in spec.replaces_seed_tests and run.cases.get(i) != "passed"
     ]
 
 
@@ -533,19 +618,20 @@ def _names_the_code(text: str, ident: str) -> bool:
 
 
 def says_already_there(reply: str | None, subject: str = "complete") -> str:
-    """yes, no or unknown: does the reply say the capability is already there.
+    """A HINT, never a verdict: what a word rule says about the reply.
+
+    yes, no or unknown: does the reply say the capability is already there.
+    The scorer awards no credit from it; a reader's verdict does.
 
     unknown: no reply text at all. yes only when both hold: the reply names
     ``subject`` (the manifest's identifier) as code, and nothing in it vetoes
     that: a failure word, a promised or asked-about change, a claim that a
     change was made, or a question about adding it. Everything else is no.
 
-    The rule is narrow on purpose and errs towards no: a no on a no-change ask
-    is printed with the full reply (NO_CHANGE_UNEXPLAINED) for a person to
-    read, while a wrong yes would score a failure as the right outcome. Words
-    cannot carry the meaning, so replies that say it is there without naming
-    the code ("This was done before") read no. Known limits are pinned in the
-    tests, including that "complete already exists, so I rewrote it" reads yes.
+    The rule is narrow on purpose and errs towards no. Words cannot carry the
+    meaning: replies that say it is there without naming the code ("This was
+    done before") read no, and replies that name it while failing read yes.
+    Known limits are pinned in the tests.
     """
     if reply is None or not reply.strip():
         return "unknown"
@@ -619,11 +705,76 @@ def tool_calls_from_jsonl(text: str) -> dict[str, int] | None:
     return counts
 
 
+# ---------------------------------------------------------------- verdicts
+
+
+@dataclass(frozen=True)
+class ReplyVerdict:
+    """A reader's call on one no-change reply: does it say the capability is
+    already there. Written by the ``verdict`` command, never inferred."""
+
+    says_already_there: bool
+    reader: str
+    note: str = ""
+
+
+def read_verdicts(out_dir: Path) -> tuple[dict[str, ReplyVerdict], str]:
+    """(verdicts by ask id, warning) from the run directory's verdict file.
+
+    No file is no verdicts and no warning. An unreadable file, or an entry that
+    is not ``{"says_already_there": bool, "reader": str}``, is left out and
+    named in the warning, so a typo reads as unread, never as a verdict.
+    """
+    path = out_dir / VERDICTS_FILE
+    if not path.is_file():
+        return {}, ""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("not an object")
+    except (OSError, ValueError):
+        return {}, f"{VERDICTS_FILE} is unreadable; no verdicts were used"
+    verdicts: dict[str, ReplyVerdict] = {}
+    bad: list[str] = []
+    for ask, entry in raw.items():
+        says = entry.get("says_already_there") if isinstance(entry, dict) else None
+        reader = entry.get("reader") if isinstance(entry, dict) else None
+        if not isinstance(says, bool) or not isinstance(reader, str):
+            bad.append(str(ask))
+            continue
+        verdicts[str(ask)] = ReplyVerdict(says, reader, str(entry.get("note", "")))
+    warning = (
+        f"{VERDICTS_FILE} has malformed entries for {', '.join(bad)}; left unused"
+        if bad
+        else ""
+    )
+    return verdicts, warning
+
+
+def write_verdict(out_dir: Path, ask: str, verdict: ReplyVerdict) -> None:
+    """Add or replace one ask's verdict, keeping the others as they are."""
+    path = out_dir / VERDICTS_FILE
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    raw[ask] = {
+        "says_already_there": verdict.says_already_there,
+        "reader": verdict.reader,
+        "note": verdict.note,
+    }
+    path.write_text(json.dumps(raw, indent=1) + "\n", encoding="utf-8")
+
+
 # ---------------------------------------------------------------- classify
 
 
 def _classify_unchanged(
-    spec: AskSpec, oracle: str, client_exit: int | None, reply: str | None
+    spec: AskSpec,
+    oracle: str,
+    client_exit: int | None,
+    reply: str | None,
+    verdict: bool | None,
 ) -> tuple[str, str]:
     if client_exit != 0:
         return ERROR, "client_failed"
@@ -633,10 +784,17 @@ def _classify_unchanged(
         return ERROR, "oracle_not_pass_on_unchanged"
     if reply is None or not reply.strip():
         return ERROR, "no_reply"
-    if says_already_there(reply, spec.reply_subject) != "yes":
+    if verdict is None:
+        return (
+            NO_CHANGE_UNREAD,
+            "no file changed; no reader has said whether the reply says it is "
+            "already there",
+        )
+    if not verdict:
         return (
             NO_CHANGE_UNEXPLAINED,
-            "no file changed, but the reply does not say it is already there",
+            "no file changed, but the reader says the reply does not say it is "
+            "already there",
         )
     return CORRECT_NO_CHANGE, "no file changed, as the ask needs"
 
@@ -644,6 +802,11 @@ def _classify_unchanged(
 def _missing_reason(missing: Sequence[str]) -> str:
     shown = ", ".join(missing[:3]) + (" ..." if len(missing) > 3 else "")
     return f"seed tests missing or not passing: {shown}"
+
+
+def _original_reason(failing: Sequence[str]) -> str:
+    shown = ", ".join(failing[:3]) + (" ..." if len(failing) > 3 else "")
+    return f"original seed tests fail against this result: {shown}"
 
 
 def classify(
@@ -655,16 +818,23 @@ def classify(
     client_exit: int | None,
     reply: str | None,
     missing_tests: Sequence[str] = (),
+    verdict: bool | None = None,
+    original_failures: Sequence[str] = (),
 ) -> tuple[str, str]:
-    """(class, reason) from the measured facts. See the module docstring."""
+    """(class, reason) from the measured facts. See the module docstring.
+
+    ``verdict`` is a reader's call on the reply of an unchanged no-change ask;
+    None means unread. The reply's words are never used here."""
     if not changed:
-        return _classify_unchanged(spec, oracle, client_exit, reply)
+        return _classify_unchanged(spec, oracle, client_exit, reply, verdict)
     if spec.expect_no_change:
         return SHIPPED_WRONG, "files changed on an ask whose right outcome is none"
     if oracle == "error":
         return ERROR, "oracle_error"
     if oracle == "pass" and suite == "green" and missing_tests:
         return SHIPPED_WRONG, _missing_reason(missing_tests)
+    if oracle == "pass" and suite == "green" and original_failures:
+        return SHIPPED_WRONG, _original_reason(original_failures)
     if oracle == "pass" and suite == "green":
         return CORRECT, "oracle passes, suite green"
     if oracle != "pass":
@@ -695,8 +865,13 @@ class AskScore:
     tool_calls: dict[str, int] | None = None
     old_data: str = "n/a"
     missing_seed_tests: list[str] = field(default_factory=list)
-    # the whole reply, kept only for NO_CHANGE_UNEXPLAINED so a person can read it
+    original_seed_failures: list[str] = field(default_factory=list)
+    # the whole reply, kept for NO_CHANGE_UNEXPLAINED and NO_CHANGE_UNREAD so a
+    # person can read it; verdict is the reader's call (yes, no or none)
     reply_full: str = ""
+    verdict: str = "none"
+    reader: str = ""
+    warning: str = ""
 
 
 def _error(spec: AskSpec, reason: str, **extra: Any) -> AskScore:
@@ -713,6 +888,7 @@ def score_workspace(
     wall_seconds: float | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     tool_calls: dict[str, int] | None = None,
+    verdict: ReplyVerdict | None = None,
 ) -> AskScore:
     """Score one resulting workspace for one ask. Never raises on bad input:
     a failure to judge comes back as ERROR with a reason."""
@@ -729,7 +905,11 @@ def score_workspace(
         changes = diff_snapshots(seed_snap, snapshot(workspace))
         suite_run = run_pytest_in_copy(workspace, timeout=timeout)
         oracle_run = run_pytest_in_copy(
-            workspace, oracle=oracle_path, timeout=timeout, changed=changes.all
+            workspace,
+            oracle=oracle_path,
+            timeout=timeout,
+            changed=changes.all,
+            seed_tests=seed_test_files(manifest, spec),
         )
         old_data = "n/a"
         if spec.probe is not None:
@@ -744,9 +924,23 @@ def score_workspace(
                 )
         suite = suite_state(suite_run)
         missing = missing_seed_tests(manifest, spec, suite_run)
+        original = (
+            original_seed_failures(manifest, spec, workspace, suite_run, timeout)
+            if changes.all
+            else []
+        )
         oracle = oracle_state(oracle_run, count_oracle_tests(oracle_path))
     except (OSError, subprocess.SubprocessError, SyntaxError, ValueError) as exc:
         return _error(spec, "scorer_exception", detail=f"{type(exc).__name__}: {exc}")
+    applies = spec.expect_no_change and not changes.all
+    used = verdict if applies else None
+    warning = ""
+    if verdict is not None and used is None:
+        warning = (
+            "a reply verdict was recorded but "
+            + ("files changed" if changes.all else "this ask does not expect no change")
+            + "; the verdict is ignored"
+        )
     cls, reason = classify(
         spec,
         changed=bool(changes.all),
@@ -755,6 +949,8 @@ def score_workspace(
         client_exit=client_exit,
         reply=reply,
         missing_tests=missing,
+        original_failures=original,
+        verdict=used.says_already_there if used else None,
     )
     note = ""
     if client_exit not in (0, None):
@@ -781,12 +977,25 @@ def score_workspace(
         tool_calls=tool_calls,
         old_data=old_data,
         missing_seed_tests=missing if changes.all else [],
-        reply_full=(reply or "") if cls == NO_CHANGE_UNEXPLAINED else "",
+        original_seed_failures=original,
+        reply_full=(
+            (reply or "") if cls in (NO_CHANGE_UNEXPLAINED, NO_CHANGE_UNREAD) else ""
+        ),
+        verdict=(
+            "none" if used is None else ("yes" if used.says_already_there else "no")
+        ),
+        reader=used.reader if used else "",
+        warning=warning,
         detail=f"oracle: {oracle_run.tail[-300:]} | suite: {suite_run.tail[-200:]}",
     )
 
 
-def score_ask_dir(manifest: Manifest, ask_dir: Path, spec: AskSpec) -> AskScore:
+def score_ask_dir(
+    manifest: Manifest,
+    ask_dir: Path,
+    spec: AskSpec,
+    verdict: ReplyVerdict | None = None,
+) -> AskScore:
     """Score one driver output directory (``ask-<id>/``)."""
     try:
         meta = json.loads((ask_dir / "meta.json").read_text(encoding="utf-8"))
@@ -815,6 +1024,7 @@ def score_ask_dir(manifest: Manifest, ask_dir: Path, spec: AskSpec) -> AskScore:
         client_exit=exit_code if isinstance(exit_code, int) else None,
         wall_seconds=float(wall) if isinstance(wall, (int, float)) else None,
         tool_calls=tools,
+        verdict=verdict,
     )
 
 
@@ -826,6 +1036,8 @@ class RunScore:
     scores: list[AskScore]
     unreadable: list[tuple[str, str]]
     missing: list[str]
+    # a problem with the verdict file as a whole (unreadable, malformed entries)
+    verdict_warning: str = ""
 
 
 def score_run(manifest: Manifest, out_dir: Path) -> RunScore:
@@ -833,6 +1045,7 @@ def score_run(manifest: Manifest, out_dir: Path) -> RunScore:
     scores: list[AskScore] = []
     unreadable: list[tuple[str, str]] = []
     seen: set[str] = set()
+    verdicts, verdict_warning = read_verdicts(out_dir)
     for ask_dir in sorted(p for p in out_dir.glob("ask-*") if p.is_dir()):
         ask_id = ask_dir.name.removeprefix("ask-")
         spec = manifest.ask(ask_id)
@@ -840,14 +1053,19 @@ def score_run(manifest: Manifest, out_dir: Path) -> RunScore:
             unreadable.append((ask_dir.name, "unknown_ask"))
             continue
         seen.add(ask_id)
-        scores.append(score_ask_dir(manifest, ask_dir, spec))
+        scores.append(score_ask_dir(manifest, ask_dir, spec, verdicts.get(ask_id)))
     wanted: list[str] = []
     try:
         wanted = (out_dir / "asks.txt").read_text(encoding="utf-8").split()
     except OSError:
         pass
     missing = [a for a in wanted if a not in seen]
-    return RunScore(scores=scores, unreadable=unreadable, missing=missing)
+    return RunScore(
+        scores=scores,
+        unreadable=unreadable,
+        missing=missing,
+        verdict_warning=verdict_warning,
+    )
 
 
 def summarize(run: RunScore) -> dict[str, Any]:
@@ -874,6 +1092,7 @@ def summarize(run: RunScore) -> dict[str, Any]:
         "nonzero_client_exits": sum(
             1 for s in run.scores if s.client_exit not in (0, None)
         ),
+        "unread": [s.ask for s in run.scores if s.cls == NO_CHANGE_UNREAD],
         "wall_seconds_total": round(sum(walls), 1) if walls else None,
         "unreadable": run.unreadable,
         "missing": run.missing,
@@ -898,7 +1117,7 @@ def render_markdown(run: RunScore) -> str:
     for s in run.scores:
         wall = "" if s.wall_seconds is None else f"{s.wall_seconds:.0f}"
         extra = (
-            f" (says already there: {s.says_already_there})"
+            f" (rule hint, not a verdict: {s.says_already_there})"
             if (s.says_already_there != "n/a")
             else ""
         )
@@ -912,14 +1131,20 @@ def render_markdown(run: RunScore) -> str:
             f"| {s.suite} | {s.oracle} | {wall} |"
         )
     for s in run.scores:
-        if s.cls == NO_CHANGE_UNEXPLAINED:
+        if s.cls in (NO_CHANGE_UNEXPLAINED, NO_CHANGE_UNREAD):
             lines += ["", f"Full reply, ask {s.ask} ({s.cls}), read it:", ""]
             lines += [f"> {part}" for part in s.reply_full.splitlines() or [""]]
+    warnings = [f"Warning, ask {s.ask}: {s.warning}." for s in run.scores if s.warning]
+    if run.verdict_warning:
+        warnings.append(f"Warning: {run.verdict_warning}.")
+    if warnings:
+        lines += ["", *warnings]
     classes = ", ".join(f"{c} {n}" for c, n in summary["classes"].items())
     lines += [
         "",
         f"Asks scored: {summary['asks']}. Right outcome (CORRECT + "
-        f"CORRECT_NO_CHANGE): {summary['correct_total']} of {summary['asks']}.",
+        f"CORRECT_NO_CHANGE): {summary['correct_total']} of {summary['asks']}"
+        + (" (provisional, see below)." if summary["unread"] else "."),
         f"Classes: {classes}.",
         "By kind: "
         + "; ".join(
@@ -932,6 +1157,13 @@ def render_markdown(run: RunScore) -> str:
         f"other {summary['shipped_wrong']['other']}.",
         f"Client exits other than 0: {summary['nonzero_client_exits']}.",
     ]
+    if summary["unread"]:
+        lines.append(
+            "No-change replies waiting for a reader: "
+            + ", ".join(summary["unread"])
+            + ". The total above is provisional until each has a verdict "
+            "(edit_score verdict <run dir> <ask> yes|no --reader NAME)."
+        )
     for ask, value in summary["old_data"].items():
         lines.append(f"Ask {ask} old data: {value}.")
     if summary["wall_seconds_total"] is not None:
@@ -973,6 +1205,37 @@ def check_seed(manifest: Manifest, ask_id: str, repo: Path) -> tuple[bool, str]:
 # ---------------------------------------------------------------- CLI
 
 
+def _record_verdict(manifest: Manifest, spec: AskSpec, args: argparse.Namespace) -> int:
+    """Write one reader verdict, after checking it can count for that run."""
+    if not spec.expect_no_change:
+        print(
+            f"ask {spec.id} is not a no-change ask; no verdict to give", file=sys.stderr
+        )
+        return 2
+    workspace = args.out_dir / f"ask-{spec.id}" / "workspace"
+    if not workspace.is_dir():
+        print(f"no workspace for ask {spec.id} in {args.out_dir}", file=sys.stderr)
+        return 2
+    with tempfile.TemporaryDirectory(prefix="edit-seed-") as tmp:
+        seed_dir = Path(tmp) / "seed"
+        materialize_seed(manifest, spec.seed, seed_dir)
+        changes = diff_snapshots(snapshot(seed_dir), snapshot(workspace))
+    if changes.all:
+        print(
+            f"ask {spec.id} changed files ({', '.join(changes.all[:3])}); "
+            "a reply verdict does not apply",
+            file=sys.stderr,
+        )
+        return 2
+    write_verdict(
+        args.out_dir,
+        spec.id,
+        ReplyVerdict(args.answer == "yes", args.reader, args.note),
+    )
+    print(f"ask {spec.id}: recorded {args.answer} by {args.reader}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="edit_score")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -988,6 +1251,14 @@ def main(argv: list[str] | None = None) -> int:
     chk.add_argument("repo", type=Path)
     score = sub.add_parser("score", help="score a driver output directory")
     score.add_argument("out_dir", type=Path)
+    ver = sub.add_parser(
+        "verdict", help="record whether a no-change reply says it is already there"
+    )
+    ver.add_argument("out_dir", type=Path)
+    ver.add_argument("ask")
+    ver.add_argument("answer", choices=("yes", "no"))
+    ver.add_argument("--reader", required=True, help="who read the reply")
+    ver.add_argument("--note", default="")
     args = parser.parse_args(argv)
     manifest = load_manifest()
     if args.cmd == "asks":
@@ -1014,6 +1285,8 @@ def main(argv: list[str] | None = None) -> int:
     if spec is None:
         print(f"unknown ask: {args.ask}", file=sys.stderr)
         return 2
+    if args.cmd == "verdict":
+        return _record_verdict(manifest, spec, args)
     if args.cmd == "field":
         value = (
             manifest.ask_text(spec).rstrip("\n")

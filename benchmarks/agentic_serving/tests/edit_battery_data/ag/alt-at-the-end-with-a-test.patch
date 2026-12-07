@@ -1,0 +1,30 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..69faa92 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -692,3 +692,11 @@ def render_value(ledger: Ledger) -> str:
+     lines = [f"{category}  {format_money(cents)}" for category, cents in values.items()]
+     lines.append(f"total  {format_money(stock_value(ledger))}")
+     return "\n".join(lines)
++
++
++def same_day_rate(moves: Sequence[Movement]) -> float:
++    """The share of posted movements that were posted on the day they were made."""
++    posted = posted_count(moves)
++    if not posted:
++        return 0.0
++    return (posted - late_post_count(moves)) / posted
+diff --git a/tests/test_stock_analytics.py b/tests/test_stock_analytics.py
+index d519848..15f5d3b 100644
+--- a/tests/test_stock_analytics.py
++++ b/tests/test_stock_analytics.py
+@@ -173,3 +173,9 @@ def test_render_waiting_lists_the_age_and_the_value() -> None:
+     assert "Hex Bolt M12  ship  12 days  $8.00" in text
+     assert "The Packing Tape  receive  5 days  $54.00" in text
+     assert an.render_waiting(make_ledger(), date(2024, 5, 21)) == "nothing waiting"
++
++
++def test_same_day_rate() -> None:
++    moves = make_ledger().moves
++    assert an.same_day_rate(moves) == pytest.approx(4 / 9)
++    assert an.same_day_rate([]) == 0.0

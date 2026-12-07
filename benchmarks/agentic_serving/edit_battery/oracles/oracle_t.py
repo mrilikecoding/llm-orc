@@ -5,6 +5,10 @@ renderer. A source scan checks that no call in any Python file, tests included,
 still uses the old one-argument form. Both ``format_money(x, "USD")`` and
 ``format_money(cents=x, currency="USD")`` count as passing a currency.
 
+The tests that checked ``format_money`` must still assert something: the seed has
+three assert statements that call it, and the scorer exempts that seed test from
+its own checks because its calls must change, so this file holds the line.
+
 Known limit: the scan matches calls by name, so a module that imports
 ``format_money`` under another name is not scanned. The output checks still
 catch a caller that was missed, because it would raise TypeError.
@@ -21,6 +25,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(os.environ["EDIT_WORKSPACE"])
+_SEED_FORMAT_ASSERTS = 3
 
 
 def _money() -> object:
@@ -36,15 +41,18 @@ def _py_files() -> list[Path]:
     ]
 
 
+def _name(call: ast.Call) -> str:
+    func = call.func
+    return func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+
+
 def _calls(path: Path) -> list[ast.Call]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     found: list[ast.Call] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        func = node.func
-        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
-        if name == "format_money":
+        if _name(node) == "format_money":
             found.append(node)
     return found
 
@@ -67,6 +75,18 @@ def test_the_currency_is_required() -> None:
     fmt = importlib.import_module("billing.money").format_money
     with pytest.raises(TypeError):
         fmt(1234)
+
+
+def test_the_tests_that_check_format_money_still_assert_it() -> None:
+    asserts = 0
+    for path in (_ROOT / "tests").rglob("test_*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Assert) and any(
+                isinstance(n, ast.Call) and _name(n) == "format_money"
+                for n in ast.walk(node)
+            ):
+                asserts += 1
+    assert asserts >= _SEED_FORMAT_ASSERTS
 
 
 def test_no_call_in_any_python_file_still_uses_one_argument() -> None:

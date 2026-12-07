@@ -1,0 +1,1 @@
+Receiving a lot that is bigger than the space left in a bin goes through. It should be refused. A lot that fills the bin exactly is fine.

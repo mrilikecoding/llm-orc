@@ -1,0 +1,30 @@
+diff --git a/lending/fines.py b/lending/fines.py
+index 68cd471..e9a6f55 100644
+--- a/lending/fines.py
++++ b/lending/fines.py
+@@ -9,6 +9,8 @@ from .models import Book, Loan, Member
+ from .money import format_fine
+ from .policy import fine_rate_for
+ 
++GRACE_DAYS = 3
++
+ 
+ def days_late(loan: Loan, today: date) -> int:
+     """Days past the due date: up to the return date, or today if still out."""
+@@ -21,8 +23,14 @@ def daily_rate(member: Member) -> int:
+ 
+ 
+ def loan_fine(loan: Loan, member: Member, today: date) -> int:
+-    """The fine for one loan: days late times the member's daily rate."""
+-    return days_late(loan, today) * daily_rate(member)
++    """The fine for one loan: days late times the member's daily rate.
++
++    A loan up to GRACE_DAYS late costs nothing; past that every day counts.
++    """
++    late = days_late(loan, today)
++    if late <= GRACE_DAYS:
++        return 0
++    return late * daily_rate(member)
+ 
+ 
+ def describe_fine(loan: Loan, member: Member, book: Book, today: date) -> str:

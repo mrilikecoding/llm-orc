@@ -1,0 +1,13 @@
+diff --git a/stockroom/reorder.py b/stockroom/reorder.py
+index 68140ca..59a08da 100644
+--- a/stockroom/reorder.py
++++ b/stockroom/reorder.py
+@@ -12,7 +12,7 @@ def reorder_point(item: Item) -> int:
+ 
+ 
+ def needs_reorder(item: Item, on_hand: int) -> bool:
+-    """True once the units on hand are at or below the reorder point."""
++    """True when the item is at or under its reorder point."""
+     return on_hand <= reorder_point(item)
+ 
+ 

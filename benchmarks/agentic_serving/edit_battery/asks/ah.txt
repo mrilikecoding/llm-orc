@@ -1,0 +1,1 @@
+Stock counts should forgive a small loss of two units. If a count comes up two units short or less, write nothing off. If it comes up three or more units short, write off the full shortfall exactly as happens today.

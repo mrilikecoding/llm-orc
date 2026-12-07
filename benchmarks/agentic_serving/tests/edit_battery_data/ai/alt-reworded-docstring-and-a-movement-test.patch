@@ -1,0 +1,30 @@
+diff --git a/stockroom/capacity.py b/stockroom/capacity.py
+index 10ca538..e356f36 100644
+--- a/stockroom/capacity.py
++++ b/stockroom/capacity.py
+@@ -13,8 +13,8 @@ def units_in_bin(moves: Iterable[Movement], location: str) -> int:
+ 
+ 
+ def can_store(used: int, quantity: int, capacity: int) -> bool:
+-    """A lot fits while it does not take the bin past its capacity."""
+-    return used < capacity
++    """True when the lot fits in the space left, up to filling the bin."""
++    return used + quantity <= capacity
+ 
+ 
+ def room_left(used: int, capacity: int) -> int:
+diff --git a/tests/test_stock_movements.py b/tests/test_stock_movements.py
+index 419b188..ff6a349 100644
+--- a/tests/test_stock_movements.py
++++ b/tests/test_stock_movements.py
+@@ -95,3 +95,10 @@ def test_a_count_records_what_the_ledger_expected() -> None:
+ def test_movements_for_an_item_come_oldest_first() -> None:
+     ledger = make_ledger()
+     assert [m.move_id for m in movements.movements_for(ledger, "BLT-100")] == [1, 5, 11]
++
++
++def test_a_lot_bigger_than_the_space_left_is_refused() -> None:
++    ledger = _small()
++    movements.receive(ledger, "BLT-100", 60, "A1", DAY)
++    with pytest.raises(CapacityExceededError):
++        movements.receive(ledger, "BLT-100", 50, "A1", DAY)

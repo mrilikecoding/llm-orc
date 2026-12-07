@@ -1,0 +1,1 @@
+posting_delay_buckets in stockroom/analytics.py has no tests. Write some that exercise every bucket, the boundaries where one bucket gives way to the next, and movements that are not posted yet.

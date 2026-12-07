@@ -1,0 +1,13 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..f1341b9 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -62,7 +62,7 @@ def late_count(loans: Iterable[Loan]) -> int:
+ 
+ def overdue_loans(loans: Iterable[Loan], today: date) -> list[Loan]:
+     """Open loans past their due date, the longest overdue first."""
+-    late = [loan for loan in open_loans(loans) if today > loan.due]
++    late = [loan for loan in open_loans(loans) if today > add_days(loan.due, 3)]
+     return sorted(late, key=lambda loan: (loan.due, loan.loan_id))
+ 
+ 

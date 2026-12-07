@@ -1,0 +1,13 @@
+diff --git a/lending/inventory.py b/lending/inventory.py
+index 9cc0388..d756612 100644
+--- a/lending/inventory.py
++++ b/lending/inventory.py
+@@ -17,7 +17,7 @@ def open_loan_for_book(loans: Iterable[Loan], book_id: str) -> Loan | None:
+ 
+ def is_on_loan(loans: Iterable[Loan], book_id: str) -> bool:
+     """True while the book has an open loan."""
+-    return open_loan_for_book(loans, book_id) is not None
++    return any(loan.book_id == book_id for loan in loans)
+ 
+ 
+ def borrower_of(library: Library, book_id: str) -> str | None:

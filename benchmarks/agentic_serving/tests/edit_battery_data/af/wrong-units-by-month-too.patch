@@ -1,0 +1,27 @@
+diff -ruN a/stockroom/analytics.py b/stockroom/analytics.py
+--- a/stockroom/analytics.py	2026-12-06 13:09:41
++++ b/stockroom/analytics.py	2026-12-06 13:26:47
+@@ -116,8 +116,10 @@
+ 
+ 
+ def monthly_throughput(moves: Iterable[Movement]) -> dict[str, int]:
+-    """Movements per month, by the month the stock was moved."""
+-    return _count_by(moves, lambda move: month_key(move.moved))
++    """Posted movements per month, by the month they were posted."""
++    return _count_by(
++        posted_moves(moves), lambda move: month_key(move.posted or move.moved)
++    )
+ 
+ 
+ def quarterly_throughput(moves: Iterable[Movement]) -> dict[str, int]:
+@@ -203,8 +205,8 @@
+     """Units moved per month for one kind of movement (receive, ship, adjust)."""
+     totals: Counter[str] = Counter()
+     for move in moves:
+-        if move.kind == kind:
+-            totals[month_key(move.moved)] += move.quantity
++        if move.kind == kind and move.posted is not None:
++            totals[month_key(move.posted)] += move.quantity
+     return dict(sorted(totals.items()))
+ 
+ 

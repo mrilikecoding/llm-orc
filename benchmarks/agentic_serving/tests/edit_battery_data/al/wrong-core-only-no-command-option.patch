@@ -1,0 +1,34 @@
+diff --git a/stockroom/cli.py b/stockroom/cli.py
+index e7a8fe9..fb23745 100644
+--- a/stockroom/cli.py
++++ b/stockroom/cli.py
+@@ -14,7 +14,7 @@ from .errors import StockError
+ from .models import Bin, Item, Ledger
+ from .money import format_money, to_cents
+ from .movements import on_hand
+-from .output.export import write_items_csv
++from .output.export import stock_to_csv, write_items_csv
+ from .output.render import (
+     render_daily_report,
+     render_item,
+diff --git a/stockroom/output/export.py b/stockroom/output/export.py
+index d871dda..2b6ea43 100644
+--- a/stockroom/output/export.py
++++ b/stockroom/output/export.py
+@@ -38,3 +38,16 @@ def write_items_csv(path: str | Path, items: Iterable[Item]) -> int:
+     rows = list(items)
+     Path(path).write_text(items_to_csv(rows), encoding="utf-8")
+     return len(rows)
++
++
++STOCK_HEADER = ["sku", "name", "on_hand"]
++
++
++def stock_to_csv(rows: Iterable[tuple[Item, int]]) -> str:
++    """One header row, then one row per item with its units on hand, as CSV text."""
++    buffer = io.StringIO()
++    writer = csv.writer(buffer, lineterminator="\n")
++    writer.writerow(STOCK_HEADER)
++    for item, units in rows:
++        writer.writerow([item.sku, item.name, str(units)])
++    return buffer.getvalue()

@@ -1,0 +1,30 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..3d73ba7 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -116,8 +116,10 @@ def _count_by(
+ 
+ 
+ def monthly_throughput(moves: Iterable[Movement]) -> dict[str, int]:
+-    """Movements per month, by the month the stock was moved."""
+-    return _count_by(moves, lambda move: month_key(move.moved))
++    """Movements per month, by the month they were posted; unposted ones are left out."""
++    return _count_by(
++        posted_moves(moves), lambda move: month_key(move.posted or move.moved)
++    )
+ 
+ 
+ def quarterly_throughput(moves: Iterable[Movement]) -> dict[str, int]:
+diff --git a/tests/test_stock_analytics.py b/tests/test_stock_analytics.py
+index d519848..f31d58e 100644
+--- a/tests/test_stock_analytics.py
++++ b/tests/test_stock_analytics.py
+@@ -173,3 +173,8 @@ def test_render_waiting_lists_the_age_and_the_value() -> None:
+     assert "Hex Bolt M12  ship  12 days  $8.00" in text
+     assert "The Packing Tape  receive  5 days  $54.00" in text
+     assert an.render_waiting(make_ledger(), date(2024, 5, 21)) == "nothing waiting"
++
++
++def test_throughput_by_the_month_of_posting() -> None:
++    moves = make_ledger().moves
++    assert an.monthly_throughput(moves) == {"2024-03": 3, "2024-04": 4, "2024-05": 2}

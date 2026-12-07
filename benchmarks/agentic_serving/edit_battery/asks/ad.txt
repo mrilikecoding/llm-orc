@@ -1,0 +1,1 @@
+Add a --csv option to the loans command so I can open the list in a spreadsheet. It should print CSV instead of the table: a header row of member,title,due, then one row per loan with the member's name, the book's title and the due date (YYYY-MM-DD). The README should mention it. Keep the rest of the README as it is.

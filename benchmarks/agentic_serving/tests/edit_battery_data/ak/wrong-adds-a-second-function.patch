@@ -1,0 +1,12 @@
+diff --git a/stockroom/reorder.py b/stockroom/reorder.py
+index 68140ca..10b995f 100644
+--- a/stockroom/reorder.py
++++ b/stockroom/reorder.py
+@@ -20,3 +20,7 @@ def order_quantity(item: Item, on_hand: int) -> int:
+     """Units to order to get back to twice the reorder point."""
+     target = reorder_point(item) * 2
+     return max(0, target - on_hand)
++
++
++def is_low(item: Item, on_hand: int) -> bool:
++    return needs_reorder(item, on_hand)

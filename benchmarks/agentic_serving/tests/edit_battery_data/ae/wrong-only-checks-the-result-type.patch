@@ -1,0 +1,14 @@
+diff --git a/tests/test_loan_lengths.py b/tests/test_loan_lengths.py
+new file mode 100644
+index 0000000..83aa28f
+--- /dev/null
++++ b/tests/test_loan_lengths.py
+@@ -0,0 +1,8 @@
++# mypy: ignore-errors
++from lending.stats import loan_length_buckets
++
++
++def test_it_returns_a_dict_of_ints() -> None:
++    result = loan_length_buckets([])
++    assert isinstance(result, dict)
++    assert all(isinstance(v, int) for v in result.values())

@@ -1,0 +1,18 @@
+[project]
+name = "stockroom-cli"
+version = "0.3.0"
+description = "Small warehouse stock ledger: items, bins, movements, counts and analytics."
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["stockroom*"]
+
+[tool.setuptools.package-data]
+stockroom = ["policy.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

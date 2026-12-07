@@ -1,0 +1,13 @@
+diff --git a/lending/limits.py b/lending/limits.py
+index 1453585..9da7746 100644
+--- a/lending/limits.py
++++ b/lending/limits.py
+@@ -13,7 +13,7 @@ def open_loan_count(loans: Iterable[Loan], member_id: str) -> int:
+ 
+ def can_borrow(open_count: int, limit: int) -> bool:
+     """A member may borrow while fewer than ``limit`` books are out."""
+-    return open_count <= limit
++    return loans_remaining(open_count, limit) > 0
+ 
+ 
+ def loans_remaining(open_count: int, limit: int) -> int:

@@ -56,16 +56,21 @@ def _verdict(ask: str, name: str | None) -> tuple[str, str]:
         es.materialize_seed(MANIFEST, spec.seed, seed)
         changed = es.diff_snapshots(es.snapshot(seed), es.snapshot(ws)).all
         run = es.run_pytest_in_copy(
-            ws, oracle=oracle, timeout=_TIMEOUT, changed=changed
+            ws,
+            oracle=oracle,
+            timeout=_TIMEOUT,
+            changed=changed,
+            seed_tests=es.seed_test_files(MANIFEST, spec),
         )
         state = es.oracle_state(run, es.count_oracle_tests(oracle))
         if state != "pass" or name is None:
             return state, "not_run"
         suite = es.run_pytest_in_copy(ws, timeout=_TIMEOUT)
-        if es.suite_state(suite) == "green" and es.missing_seed_tests(
-            MANIFEST, spec, suite
-        ):
-            return state, "missing_seed_tests"
+        if es.suite_state(suite) == "green":
+            if es.missing_seed_tests(MANIFEST, spec, suite):
+                return state, "missing_seed_tests"
+            if es.original_seed_failures(MANIFEST, spec, ws, suite, _TIMEOUT):
+                return state, "original_seed_tests_fail"
         return state, es.suite_state(suite)
 
 
@@ -125,7 +130,10 @@ def test_at_least_two_wrong_solutions_and_all_are_rejected(
 
 
 @pytest.mark.parametrize(
-    "ask", ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t", "v", "w"]
+    "ask",
+    ["a", "c", "d", "g", "i", "m", "n", "o", "p", "q", "r", "s", "t", "v", "w"]
+    + ["x", "y", "z", "aa", "ab", "ad", "ae"]
+    + ["af", "ag", "ah", "ai", "aj", "al", "am"],
 )
 def test_a_second_correct_reading_passes(
     verdicts: dict[tuple[str, str | None], tuple[str, str]], ask: str
@@ -134,6 +142,27 @@ def test_a_second_correct_reading_passes(
     assert alts
     for name in alts:
         assert verdicts[(ask, name)] == ("pass", "green"), name
+
+
+SEED_C_ASKS = [a.id for a in MANIFEST.asks if a.seed in ("C", "C-bug", "D", "D-bug")]
+
+
+@pytest.mark.parametrize("ask", SEED_C_ASKS)
+def test_seed_c_asks_have_four_wrong_solutions(ask: str) -> None:
+    assert len(_patches(ask, "wrong-")) >= 4
+
+
+SEED_D_ASKS = [a.id for a in MANIFEST.asks if a.seed in ("D", "D-bug")]
+
+
+@pytest.mark.parametrize("ask", SEED_D_ASKS)
+def test_seed_d_asks_have_five_wrong_solutions(ask: str) -> None:
+    assert len(_patches(ask, "wrong-")) >= 5
+
+
+@pytest.mark.parametrize("ask", [a for a in SEED_C_ASKS if a not in NO_CHANGE_ASKS])
+def test_seed_c_asks_have_two_alternate_solutions(ask: str) -> None:
+    assert len(_patches(ask, "alt-")) >= 2
 
 
 def test_every_patch_in_the_data_directory_belongs_to_an_ask() -> None:

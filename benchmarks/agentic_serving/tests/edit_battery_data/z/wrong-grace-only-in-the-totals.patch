@@ -1,0 +1,14 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..b36c6cf 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -423,7 +423,8 @@ def fines_by_member(library: Library, today: date) -> dict[str, int]:
+     owed: Counter[str] = Counter()
+     for loan in library.loans:
+         member = library.members[loan.member_id]
+-        owed[member.member_id] += loan_fine(loan, member, today)
++        if days_late(loan, today) > 3:
++            owed[member.member_id] += loan_fine(loan, member, today)
+     return {m: cents for m, cents in sorted(owed.items()) if cents}
+ 
+ 

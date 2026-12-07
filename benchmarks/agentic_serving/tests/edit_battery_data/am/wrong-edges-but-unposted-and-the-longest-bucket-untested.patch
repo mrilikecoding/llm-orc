@@ -1,0 +1,23 @@
+diff -ruN a/tests/test_posting_buckets.py b/tests/test_posting_buckets.py
+--- a/tests/test_posting_buckets.py	1969-12-31 16:00:00
++++ b/tests/test_posting_buckets.py	2026-12-06 13:31:15
+@@ -0,0 +1,19 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++from stock_helpers import make_ledger, make_move
++from stockroom.analytics import posting_delay_buckets
++
++D = date(2024, 3, 4)
++
++
++def _m(n: int, days: int | None):
++    posted = None if days is None else D + timedelta(days=days)
++    return make_move(n, moved=D, posted=posted)
++
++
++def test_edge() -> None:
++    assert posting_delay_buckets([_m(1, 2), _m(2, 3)]) == {"same day": 0, "1-2": 1, "3-7": 1, "8+": 0}

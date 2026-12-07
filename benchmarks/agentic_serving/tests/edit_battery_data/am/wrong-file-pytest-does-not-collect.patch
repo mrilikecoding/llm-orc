@@ -1,0 +1,76 @@
+diff --git a/tests/check_delay_buckets.py b/tests/check_delay_buckets.py
+new file mode 100644
+index 0000000..d53a1e9
+--- /dev/null
++++ b/tests/check_delay_buckets.py
+@@ -0,0 +1,70 @@
++# mypy: ignore-errors
++from __future__ import annotations
++
++from datetime import date, timedelta
++
++import pytest
++from stock_helpers import make_move
++from stockroom.analytics import delay_label, posting_delay_buckets
++
++MOVED = date(2024, 3, 1)
++
++
++def _after(days: int, move_id: int = 1):
++    return make_move(move_id, moved=MOVED, posted=MOVED + timedelta(days=days))
++
++
++def _unposted(move_id: int = 1):
++    return make_move(move_id, moved=MOVED)
++
++
++@pytest.mark.parametrize(
++    ("days", "label"),
++    [
++        (0, "same day"),
++        (1, "1-2"),
++        (2, "1-2"),
++        (3, "3-7"),
++        (7, "3-7"),
++        (8, "8+"),
++        (60, "8+"),
++    ],
++)
++def test_a_delay_falls_in_the_bucket_its_edges_say(days: int, label: str) -> None:
++    assert delay_label(days) == label
++
++
++def test_each_bucket_counts_movements_not_days() -> None:
++    delays = [0, 0, 1, 2, 3, 7, 8, 20, 20]
++    moves = [_after(d, i) for i, d in enumerate(delays, 1)]
++    assert posting_delay_buckets(moves) == {
++        "same day": 2,
++        "1-2": 2,
++        "3-7": 2,
++        "8+": 3,
++    }
++
++
++@pytest.mark.parametrize(
++    ("days", "label"),
++    [(0, "same day"), (2, "1-2"), (3, "3-7"), (7, "3-7"), (8, "8+")],
++)
++def test_a_movement_on_an_edge_lands_in_one_bucket_only(days: int, label: str) -> None:
++    got = posting_delay_buckets([_after(days)])
++    assert got[label] == 1
++    assert sum(got.values()) == 1
++
++
++def test_movements_that_are_not_posted_yet_are_left_out() -> None:
++    moves = [_after(1, 1), _unposted(2), _unposted(3)]
++    assert posting_delay_buckets(moves) == {
++        "same day": 0,
++        "1-2": 1,
++        "3-7": 0,
++        "8+": 0,
++    }
++    assert sum(posting_delay_buckets([_unposted()]).values()) == 0
++
++
++def test_no_movements_gives_four_empty_buckets() -> None:
++    assert posting_delay_buckets([]) == {"same day": 0, "1-2": 0, "3-7": 0, "8+": 0}

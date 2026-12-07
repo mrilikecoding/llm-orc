@@ -1,0 +1,79 @@
+diff --git a/README.md b/README.md
+index fcaa0e1..d956b9a 100644
+--- a/README.md
++++ b/README.md
+@@ -34,7 +34,7 @@ makes every command behave as if it were that date.
+ | `return BOOK` | take a book back and show any fine |
+ | `renew BOOK` | extend a loan |
+ | `hold BOOK MEMBER` | place a hold on a book |
+-| `loans` | list the books that are out (`--member ID`, `--overdue`) |
++| `loans` | list the books that are out (`--member ID`, `--overdue`, `--csv`) |
+ | `overdue` | list overdue loans with days late and fine |
+ | `fines` | list what each member owes |
+ | `search TEXT` | find books by title, author or tag (`--available`) |
+diff --git a/lending/cli.py b/lending/cli.py
+index 8c40b9d..0beaddf 100644
+--- a/lending/cli.py
++++ b/lending/cli.py
+@@ -14,7 +14,7 @@ from .fines import loan_fine
+ from .inventory import open_loan_for_book
+ from .models import Book, Library, Member
+ from .money import format_fine, to_cents
+-from .output.export import write_catalog_csv
++from .output.export import loans_to_csv, write_catalog_csv
+ from .output.render import render_book, render_fines, render_loans
+ from .storage.library import LibraryStore
+ 
+@@ -63,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
+     loans = sub.add_parser("loans", help="list books that are out")
+     loans.add_argument("--member")
+     loans.add_argument("--overdue", action="store_true")
++    loans.add_argument("--csv", action="store_true", help="print CSV, not a table")
+ 
+     sub.add_parser("overdue", help="list overdue loans with fines")
+     sub.add_parser("fines", help="list what each member owes")
+@@ -161,7 +162,10 @@ def _cmd_loans(args: argparse.Namespace, library: Library, store: LibraryStore)
+         loans = stats.loans_for_member(loans, args.member)
+     if args.overdue:
+         loans = stats.overdue_loans(loans, today)
+-    print(render_loans(library, loans))
++    if args.csv:
++        print(loans_to_csv(library, loans), end="")
++    else:
++        print(render_loans(library, loans))
+     return 0
+ 
+ 
+diff --git a/lending/output/export.py b/lending/output/export.py
+index 3ed64a1..c35a3da 100644
+--- a/lending/output/export.py
++++ b/lending/output/export.py
+@@ -7,7 +7,8 @@ import io
+ from collections.abc import Iterable
+ from pathlib import Path
+ 
+-from ..models import Book
++from ..dates import format_date
++from ..models import Book, Library, Loan
+ from ..money import plain_amount
+ 
+ CSV_HEADER = ["book_id", "title", "author", "genre", "year", "price"]
+@@ -39,3 +40,18 @@ def write_catalog_csv(path: str | Path, books: Iterable[Book]) -> int:
+     items = list(books)
+     Path(path).write_text(books_to_csv(items), encoding="utf-8")
+     return len(items)
++
++
++LOAN_HEADER = ["member", "title", "due"]
++
++
++def loans_to_csv(library: Library, loans: Iterable[Loan]) -> str:
++    """One header row, then one row per loan: member name, book title, due date."""
++    buffer = io.StringIO()
++    lines = [",".join(LOAN_HEADER)]
++    for loan in loans:
++        name = library.members[loan.member_id].name
++        title = library.books[loan.book_id].title
++        lines.append(",".join([name, title, format_date(loan.due)]))
++    return "\n".join(lines) + "\n"
++

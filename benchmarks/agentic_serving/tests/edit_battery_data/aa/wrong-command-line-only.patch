@@ -1,0 +1,14 @@
+diff --git a/lending/cli.py b/lending/cli.py
+index 8c40b9d..9befe9d 100644
+--- a/lending/cli.py
++++ b/lending/cli.py
+@@ -119,6 +119,9 @@ def _cmd_add_member(
+ def _cmd_checkout(
+     args: argparse.Namespace, library: Library, store: LibraryStore
+ ) -> int:
++    if stats.open_count(stats.loans_for_member(library.loans, args.member_id)) >= 5:
++        print("error: limit reached")
++        return 1
+     loan = circulation.checkout(library, args.book_id, args.member_id, _today(args))
+     store.save(library)
+     title = library.books[loan.book_id].title

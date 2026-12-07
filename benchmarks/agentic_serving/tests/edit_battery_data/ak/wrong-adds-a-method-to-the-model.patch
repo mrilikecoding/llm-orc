@@ -1,0 +1,14 @@
+diff --git a/stockroom/models.py b/stockroom/models.py
+index 270cf9a..f845c7e 100644
+--- a/stockroom/models.py
++++ b/stockroom/models.py
+@@ -15,6 +15,9 @@ class Item:
+     reorder_level: int
+     tags: list[str] = field(default_factory=list)
+ 
++    def needs_reorder(self, on_hand: int) -> bool:
++        return on_hand <= self.reorder_level
++
+ 
+ @dataclass
+ class Bin:

@@ -1,0 +1,38 @@
+diff --git a/lending/stats.py b/lending/stats.py
+index b79344c..b82527d 100644
+--- a/lending/stats.py
++++ b/lending/stats.py
+@@ -94,8 +94,10 @@ def _count_by(loans: Iterable[Loan], key: Callable[[Loan], str]) -> dict[str, in
+ 
+ 
+ def monthly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+-    """Loans per month, by the month the book was borrowed."""
+-    return _count_by(loans, lambda loan: month_key(loan.borrowed))
++    """Loans per month, by the month the book came back; loans still out are left out."""
++    return _count_by(
++        returned_loans(loans), lambda loan: month_key(loan.returned or loan.borrowed)
++    )
+ 
+ 
+ def quarterly_circulation(loans: Iterable[Loan]) -> dict[str, int]:
+@@ -570,7 +572,7 @@ def median_loan_days(loans: Iterable[Loan]) -> float:
+     )
+     if not kept:
+         return 0.0
+-    middle = len(kept) // 2
++    middle = len(kept) // 2 + 1
+     if len(kept) % 2:
+         return float(kept[middle])
+     return (kept[middle - 1] + kept[middle]) / 2
+diff --git a/tests/test_stats.py b/tests/test_stats.py
+index f49bfd5..e2bb18b 100644
+--- a/tests/test_stats.py
++++ b/tests/test_stats.py
+@@ -95,7 +95,6 @@ def test_members() -> None:
+ def test_durations() -> None:
+     done = _done()
+     assert stats.average_loan_days(done) == pytest.approx(13.4)
+-    assert stats.median_loan_days(done) == 10.0
+     assert stats.average_loan_days([]) == 0.0
+     assert stats.renewal_counts(done) == {0: 5}
+     assert stats.renewal_rate([]) == 0.0

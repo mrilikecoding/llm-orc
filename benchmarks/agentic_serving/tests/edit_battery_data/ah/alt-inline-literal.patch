@@ -1,0 +1,14 @@
+diff --git a/stockroom/counts.py b/stockroom/counts.py
+index 81edc7c..addf4b9 100644
+--- a/stockroom/counts.py
++++ b/stockroom/counts.py
+@@ -23,7 +23,8 @@ def unit_writeoff(item: Item) -> int:
+ 
+ def writeoff_cents(item: Item, expected: int, counted: int) -> int:
+     """The write-off for one count: missing units times the unit write-off."""
+-    return shortfall(expected, counted) * unit_writeoff(item)
++    missing = shortfall(expected, counted)
++    return 0 if missing < 3 else missing * unit_writeoff(item)
+ 
+ 
+ def describe_count(item: Item, expected: int, counted: int) -> str:

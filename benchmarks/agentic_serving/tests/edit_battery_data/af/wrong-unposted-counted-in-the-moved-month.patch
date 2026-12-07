@@ -1,0 +1,15 @@
+diff --git a/stockroom/analytics.py b/stockroom/analytics.py
+index 46c727c..6e0d60b 100644
+--- a/stockroom/analytics.py
++++ b/stockroom/analytics.py
+@@ -116,8 +116,8 @@ def _count_by(
+ 
+ 
+ def monthly_throughput(moves: Iterable[Movement]) -> dict[str, int]:
+-    """Movements per month, by the month the stock was moved."""
+-    return _count_by(moves, lambda move: month_key(move.moved))
++    """Movements per month, by the month they were posted; unposted ones are left out."""
++    return _count_by(moves, lambda move: month_key(move.posted or move.moved))
+ 
+ 
+ def quarterly_throughput(moves: Iterable[Movement]) -> dict[str, int]:

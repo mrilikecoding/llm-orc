@@ -1,0 +1,50 @@
+diff --git a/README.md b/README.md
+index e5b7ad9..42ced2c 100644
+--- a/README.md
++++ b/README.md
+@@ -38,7 +38,7 @@ makes every command behave as if it were that date.
+ | `adjust SKU DELTA BIN` | correct a bin by a signed number of units |
+ | `post ID` | post a movement to the books |
+ | `count SKU BIN COUNTED` | record a stock count and show any shortfall |
+-| `stock` | list the items that are in stock (`--location BIN`, `--low`) |
++| `stock` | list the items that are in stock (`--location BIN`, `--low`, `--csv`) |
+ | `moves` | list movements, newest first (`--sku`, `--unposted`) |
+ | `writeoffs` | list what was written off |
+ | `search TEXT` | find items by name, SKU or tag (`--stocked`) |
+diff --git a/stockroom/cli.py b/stockroom/cli.py
+index e7a8fe9..dc5b41c 100644
+--- a/stockroom/cli.py
++++ b/stockroom/cli.py
+@@ -3,6 +3,8 @@
+ from __future__ import annotations
+ 
+ import argparse
++import csv
++import io
+ import os
+ from collections.abc import Sequence
+ from datetime import date
+@@ -87,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
+     stock = sub.add_parser("stock", help="list the items that are in stock")
+     stock.add_argument("--location")
+     stock.add_argument("--low", action="store_true")
++    stock.add_argument("--csv", action="store_true")
+ 
+     moves = sub.add_parser("moves", help="list movements, newest first")
+     moves.add_argument("--sku")
+@@ -188,6 +191,15 @@ def _stock_items(args: argparse.Namespace, ledger: Ledger) -> list[Item]:
+ 
+ def _cmd_stock(args: argparse.Namespace, ledger: Ledger, store: LedgerStore) -> int:
+     items = _stock_items(args, ledger)
++    if args.csv:
++        buffer = io.StringIO()
++        writer = csv.writer(buffer, lineterminator="\n")
++        writer.writerow(["sku", "name", "on_hand"])
++        for item in items:
++            units = on_hand(ledger.moves, item.sku, args.location)
++            writer.writerow([item.sku, item.name, units])
++        print(buffer.getvalue(), end="")
++        return 0
+     print(render_stock(ledger, items, args.location))
+     return 0
+ 

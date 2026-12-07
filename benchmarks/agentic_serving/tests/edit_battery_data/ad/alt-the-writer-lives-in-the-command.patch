@@ -1,0 +1,54 @@
+diff --git a/README.md b/README.md
+index fcaa0e1..d956b9a 100644
+--- a/README.md
++++ b/README.md
+@@ -34,7 +34,7 @@ makes every command behave as if it were that date.
+ | `return BOOK` | take a book back and show any fine |
+ | `renew BOOK` | extend a loan |
+ | `hold BOOK MEMBER` | place a hold on a book |
+-| `loans` | list the books that are out (`--member ID`, `--overdue`) |
++| `loans` | list the books that are out (`--member ID`, `--overdue`, `--csv`) |
+ | `overdue` | list overdue loans with days late and fine |
+ | `fines` | list what each member owes |
+ | `search TEXT` | find books by title, author or tag (`--available`) |
+diff --git a/lending/cli.py b/lending/cli.py
+index 8c40b9d..28b0d2d 100644
+--- a/lending/cli.py
++++ b/lending/cli.py
+@@ -3,7 +3,9 @@
+ from __future__ import annotations
+ 
+ import argparse
++import csv
+ import os
++import sys
+ from collections.abc import Sequence
+ from datetime import date
+ 
+@@ -63,6 +65,7 @@ def build_parser() -> argparse.ArgumentParser:
+     loans = sub.add_parser("loans", help="list books that are out")
+     loans.add_argument("--member")
+     loans.add_argument("--overdue", action="store_true")
++    loans.add_argument("--csv", action="store_true")
+ 
+     sub.add_parser("overdue", help="list overdue loans with fines")
+     sub.add_parser("fines", help="list what each member owes")
+@@ -161,6 +164,18 @@ def _cmd_loans(args: argparse.Namespace, library: Library, store: LibraryStore)
+         loans = stats.loans_for_member(loans, args.member)
+     if args.overdue:
+         loans = stats.overdue_loans(loans, today)
++    if args.csv:
++        writer = csv.writer(sys.stdout, lineterminator="\n")
++        writer.writerow(["member", "title", "due"])
++        for loan in loans:
++            writer.writerow(
++                [
++                    library.members[loan.member_id].name,
++                    library.books[loan.book_id].title,
++                    format_date(loan.due),
++                ]
++            )
++        return 0
+     print(render_loans(library, loans))
+     return 0
+ 

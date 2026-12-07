@@ -1,0 +1,15 @@
+diff --git a/lending/catalog.py b/lending/catalog.py
+index 5b3e89f..fc08f8b 100644
+--- a/lending/catalog.py
++++ b/lending/catalog.py
+@@ -420,3 +420,10 @@ def suggestions_for(
+ def published_within(books: Iterable[Book], today: date, years_back: int) -> list[Book]:
+     """Books published within the last ``years_back`` years of today."""
+     return [b for b in books if b.year >= today.year - years_back]
++
++
++def on_time_rate(loans: Sequence[Loan]) -> float:
++    done = [loan for loan in loans if loan.returned is not None]
++    if not done:
++        return 0.0
++    return sum(1 for loan in done if loan.returned <= loan.due) / len(done)

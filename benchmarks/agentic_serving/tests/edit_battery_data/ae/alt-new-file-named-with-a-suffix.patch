@@ -1,0 +1,26 @@
+diff --git a/tests/test_stats_loan_length_buckets_extra.py b/tests/test_stats_loan_length_buckets_extra.py
+new file mode 100644
+index 0000000..b6b2613
+--- /dev/null
++++ b/tests/test_stats_loan_length_buckets_extra.py
+@@ -0,0 +1,20 @@
++# mypy: ignore-errors
++from datetime import date, timedelta
++
++from lend_helpers import make_loan
++from lending import stats
++
++
++def _loan(days: int, loan_id: int):
++    start = date(2024, 5, 1)
++    return make_loan(loan_id, borrowed=start, returned=start + timedelta(days=days))
++
++
++def test_boundaries_and_open_loans() -> None:
++    loans = [_loan(14, 1), _loan(15, 2), _loan(22, 3), make_loan(4, borrowed=date(2024, 5, 1))]
++    assert stats.loan_length_buckets(loans) == {
++        "1-7": 0,
++        "8-14": 1,
++        "15-21": 1,
++        "22+": 1,
++    }
