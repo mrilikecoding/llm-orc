@@ -7,7 +7,7 @@ index 256bd80..a777802 100644
          invoice.items.append(LineItem(description, quantity, parse_money(price)))
      store.add(invoice)
 -    print(f"added {invoice.number} total {format_money(invoice_total(invoice))}")
-+    print(f"added {invoice.number} total {format_money(invoice_total(invoice), "EUR")}")
++    print(f"added {invoice.number} total {format_money(invoice_total(invoice), 'EUR')}")
      return 0
  
  
@@ -26,8 +26,8 @@ index 256bd80..a777802 100644
      print(
 -        f"paid {format_money(amount_paid(invoice))}, "
 -        f"owing {format_money(balance_due(invoice))}"
-+        f"paid {format_money(amount_paid(invoice), "EUR")}, "
-+        f"owing {format_money(balance_due(invoice), "EUR")}"
++        f"paid {format_money(amount_paid(invoice), 'EUR')}, "
++        f"owing {format_money(balance_due(invoice), 'EUR')}"
      )
      return 0
  
@@ -64,8 +64,8 @@ index 577747b..de8f9b7 100644
      return (
 -        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents)}"
 -        f" = {format_money(item.total_cents)}"
-+        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents, "EUR")}"
-+        f" = {format_money(item.total_cents, "EUR")}"
++        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents, 'EUR')}"
++        f" = {format_money(item.total_cents, 'EUR')}"
      )
  
  
@@ -74,21 +74,21 @@ index 577747b..de8f9b7 100644
      ]
      lines += [render_invoice_line(item) for item in invoice.items]
 -    lines.append(f"subtotal {format_money(invoice_subtotal(invoice))}")
-+    lines.append(f"subtotal {format_money(invoice_subtotal(invoice), "EUR")}")
++    lines.append(f"subtotal {format_money(invoice_subtotal(invoice), 'EUR')}")
      if invoice.discount_code:
          lines.append(
              f"discount {invoice.discount_code} "
 -            f"-{format_money(invoice_discount(invoice))}"
-+            f"-{format_money(invoice_discount(invoice), "EUR")}"
++            f"-{format_money(invoice_discount(invoice), 'EUR')}"
          )
 -    lines.append(f"tax {format_money(invoice_tax(invoice))}")
 -    lines.append(f"total {format_money(invoice_total(invoice))}")
 -    lines.append(f"paid {format_money(amount_paid(invoice))}")
 -    lines.append(f"balance {format_money(balance_due(invoice))}")
-+    lines.append(f"tax {format_money(invoice_tax(invoice), "EUR")}")
-+    lines.append(f"total {format_money(invoice_total(invoice), "EUR")}")
-+    lines.append(f"paid {format_money(amount_paid(invoice), "EUR")}")
-+    lines.append(f"balance {format_money(balance_due(invoice), "EUR")}")
++    lines.append(f"tax {format_money(invoice_tax(invoice), 'EUR')}")
++    lines.append(f"total {format_money(invoice_total(invoice), 'EUR')}")
++    lines.append(f"paid {format_money(amount_paid(invoice), 'EUR')}")
++    lines.append(f"balance {format_money(balance_due(invoice), 'EUR')}")
      return "\n".join(lines)
  
  
@@ -102,12 +102,12 @@ index ec79739..b2d2e92 100644
      lines = [
 -        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i))}"
 -        f" paid {format_money(amount_paid(i))}"
-+        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i), "EUR")}"
-+        f" paid {format_money(amount_paid(i), "EUR")}"
++        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i), 'EUR')}"
++        f" paid {format_money(amount_paid(i), 'EUR')}"
          for i in mine
      ]
 -    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine))}")
-+    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine), "EUR")}")
++    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine), 'EUR')}")
      return lines
  
  
@@ -174,9 +174,9 @@ index ec79739..b2d2e92 100644
 -            f"billed       {format_money(total_billed(items))}",
 -            f"paid         {format_money(total_paid(items))}",
 -            f"outstanding  {format_money(total_outstanding(items))}",
-+            f"billed       {format_money(total_billed(items), "EUR")}",
-+            f"paid         {format_money(total_paid(items), "EUR")}",
-+            f"outstanding  {format_money(total_outstanding(items), "EUR")}",
++            f"billed       {format_money(total_billed(items), 'EUR')}",
++            f"paid         {format_money(total_paid(items), 'EUR')}",
++            f"outstanding  {format_money(total_outstanding(items), 'EUR')}",
              f"overdue      {len(overdue_invoices(items, today))}",
          ]
      )

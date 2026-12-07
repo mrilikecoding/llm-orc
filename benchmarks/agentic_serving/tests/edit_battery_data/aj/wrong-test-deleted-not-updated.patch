@@ -27,7 +27,7 @@ index 46c727c..094ff80 100644
      if not rows:
          return "no write-offs"
 -    return "\n".join(f"{item.name}  {format_money(cents)}" for item, cents in rows)
-+    return "\n".join(f"{item.name}  {format_money(cents, "$")}" for item, cents in rows)
++    return "\n".join(f"{item.name}  {format_money(cents, '$')}" for item, cents in rows)
  
  
  def render_categories(ledger: Ledger, moves: Sequence[Movement]) -> str:
@@ -37,8 +37,8 @@ index 46c727c..094ff80 100644
          return "no stock"
 -    lines = [f"{category}  {format_money(cents)}" for category, cents in values.items()]
 -    lines.append(f"total  {format_money(stock_value(ledger))}")
-+    lines = [f"{category}  {format_money(cents, "$")}" for category, cents in values.items()]
-+    lines.append(f"total  {format_money(stock_value(ledger), "$")}")
++    lines = [f"{category}  {format_money(cents, '$')}" for category, cents in values.items()]
++    lines.append(f"total  {format_money(stock_value(ledger), '$')}")
      return "\n".join(lines)
 diff --git a/stockroom/cli.py b/stockroom/cli.py
 index e7a8fe9..70e870f 100644
@@ -99,8 +99,8 @@ index 6aabe4d..20c8e61 100644
      lines.append("Value")
 -    lines.append(f"  on hand  {format_money(stock_value(ledger))}")
 -    lines.append(f"  written off  {format_money(total_writeoffs(ledger))}")
-+    lines.append(f"  on hand  {format_money(stock_value(ledger), "$")}")
-+    lines.append(f"  written off  {format_money(total_writeoffs(ledger), "$")}")
++    lines.append(f"  on hand  {format_money(stock_value(ledger), '$')}")
++    lines.append(f"  written off  {format_money(total_writeoffs(ledger), '$')}")
      lines.append("")
      low = items_to_reorder(ledger)
      lines.append(f"Reorder ({len(low)})")
@@ -118,7 +118,7 @@ index 6aabe4d..20c8e61 100644
          lines.append("Write-offs")
          for item, cents in written:
 -            lines.append(f"  {item.name}  {format_money(cents)}")
-+            lines.append(f"  {item.name}  {format_money(cents, "$")}")
++            lines.append(f"  {item.name}  {format_money(cents, '$')}")
      return "\n".join(lines)
 diff --git a/tests/test_stock_counts.py b/tests/test_stock_counts.py
 index 0992ed1..a2c176d 100644

@@ -27,8 +27,8 @@ index 256bd80..c8ac399 100644
      print(
 -        f"paid {format_money(amount_paid(invoice))}, "
 -        f"owing {format_money(balance_due(invoice))}"
-+        f"paid {format_money(amount_paid(invoice), "USD")}, "
-+        f"owing {format_money(balance_due(invoice), "USD")}"
++        f"paid {format_money(amount_paid(invoice), 'USD')}, "
++        f"owing {format_money(balance_due(invoice), 'USD')}"
      )
      return 0
  
@@ -62,8 +62,8 @@ index 577747b..54e80c7 100644
      return (
 -        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents)}"
 -        f" = {format_money(item.total_cents)}"
-+        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents, "USD")}"
-+        f" = {format_money(item.total_cents, "USD")}"
++        f"  {item.description} x{item.quantity} @ {format_money(item.unit_cents, 'USD')}"
++        f" = {format_money(item.total_cents, 'USD')}"
      )
  
  
@@ -72,21 +72,21 @@ index 577747b..54e80c7 100644
      ]
      lines += [render_invoice_line(item) for item in invoice.items]
 -    lines.append(f"subtotal {format_money(invoice_subtotal(invoice))}")
-+    lines.append(f"subtotal {format_money(invoice_subtotal(invoice), "USD")}")
++    lines.append(f"subtotal {format_money(invoice_subtotal(invoice), 'USD')}")
      if invoice.discount_code:
          lines.append(
              f"discount {invoice.discount_code} "
 -            f"-{format_money(invoice_discount(invoice))}"
-+            f"-{format_money(invoice_discount(invoice), "USD")}"
++            f"-{format_money(invoice_discount(invoice), 'USD')}"
          )
 -    lines.append(f"tax {format_money(invoice_tax(invoice))}")
 -    lines.append(f"total {format_money(invoice_total(invoice))}")
 -    lines.append(f"paid {format_money(amount_paid(invoice))}")
 -    lines.append(f"balance {format_money(balance_due(invoice))}")
-+    lines.append(f"tax {format_money(invoice_tax(invoice), "USD")}")
-+    lines.append(f"total {format_money(invoice_total(invoice), "USD")}")
-+    lines.append(f"paid {format_money(amount_paid(invoice), "USD")}")
-+    lines.append(f"balance {format_money(balance_due(invoice), "USD")}")
++    lines.append(f"tax {format_money(invoice_tax(invoice), 'USD')}")
++    lines.append(f"total {format_money(invoice_total(invoice), 'USD')}")
++    lines.append(f"paid {format_money(amount_paid(invoice), 'USD')}")
++    lines.append(f"balance {format_money(balance_due(invoice), 'USD')}")
      return "\n".join(lines)
  
  
@@ -100,12 +100,12 @@ index ec79739..07a06e0 100644
      lines = [
 -        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i))}"
 -        f" paid {format_money(amount_paid(i))}"
-+        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i), "USD")}"
-+        f" paid {format_money(amount_paid(i), "USD")}"
++        f"{i.number} {i.issued.isoformat()} total {format_money(invoice_total(i), 'USD')}"
++        f" paid {format_money(amount_paid(i), 'USD')}"
          for i in mine
      ]
 -    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine))}")
-+    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine), "USD")}")
++    lines.append(f"balance {format_money(sum(balance_due(i) for i in mine), 'USD')}")
      return lines
  
  
@@ -172,9 +172,9 @@ index ec79739..07a06e0 100644
 -            f"billed       {format_money(total_billed(items))}",
 -            f"paid         {format_money(total_paid(items))}",
 -            f"outstanding  {format_money(total_outstanding(items))}",
-+            f"billed       {format_money(total_billed(items), "USD")}",
-+            f"paid         {format_money(total_paid(items), "USD")}",
-+            f"outstanding  {format_money(total_outstanding(items), "USD")}",
++            f"billed       {format_money(total_billed(items), 'USD')}",
++            f"paid         {format_money(total_paid(items), 'USD')}",
++            f"outstanding  {format_money(total_outstanding(items), 'USD')}",
              f"overdue      {len(overdue_invoices(items, today))}",
          ]
      )

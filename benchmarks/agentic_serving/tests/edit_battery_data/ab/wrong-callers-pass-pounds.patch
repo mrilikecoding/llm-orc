@@ -7,7 +7,7 @@ index 8c40b9d..795c29c 100644
      title = library.books[loan.book_id].title
      fine = loan_fine(loan, library.members[loan.member_id], today)
 -    suffix = f", fine {format_fine(fine)}" if fine else ""
-+    suffix = f", fine {format_fine(fine, "£")}" if fine else ""
++    suffix = f", fine {format_fine(fine, '£')}" if fine else ""
      print(f"returned {title}{suffix}")
      return 0
  
@@ -80,7 +80,7 @@ index b79344c..30f183b 100644
      if not rows:
          return "no fines"
 -    return "\n".join(f"{member.name}  {format_fine(cents)}" for member, cents in rows)
-+    return "\n".join(f"{member.name}  {format_fine(cents, "£")}" for member, cents in rows)
++    return "\n".join(f"{member.name}  {format_fine(cents, '£')}" for member, cents in rows)
  
  
  def render_genres(library: Library, loans: Sequence[Loan]) -> str:
