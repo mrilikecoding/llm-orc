@@ -182,11 +182,12 @@ for a script node to see or run the client's whole tree.
 - The engine and the serve on main. The serve takes its serving
   project from `LLM_ORC_SERVING_PROJECT_DIR`, so an architecture is a
   directory.
-- Two clients. OpenCode drives the serve today. Pi is installed and is
-  the preferred client; the 2026-11-27 spike found what stands in the
-  way (the serve asks for `glob` and `grep`, which Pi does not ship;
-  it sends OpenCode's argument names; it parses OpenCode's result
-  text).
+- Two clients, and both drive the serve. Pi is the preferred one. The
+  serve still sends OpenCode's argument names, asks for `glob` and
+  `grep`, and parses OpenCode's result text; a Pi extension in the
+  library (`serving/clients/pi/`) registers the five tools in that
+  form, so the serve is unchanged. The battery takes any client
+  through `EDIT_CLIENT_CMD`.
 - Local models on the 32 GB rig: 0.6B, 1.7B, 8B, 14B, and an embedding
   model.
 - Hosted seats, where a seat needs one: cheap models on the OpenCode
@@ -212,8 +213,15 @@ for a script node to see or run the client's whole tree.
 | one candidate ensemble (files-seat, in the library under `serving/`) | 12 to 14 | 0 |
 | for scale: the smallest hosted model alone in a general harness | 15 | 8 |
 
-Nothing has been run through Pi. Seeds C and D have no row for the
-serve.
+Through Pi (2026-12-07, seed B, of 8):
+
+| arm | right | shipped wrong | wall time |
+|---|---|---|---|
+| the serve on main | 0 | 1 | 41 min |
+| skeleton-narrowing (library, `serving/`) | 2 | 4 | 7 min |
+
+By kind of ask and the reading: #210 and the card. Seeds C and D have
+no row for the serve.
 
 **Candidate architectures.** The list, the classical structures behind
 them and the literature read so far:
@@ -222,14 +230,14 @@ from the research before choosing; a candidate without a source does
 not go on the bench.
 
 **Start here (the entry card is #210).**
-1. Get one battery run of the serve on main through Pi, or record
-   exactly what stops it. If Pi needs work first, run the same row
-   through OpenCode so the bench is not blocked, and keep the Pi gap
-   as its own task.
-2. Choose three or four candidate architectures from the research
-   that differ in kind. Write a card for each in the library and bring
-   the batch to the practitioner. Build each approved card as a
-   serving project there.
+1. Done 2026-12-07: the serve on main ran seed B through Pi.
+2. Done for the first batch: four cards, evaluated by the session
+   lead at the practitioner's request. skeleton-narrowing is run;
+   plan-cascade is approved and not built; evidence-rounds is held;
+   split-on-failure is withdrawn. Open with the practitioner: the
+   first run says the check is the weak part (every wrong ship passed
+   the repository's own suite), so whether the next card varies the
+   check or the planner.
 3. One battery run each, through the client. Read by kind of request
    against the table above. Seed B first: seed A is too easy to
    separate shapes.

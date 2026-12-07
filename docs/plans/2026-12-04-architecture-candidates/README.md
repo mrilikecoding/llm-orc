@@ -91,10 +91,11 @@ at or under about 30B.
   and above the choice is stable to 100 entries (2602.16653). Small
   models trained for tool selection beat a large prompted one and
   carry over to unseen tool sets (2610.31483).
-- **The planner matters more than the executor.** With a reasoning
-  orchestrator, sub-agents of 1.7B, 8B and 32B scored the same
-  (2601.11327). A plan helps every model, and a bad or conflicting
-  plan can be worse than none (From Plan to Action, ASE 2026).
+- **The planner matters more than the executor.** A plan helps every
+  model, and a bad or conflicting plan can be worse than none (From
+  Plan to Action, ASE 2026). An earlier version of this note also
+  cited 2601.11327 for sub-agents of three sizes scoring the same; the
+  paper has no such comparison (see the correction below).
 - **Small contexts.** Successful agent runs stay under about 20k
   tokens; one long context lost accuracy as it grew, 39 to 31 from
   100K to 1M (2505.08120, 2602.16069). A staged scaffold tuned for one
@@ -117,6 +118,27 @@ strategy for runs that must survive a restart or wait on other work:
 #126. The agent-memory literature offers a vocabulary (working,
 episodic, semantic, procedural: CoALA, and a 2026 survey) and little
 evidence at small model sizes.
+
+### Corrections from re-reading (2026-12-07)
+
+Four sources were opened again before cards were written.
+- **L does not stand as written.** 2601.11327 ("Can Small Agent
+  Collaboration Beat a Single Big LLM?") re-roles one model as three
+  tool agents (search, code sandbox, mind map) on a general question
+  benchmark, with models of 4B to 32B. It has no orchestrator and
+  sub-agent split, no 1.7B model, no "23.0 against 23.0" and no
+  ablation of a shared record. Its finding is that tools let a 4B
+  model beat a 32B one without tools (18.2 against 12.7). L has no
+  source until another is found.
+- **K.** COPE's "56.8 for plan once, execute small" is not in the
+  paper. The paper also reports code (MBPP: 62.2 against 57.6 for the
+  large model alone), so K is not math only.
+- **G and H.** The figures in the table held (Agentless's
+  localization and selection ablations; LocAgent's tool ablation, on
+  a fine-tuned 7B). The tables were read through a summarizing
+  reader.
+- **I.** ADaPT's executor judges its own success, its only open model
+  is a 70B, and it has no coding task.
 
 ## Beyond coding
 
