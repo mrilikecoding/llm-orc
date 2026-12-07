@@ -16,7 +16,9 @@ from llm_orc.models.base import (
 )
 
 _OPENCODE_GO_HOST = "opencode.ai"
-_OPENCODE_GO_PATH_PREFIX = "/zen/go"
+# The API base moved from ``/zen/go`` to ``/inference/go`` (docs read
+# 2026-12-06); a profile may still name either.
+_OPENCODE_GO_PATH_PREFIXES = ("/inference/go", "/zen/go")
 
 
 def _is_opencode_go(base_url: str) -> bool:
@@ -32,7 +34,7 @@ def _is_opencode_go(base_url: str) -> bool:
     """
     parsed = urlparse(base_url)
     return parsed.hostname == _OPENCODE_GO_HOST and parsed.path.startswith(
-        _OPENCODE_GO_PATH_PREFIX
+        _OPENCODE_GO_PATH_PREFIXES
     )
 
 
