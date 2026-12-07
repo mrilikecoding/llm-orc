@@ -1,4 +1,9 @@
-# Seat-level spikes, 2026-12-05 to 2026-12-07
+# Seat probes outside the engine, 2026-12-05 to 2026-12-07 (provenance)
+
+> These probes were run as scripts beside the engine, not as ensembles
+> through the serve. They say what models can do in a seat. They are not
+> a result for llm-orc and they do not set direction: the plan is in
+> `docs/serving-roadmap.md` §State. Kept as a record.
 
 What each seat of a composed edit routine can do, measured one model call
 or one plan at a time, with no client and no serve. Summary and next steps

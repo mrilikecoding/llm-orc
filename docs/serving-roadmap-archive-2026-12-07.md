@@ -2,7 +2,9 @@
 
 Verbatim copy of `docs/serving-roadmap.md` §State from its heading to the
 start of "Standing directives", as it stood on 2026-12-07 before the
-rewrite. Provenance, not the plan.
+rewrite. Provenance, not the plan. Parts of it describe probes run as
+scripts beside the engine; those are facts about models in seats, not
+results for llm-orc, and they set no direction.
 
 ## State (2026-12-05)
 

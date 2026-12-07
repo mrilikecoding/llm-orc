@@ -112,7 +112,7 @@ and how to walk toward it, in his words.
   first; sessions start from a handoff and run long. A battery of
   small Python edits covers the first rung of that only.
 
-## State (2026-12-07 handoff)
+## State (2026-12-07, clean start)
 
 **Ranked index:** the GitHub project "llm-orc kanban"
 (https://github.com/users/mrilikecoding/projects/2). THIS DOCUMENT
@@ -121,182 +121,121 @@ GOVERNS; the board is its index. Moving a card to Done closes its issue
 and sits at "In review" while it is merged only locally. Pushing is
 gated per push.
 
-**Archives.** The handoff block as it stood before this rewrite
-(2026-12-04 to 2026-12-06: the direction change, the edit battery rows
-for the serve and the bare models, the files-seat candidates, the
-first held-out seed, parked and paused branches, what is on main since
-v0.30.0) is frozen verbatim in
-`docs/serving-roadmap-archive-2026-12-07.md`. Earlier ones:
-`-2026-12-04.md`, `-2026-12-02.md`, `-2026-11-25.md`. Read an archive
-when a note or an issue cites a row from it; do not read it on entry.
+**Archives.** Earlier State blocks are frozen verbatim in
+`docs/serving-roadmap-archive-*.md`. They are provenance. Do not read
+them on entry, and do not take direction from them.
 
 ### HANDOFF: read this first
 
 **State.** Nothing is running; no serve is up. `main` is ahead of
 `origin/main` (check `git status -sb`; pushing is the practitioner's
-go) and now carries the edit battery's seeds C and D with the
-verdict-based scorer, and the fix for the hosted subscription's moved
-endpoint. v0.30.0 is released and deployed; no release is cut. The
-spike work is on local branches, none pushed (table at the end of this
-block). Tables and method for everything below:
-`docs/plans/2026-12-06-planner-seat-spikes/README.md`. The run log:
-`/Users/Shared/llm-orc-runs/2026-12-05-night-spikes/LOG.md`.
+go). v0.30.0 is released and deployed; no release is cut.
 
-**The goal as the practitioner restated it (2026-12-05).** "I am
-thinking bigger than working in a repo. I want an architecture that
+**The goal (practitioner, 2026-12-05).** "I want an architecture that
 composes small models in a way that can handle what a [frontier]-class
 model can do. That's the crux and the north star. So without trillions
 of parameters and endless compute, we are left with procedure and
-memory steering targeted models of varying kinds." He keeps returning
-to memory and to "varying levels of abstractions over tasks from meta
-to minute". A bad result changes the path, never the target. Hosted
-models are open for bootstrapping: "generally my aim is minimize
-costs. If there is zero retention and we are using an openweight model
-that is acceptable", and an Anthropic model is accepted for
-tests. Nothing that trains on requests.
+memory steering targeted models of varying kinds." It is bigger than
+working in a repository, and it is literal: a bad result changes the
+path, never the target.
 
-**The routine that came out of the spikes.**
+**The approach. These four are binding.**
 
-```
-request -> prompt (code: a map of the repository)
-        -> plan (planner, call 1; may ask for evidence from a menu)
-        -> gather (code) -> plan (planner, call 2, only if it asked)
-        -> normalize (code) -> fill (worker, one function-sized call each)
-        -> splice, repair imports (code)
-        -> gate (code: parse, undefined names, the project's tests, one retry)
-        -> ship or refuse
-```
+1. **Every architecture is an ensemble.** A candidate is a serving
+   project: YAML shapes and script nodes, run by the engine. Nothing
+   is built beside the engine: no harness, no pipeline in scripts that
+   the engine does not run. When a design needs something the engine
+   cannot express, stop and name the missing primitive. That is the
+   finding, and it becomes engine work.
+2. **Every candidate comes from the research.** It names the idea it
+   implements and what the literature says to expect from it.
+3. **Every experiment runs through agentic serving with a real
+   client.** Pi preferred, OpenCode otherwise. The serve is served as
+   it is and the client drives it. A number that did not come through
+   that path is not a result.
+4. **Experiments are coarse.** One battery run per architecture, read
+   by kind of request, to see which shapes are promising. One
+   implementer, no review rounds, no tuning of one failure. The
+   careful process is for what wins.
 
-It ran as scripts over the edit battery with no client and no serve.
-It is not in the serve.
+**What there is to build with.**
+- The engine and the serve on main. The serve takes its serving
+  project from `LLM_ORC_SERVING_PROJECT_DIR`, so an architecture is a
+  directory.
+- Two clients. OpenCode drives the serve today. Pi is installed and is
+  the preferred client; the 2026-11-27 spike found what stands in the
+  way (the serve asks for `glob` and `grep`, which Pi does not ship;
+  it sends OpenCode's argument names; it parses OpenCode's result
+  text).
+- Local models on the 32 GB rig: 0.6B, 1.7B, 8B, 14B, and an embedding
+  model.
+- Hosted seats, where a seat needs one: cheap models on the OpenCode
+  Go subscription are acceptable in an ensemble seat, for example for
+  planning. The practitioner's terms: minimize cost; open weights and
+  zero retention; nothing that trains on requests. State the call
+  count before a run. The API base is `opencode.ai/inference/go`.
+- Memory: Plexus is a viable store (#127). Pi Durable, a checkpointing
+  harness on the client side, is a possible strategy for long-horizon
+  work (#126). Neither is wired in.
+- The instrument: the edit battery
+  (`benchmarks/agentic_serving/edit_battery.sh`), four seeds: A (a
+  109-line package, asks a to o), B, C and D (26 to 39 files, eight
+  asks each of the same eight kinds). It drives a real client against
+  the serve and scores with hidden tests. A no-change reply needs a
+  reader's verdict (`edit_score verdict`).
 
-**What each seat can do (8B and 14B on the rig).**
+**Where the serve stands on the instrument** (through OpenCode):
 
-| seat | finding |
-|---|---|
-| the smallest step | Given one function and one instruction, both models write the correct change in 2 to 7 seconds, almost always. Whole-file output of a 460-line module times out at 300 s. |
-| memory | A code-built map (symbols, callers, tests) stops the planner inventing names. It does not fix its judgment. |
-| choosing a method | From a flat list of 50 methods over eight task families the 14B is right 0.94, the 8B 0.87, in about a second. Two levels (family, then method) are worse (0.87, 0.74). An embedding pre-filter hurts. |
-| the planner | No local arm fills it: a free call, a chain of closed questions, the two-call evidence loop and pooling by the gate all end near 3 of 8 asks, with as many wrong ships as right ones. |
-| the gate | Of 229 refusals across the plan-execution runs, 4 were of work that would have been correct. Wrong ships come where the project's tests do not cover the change, and from an unneeded change. |
+| arm | seed A, of 15 | seed B, of 8 |
+|---|---|---|
+| the serve on main | 7 to 8 | 0 |
+| one candidate ensemble (files-seat, branch `spike/arch-bench-files-seat`) | 12 to 14 | 0 |
+| for scale: the smallest hosted model alone in a general harness | 15 | 8 |
 
-**The planner seat, correct of 24 with the local 8B filling** (one
-plan a request, three executions; a planner's seeds differ by up to 8):
+Nothing has been run through Pi. Seeds C and D have no row for the
+serve.
 
-| who plans | seed B | seed C | seed D |
-|---|---|---|---|
-| a frontier agent exploring with tools | 21 | | |
-| a mid hosted model, two calls | 18 | 15 (unseen when run) | 15 (replicate) |
-| hy4-flash (open weights, $0.07 per million input tokens), two calls | 15 | 18 | |
-| hy4-flash, executor rebuilt from a replay of failures | 19 | 20 | 15 |
-| a mid hosted model, one call from the map, no source shown | 13 | | |
-| the local 8B, same two-call loop | about 3 of 8 asks | | |
-| for scale: the smallest hosted model alone | 8 of 8 asks | 8 of 8 asks | |
-
-- An open-weight, zero-retention model at a fraction of a cent a
-  request plans as well as the mid hosted model. The planner need not
-  be a closed frontier model. It will not run on the rig, and the
-  subscription has no model near 30B dense.
-- The hybrid gets about six of eight asks on these seeds with almost
-  nothing shipped wrong. A small hosted model alone gets eight of
-  eight for about the same tokens. Cost does not separate them at
-  this task size; quality, privacy and where the work runs do.
-- Development seeds overstate: 21 of 24 on the seed the plans were
-  developed on was 13 to 15 on an unseen one. All four seeds are now
-  seen, and D is a clone of C in wording and code shape.
+**Candidate architectures.** The list, the classical structures behind
+them and the literature read so far:
+`docs/plans/2026-12-04-architecture-candidates/README.md`. Extend it
+from the research before choosing; a candidate without a source does
+not go on the bench.
 
 **Start here.**
-1. **A held-out set from a real repository's history (#136, P0).** Every number
-   above is on authored seeds that have been seen or cloned. Take
-   requests from real issues and the changes that closed them, score
-   with the repository's own tests plus a check of the change, and
-   run the routine (`spike/executor-v3`, planner hy4-flash) and the
-   smallest hosted model alone on it under a protocol written before
-   the result. Nothing below should be believed until this exists.
-2. **Pooling by agreement (#207).** Five hy4-flash plans cost under a cent
-   and one plan is right 64% of the time; pooled by the gate, seed C
-   went to 7 of 8 and seed B shipped three wrong. Try: several plans,
-   ship only the change independent plans agree on, refuse otherwise.
-3. **Local first, hosted on a failed check (#208).** Untested. It is what
-   would shrink the hosted share. The local planner is right on the
-   two large-module asks every time, so a cheap first pass exists.
-4. **The serve (#206).** Decide how the routine enters it: as a serving
-   project of its own (the files-seat candidate shows the shape), with
-   the planner as a hosted seat on the buy-back ledger (#119) and the
-   gate run on the client's whole tree. Validate through the real
-   client at the first runnable point.
-5. **A second task class (#209).** The search session's research map is
-   engaged. There a pool of varied plans beats one good plan (0.2 to
-   0.5) because its check is cheap, and its first plan sees only the
-   topic string. Three arms are proposed on its scorer (a hosted
-   one-call planner, gather first then plan, cluster names by one
-   schema call); that session owns the harness.
-6. **The composer (#130).** Method choice is within a local model's
-   reach; planning inside a method is not. A proposal can now be
-   written in those terms: a library of methods, a flat choice among
-   them, a planner seat inside each.
-
-**Where each piece lives on the board (updated 2026-12-07).** New cards:
-#206 the routine into the serve, #207 pooling by agreement, #208
-buying back the planner seat, #209 the research map as a second task
-class. Moved: #136 to Ready and P0 (the held-out set), #119 to In
-progress and P1 (the ledger now has a measured hosted seat), #122 to
-P1 (function-sized edits). Evidence comments went on #84 (gate
-numbers), #122, #126, #127 (the repository map as a store), #149
-(truncation), #165 (a load-sensitive test), #183 (turn time), and on
-#130 and #182.
+1. Get one battery run of the serve on main through Pi, or record
+   exactly what stops it. If Pi needs work first, run the same row
+   through OpenCode so the bench is not blocked, and keep the Pi gap
+   as its own task.
+2. Choose three or four candidate architectures from the research
+   that differ in kind. Write each as a serving project. For each,
+   say in two lines what it implements and what would make it
+   promising.
+3. One battery run each, through the client. Read by kind of request
+   against the table above. Seed B first: seed A is too easy to
+   separate shapes.
+4. Where a candidate cannot be written with the engine's primitives,
+   record the primitive on the card and bring it to the practitioner
+   before working around it.
+5. Bring a second task class onto the bench when a shape looks
+   promising: the search session's research map (#209).
 
 **Gated or waiting on the practitioner.**
 - Pushing main.
-- A release (v0.31.0) and the deploy that follows.
-- Paid API runs (#167, #141), unchanged. Hosted subagent rows and the
-  hosted subscription's open-weight, zero-retention models are
-  pre-authorized within reason: state the call count and the bound
-  first.
-- Whether to keep or delete the spike worktrees below.
+- A release and the deploy that follows.
+- Paid API runs (#167, #141). Hosted subagent rows and the Go
+  subscription's qualifying models are pre-authorized within reason.
 
-**Operations, each paid for this weekend.**
-- Check the power source before a long run. A night was lost when the
-  laptop, on battery, ran flat half an hour into the queue. A closed
-  lid suspends a run whatever `caffeinate` says.
-- One model server at a time. The embedding model would not load while
-  two chat models were held.
-- The hosted subscription's API base moved to `/inference/go`; the old
-  path answers 401. The practitioner stores keys himself.
-- A hosted planner's output limit must leave room for its reasoning.
-  At 8,000 tokens nine of 24 plans were cut and came out empty.
-- A subagent asked for several results in one go mislabels them; one
-  call a request.
+**Operations.**
+- Check the power source before a long run (`pmset -g batt`). A closed
+  lid suspends a run.
+- One model server at a time on the rig.
+- Start runs detached, with the command sandbox off (the client hangs
+  inside it).
 - The full suite takes 6 to 9 minutes; run it on main with a merge
   staged, before the merge commit.
 
-**Spike branches (local, none pushed; each has a worktree under
-`.claude/worktrees/`).**
-
-| branch | holds | keep? |
-|---|---|---|
-| `spike/executor-v3` | the current routine and everything below it; 299 spike tests | yes |
-| `spike/worker-units` | three worker-level changes that did not help | history only |
-| `spike/schema-planner` | the earlier executor, the baseline for most rows | history only |
-| `spike/seat-replays` | the first spikes: map, function-sized edit, method selection | history only |
-| `spike/arch-bench-files-seat` | the files-seat serving candidates | until the serve decision |
-| `feat/edit-battery-seed-b`, `-seed-c`, `-seed-d`, `fix/opencode-go-endpoint` | merged on main | worktrees can go |
-
-Tests on `spike/executor-v3` for the last five commits were written
-with the code, not seen failing first. Two untracked local profiles
-name hosted models that no longer exist (`minimax-m2.5`,
-`qwen3.6-plus`); their base path is updated, their model ids are not.
-
-**Paused and parked.** Unchanged from the archive: the multi-file
-slice inside the current round, the closed-form seats for a fix ask
-and for "already there", the fix chain, the seat bake-off, and the
-parked branches listed there. None should be resumed before the serve
-decision in item 4: the routine above replaces what several of them
-were for.
-
 **Other sessions.** A search-ensemble session works on the research
-map against the remote host and has the three proposed arms; tell it
-when the rig is in use. worker5 handed this track over on 2026-12-04.
+map against the remote host; tell it when the rig is in use.
 
 ### Standing directives
 
@@ -720,63 +659,38 @@ measurement; provenance in the archive.
     subscription, one line of caveats: no sandbox, the instruction
     files they inherit, a different harness). Tighten it when the
     serve is within a turn or two.
-18. **Replay the records before fixing.** One round of executor fixes
-    was built on a reading of the failures (imports, test helpers,
-    per-statement edits) and made the development seed worse, 17 and
-    18 of 24 down to 14 and 16. The next round was built on a replay:
-    48 failed samples rebuilt from their recorded replies with no
-    model, the hidden tests run verbosely, each failure traced to an
-    entry. It found a different list (13 of 17 test failures were
-    wrong call forms, not wrong values; one cause was the executor's
-    own fence extraction) and its fixes took the same planner from 33
-    to 39 of 48 with wrong ships 4 to 1. Keep every reply and both
-    gate outputs so a failure can be replayed.
-19. **A seat fails for what it is not shown; fix the evidence before
-    the prompt.** Every planner failure that was fixed was fixed in
-    what the planner saw: test function names, untruncated callers,
-    which tests fail now, the source of what is to change. Every
-    worker failure in test writing was a function it was told to call
-    and never shown. A planner given a `needs` field and a menu of
-    code gatherers asks for these itself.
-20. **More model decisions compound errors; put structure in code.**
-    Splitting the local plan into a chain of closed questions took
-    right-place from 15 of 21 to 4. Choosing a family and then a
-    method was worse than one flat list (0.87 against 0.94 for the
-    14B). Giving the worker one statement in place of one function
-    made it write a string as a bare name. A small model is reliable
-    at one closed choice among concrete options with the evidence in
-    view; chains of such choices are not.
-21. **An empty or cut result must never read as success.** A planner
-    reply cut by its output limit became an empty plan, and the
-    executor shipped "no change"; a README reply cut at an inner code
-    fence was written with two thirds of the file gone; a silent
-    model substitution had done the same to a hosted seat months
-    earlier. A missing plan is a refusal; a whole-file reply that
-    drops most of the file fails; a caller retries a length stop with
-    more room and records the failure.
-22. **Authored seeds converge, and a development seed overstates.**
-    Plans developed on one seed scored 21 of 24 there and 13 to 15 on
-    an unseen seed. A fourth seed built "on the pattern of" the third
-    came out a clone of it in wording and code shape. Write the
-    protocol before the result, keep the tooling frozen across it,
-    and take held-out requests from a real repository's history. A
-    text rule in the scorer failed three independent attacks; a
-    reader's recorded verdict replaced it (entry 14 applies to the
-    instrument too).
-23. **Pooling needs a check that covers the change.** For search, a
-    pool of varied plans reaches 0.5 where one plan gets 0.2, because
-    relevance is cheap to check. For edits, pooling by "the project's
-    tests pass" ships whatever those tests do not cover: local plans
-    pooled to 3 right and 3 wrong of 8; a competent planner's pool
-    reached 7 of 8 on one seed and shipped three wrong on another.
-24. **A hosted seat is judged by what it buys back.** At this task
-    size a hosted planner costs a fraction of a cent a request, and
-    so does a small hosted model doing the whole job, right. The
-    planner seat earns its place by being open-weight and
-    zero-retention, by leaving the work local, and by producing
-    plans in a fixed schema that a local planner could later be
-    trained on or replaced by. Record each hosted seat on the ledger
-    (#119) with its measured row.
+18. **The engine is the constraint, and the constraint is the
+    experiment.** The question is whether llm-orc's ensembles and
+    primitives can compose small models into frontier-level work. In
+    December 2026 a weekend of probes was built as scripts beside the
+    engine and reported as architecture progress. It showed what
+    models can do in a seat and nothing about what the engine can
+    express, and it hid every missing primitive. Every experiment is
+    an ensemble, run by the engine, through the serve and a real
+    client. If a step cannot be expressed, the missing primitive is
+    the finding. Say so at the start, not after.
+19. **Replay the records before fixing.** A round of fixes built on a
+    reading of failure messages made things worse; a round built on
+    rebuilding the failed samples from their records and classifying
+    all of them fixed a different list. Keep what a run produced so a
+    failure can be replayed, classify by count, then fix.
+20. **A seat fails for what it is not shown; fix the evidence before
+    the prompt.** A model that invents a name or a call form was
+    usually never shown the real one.
+21. **More model decisions compound errors; put structure in code.**
+    A small model is reliable at one closed choice among concrete
+    options with the evidence in view. Chains of such choices, and
+    choices among abstractions, were worse than one flat choice.
+22. **An empty or cut result must never read as success.** A reply
+    cut by an output limit, a file reply cut at an inner code fence
+    and a silently substituted model each passed as a result once.
+    A missing result is a refusal.
+23. **Authored seeds converge, and a development seed overstates.**
+    A seed built on the pattern of another came out a clone of it,
+    and a score on the seed a design was developed on fell by a third
+    on an unseen one. Write the protocol before the result, and take
+    held-out requests from a real repository when a shape is worth
+    the rigor.
 
 ## Environments (tag every task)
 
