@@ -206,26 +206,26 @@ plan a request, three executions; a planner's seeds differ by up to 8):
   seen, and D is a clone of C in wording and code shape.
 
 **Start here.**
-1. **A held-out set from a real repository's history.** Every number
+1. **A held-out set from a real repository's history (#136, P0).** Every number
    above is on authored seeds that have been seen or cloned. Take
    requests from real issues and the changes that closed them, score
    with the repository's own tests plus a check of the change, and
    run the routine (`spike/executor-v3`, planner hy4-flash) and the
    smallest hosted model alone on it under a protocol written before
    the result. Nothing below should be believed until this exists.
-2. **Pooling by agreement.** Five hy4-flash plans cost under a cent
+2. **Pooling by agreement (#207).** Five hy4-flash plans cost under a cent
    and one plan is right 64% of the time; pooled by the gate, seed C
    went to 7 of 8 and seed B shipped three wrong. Try: several plans,
    ship only the change independent plans agree on, refuse otherwise.
-3. **Local first, hosted on a failed check.** Untested. It is what
+3. **Local first, hosted on a failed check (#208).** Untested. It is what
    would shrink the hosted share. The local planner is right on the
    two large-module asks every time, so a cheap first pass exists.
-4. **The serve.** Decide how the routine enters it: as a serving
+4. **The serve (#206).** Decide how the routine enters it: as a serving
    project of its own (the files-seat candidate shows the shape), with
    the planner as a hosted seat on the buy-back ledger (#119) and the
    gate run on the client's whole tree. Validate through the real
    client at the first runnable point.
-5. **A second task class.** The search session's research map is
+5. **A second task class (#209).** The search session's research map is
    engaged. There a pool of varied plans beats one good plan (0.2 to
    0.5) because its check is cheap, and its first plan sees only the
    topic string. Three arms are proposed on its scorer (a hosted
@@ -235,6 +235,16 @@ plan a request, three executions; a planner's seeds differ by up to 8):
    reach; planning inside a method is not. A proposal can now be
    written in those terms: a library of methods, a flat choice among
    them, a planner seat inside each.
+
+**Where each piece lives on the board (updated 2026-12-07).** New cards:
+#206 the routine into the serve, #207 pooling by agreement, #208
+buying back the planner seat, #209 the research map as a second task
+class. Moved: #136 to Ready and P0 (the held-out set), #119 to In
+progress and P1 (the ledger now has a measured hosted seat), #122 to
+P1 (function-sized edits). Evidence comments went on #84 (gate
+numbers), #122, #126, #127 (the repository map as a store), #149
+(truncation), #165 (a load-sensitive test), #183 (turn time), and on
+#130 and #182.
 
 **Gated or waiting on the practitioner.**
 - Pushing main.
