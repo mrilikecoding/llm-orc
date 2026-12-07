@@ -870,6 +870,21 @@ class TestOpenCodeGoSessionHeader:
 
         assert request.headers["x-opencode-session"] == "exec-123"
 
+    async def test_go_endpoint_at_the_inference_path_sends_session_header(
+        self,
+    ) -> None:
+        """Go's API base moved to ``opencode.ai/inference/go`` (docs read
+        2026-12-06; the old ``/zen/go/v1`` answers 401)."""
+        model = OpenAICompatibleModel(
+            model_name="qwen3.8-flash",
+            base_url="https://opencode.ai/inference/go/v1",
+            execution_id="exec-123",
+        )
+
+        request = await self._post(model)
+
+        assert request.headers["x-opencode-session"] == "exec-123"
+
     async def test_non_go_endpoint_omits_session_header(self) -> None:
         model = OpenAICompatibleModel(
             model_name="qwen3-8b",
