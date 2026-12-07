@@ -201,7 +201,7 @@ them and the literature read so far:
 from the research before choosing; a candidate without a source does
 not go on the bench.
 
-**Start here.**
+**Start here (the entry card is #210).**
 1. Get one battery run of the serve on main through Pi, or record
    exactly what stops it. If Pi needs work first, run the same row
    through OpenCode so the bench is not blocked, and keep the Pi gap
