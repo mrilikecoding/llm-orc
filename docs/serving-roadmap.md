@@ -158,6 +158,15 @@ path, never the target.
    implementer, no review rounds, no tuning of one failure. The
    careful process is for what wins.
 
+**Ensemble cards.** Each candidate has a one-screen card, written
+before anything is built and finished after one run:
+`docs/ensemble-cards/README.md` (template, rules and the line every
+result is reported with). No card, no build. The practitioner approves
+cards in batches of three or four; nothing else needs his time until
+the results are in. `docs/ensemble-cards/files-seat.md` is the worked
+example and names the two engine primitives the first candidate
+lacked.
+
 **What there is to build with.**
 - The engine and the serve on main. The serve takes its serving
   project from `LLM_ORC_SERVING_PROJECT_DIR`, so an architecture is a
@@ -207,9 +216,8 @@ not go on the bench.
    through OpenCode so the bench is not blocked, and keep the Pi gap
    as its own task.
 2. Choose three or four candidate architectures from the research
-   that differ in kind. Write each as a serving project. For each,
-   say in two lines what it implements and what would make it
-   promising.
+   that differ in kind. Write a card for each and bring the batch to
+   the practitioner. Build each approved card as a serving project.
 3. One battery run each, through the client. Read by kind of request
    against the table above. Seed B first: seed A is too easy to
    separate shapes.
