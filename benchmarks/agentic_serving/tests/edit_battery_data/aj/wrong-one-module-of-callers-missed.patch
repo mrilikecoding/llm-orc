@@ -57,8 +57,8 @@ index 6aabe4d..20c8e61 100644
      lines.append("Value")
 -    lines.append(f"  on hand  {format_money(stock_value(ledger))}")
 -    lines.append(f"  written off  {format_money(total_writeoffs(ledger))}")
-+    lines.append(f"  on hand  {format_money(stock_value(ledger), "$")}")
-+    lines.append(f"  written off  {format_money(total_writeoffs(ledger), "$")}")
++    lines.append(f"  on hand  {format_money(stock_value(ledger), '$')}")
++    lines.append(f"  written off  {format_money(total_writeoffs(ledger), '$')}")
      lines.append("")
      low = items_to_reorder(ledger)
      lines.append(f"Reorder ({len(low)})")
@@ -76,7 +76,7 @@ index 6aabe4d..20c8e61 100644
          lines.append("Write-offs")
          for item, cents in written:
 -            lines.append(f"  {item.name}  {format_money(cents)}")
-+            lines.append(f"  {item.name}  {format_money(cents, "$")}")
++            lines.append(f"  {item.name}  {format_money(cents, '$')}")
      return "\n".join(lines)
 diff --git a/tests/test_stock_counts.py b/tests/test_stock_counts.py
 index 0992ed1..4327118 100644
