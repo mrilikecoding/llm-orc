@@ -158,14 +158,25 @@ path, never the target.
    implementer, no review rounds, no tuning of one failure. The
    careful process is for what wins.
 
-**Ensemble cards.** Each candidate has a one-screen card, written
-before anything is built and finished after one run:
-`docs/ensemble-cards/README.md` (template, rules and the line every
-result is reported with). No card, no build. The practitioner approves
+**Where the work happens.** Candidates, their cards and all iteration
+on them live in the library repository (`llm-orchestra-library`, a
+submodule here), under `serving/`: one directory per candidate, each a
+serving project the serve runs through `LLM_ORC_SERVING_PROJECT_DIR`.
+A working copy is checked out on branch `serving-bench`. This
+repository is the engine: a bench experiment changes nothing here, and
+a change here during bench work means one thing, an engine primitive.
+Project tracking stays here: this roadmap, the issues and the board.
+
+**Ensemble cards.** Each candidate has a one-screen card at
+`serving/<candidate>/CARD.md` in the library, written before anything
+is built and finished after one run. The template, the rules and the
+line every result is reported with are in the library's
+`serving/README.md`. No card, no build. The practitioner approves
 cards in batches of three or four; nothing else needs his time until
-the results are in. `docs/ensemble-cards/files-seat.md` is the worked
-example and names the two engine primitives the first candidate
-lacked.
+the results are in. `serving/files-seat/CARD.md` is the worked example
+and names the two engine primitives the first candidate lacked: a
+fan-out over a list whose length is known only at run time, and a way
+for a script node to see or run the client's whole tree.
 
 **What there is to build with.**
 - The engine and the serve on main. The serve takes its serving
@@ -198,7 +209,7 @@ lacked.
 | arm | seed A, of 15 | seed B, of 8 |
 |---|---|---|
 | the serve on main | 7 to 8 | 0 |
-| one candidate ensemble (files-seat, branch `spike/arch-bench-files-seat`) | 12 to 14 | 0 |
+| one candidate ensemble (files-seat, in the library under `serving/`) | 12 to 14 | 0 |
 | for scale: the smallest hosted model alone in a general harness | 15 | 8 |
 
 Nothing has been run through Pi. Seeds C and D have no row for the
@@ -216,8 +227,9 @@ not go on the bench.
    through OpenCode so the bench is not blocked, and keep the Pi gap
    as its own task.
 2. Choose three or four candidate architectures from the research
-   that differ in kind. Write a card for each and bring the batch to
-   the practitioner. Build each approved card as a serving project.
+   that differ in kind. Write a card for each in the library and bring
+   the batch to the practitioner. Build each approved card as a
+   serving project there.
 3. One battery run each, through the client. Read by kind of request
    against the table above. Seed B first: seed A is too easy to
    separate shapes.
