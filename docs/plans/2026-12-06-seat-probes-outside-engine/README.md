@@ -236,12 +236,8 @@ change".
 
 ## Branches
 
-None is pushed. Each has a worktree under `.claude/worktrees/`.
-
-| branch | holds |
-|---|---|
-| `spike/executor-v3` | the current routine: prompt, gather, normalize, planner caller, executor, import repair, worker evidence. Contains everything below it. |
-| `spike/worker-units` | the three worker-level changes that did not help, and seed D merged in |
-| `spike/schema-planner` | the earlier executor (the baseline rows above), seed C merged in |
-| `spike/seat-replays` | the first spikes: plan with a map, function-sized edit, method selection, the closed-question planner |
-| `spike/arch-bench-files-seat` | the files-seat serving candidates (12 to 14 of 15 on seed A, 0 of 8 on seed B) |
+The probe code is on local branch `spike/executor-v3`, not pushed and
+not to be built on. The earlier probe branches were contained in it and
+have been deleted. The files-seat serving candidates, which did run
+through the serve, are on `spike/arch-bench-files-seat` and in the
+library repository under `serving/files-seat/`.
