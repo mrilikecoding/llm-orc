@@ -183,3 +183,41 @@ def test_client_path_with_a_stub_records_exit_reply_and_the_edited_files(
     assert score.changed == ["todo/cli.py"]
     assert score.client_exit == 3
     assert score.note == "client exit 3"
+
+
+TIMEOUT_BIN = shutil.which("timeout")
+
+
+@pytest.mark.skipif(TIMEOUT_BIN is None, reason="GNU timeout is not installed")
+def test_a_client_command_stands_in_for_the_default_client(tmp_path: Path) -> None:
+    assert ZSH is not None
+    assert TIMEOUT_BIN is not None
+    client = tmp_path / "client.sh"
+    client.write_text(
+        "#!/bin/sh\n"
+        'printf "%s" "$2" > seen.txt\n'
+        'printf \'{"type": "text", "part": {"text": "model=%s"}}\\n\' "$1"\n'
+    )
+    client.chmod(0o755)
+    out = tmp_path / "out"
+    env = {
+        **os.environ,
+        "EDIT_OUT": str(out),
+        "EDIT_PYTHON": sys.executable,
+        "EDIT_ASKS": "a",
+        "EDIT_MODEL": "some-model",
+        "EDIT_CLIENT_CMD": str(client),
+        # no default client can be found: only the command given is run
+        "PATH": f"{Path(TIMEOUT_BIN).parent}:/usr/bin:/bin",
+    }
+    done = subprocess.run(
+        [ZSH, str(SCRIPT)], env=env, capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    d = out / "ask-a"
+    assert es.reply_from_jsonl((d / "turn.jsonl").read_text()) == "model=some-model"
+    assert (d / "repo" / "seen.txt").read_text() == (d / "ask.txt").read_text().strip()
+    meta = json.loads((d / "meta.json").read_text())
+    assert meta["exit_code"] == 0
+    assert meta["dry_run"] is False
+    assert meta["client"] == str(client)
