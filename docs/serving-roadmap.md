@@ -248,30 +248,47 @@ them and the literature read so far:
 from the research before choosing; a candidate without a source does
 not go on the bench.
 
-**Start here (the entry card is #210).**
-1. Done 2026-12-07: the serve on main ran seed B through Pi.
-2. Done for the first batch: four cards, evaluated by the session
-   lead at the practitioner's request. skeleton-narrowing is run;
-   plan-cascade is approved and not built; evidence-rounds is held;
-   split-on-failure is withdrawn; reproduction-gate (a check card)
-   is run and not promising as built. plan-cascade leads and is run
-   on all three seeds. What every run says: the repository's suite is
-   not a check on what an ask adds (9 wrong ships of 24), and no
-   shape yet has an answer for a change across layers, a signature
-   change, "already there" or tests-only. Two check cards built on
-   tests a small model writes (reproduction-gate, agreement-gate)
-   both traded wrong ships for refusals and lost right answers.
-3. Next, from the seat and breadth tables on #210: a card names the
-   one term it changes (a seat's rate, the breadth of a step, or the
-   gate's false accepts and refusals) and predicts that term. Open:
-   a check for single-file asks that does not rest on generated
-   tests; plan coverage for broad asks (a deterministic operator for
-   a signature change, or a split into single-module steps); and
-   sample diversity (four candidates were one distinct edit in 11 of
-   24 asks).
-4. One battery run each, through the client. Read by kind of request
-   against the table above. Seed B first: seed A is too easy to
-   separate shapes.
+**Where the bench stands (the entry card is #210).** Done 2026-12-07
+and 2026-12-08: Pi drives the serve; six cards written, four run
+(skeleton-narrowing, reproduction-gate, plan-cascade, agreement-gate),
+one held (evidence-rounds), one withdrawn (split-on-failure); the
+overlay test added to the engine. plan-cascade is the best shape so
+far. Two check cards built on tests a small model writes both traded
+wrong ships for refusals and lost right answers.
+
+**How an experiment is scoped from here.** A card names the one term
+it changes (a seat's rate, the breadth of a step, or the gate's false
+accepts and refusals), predicts that term, and reads it from the
+seat records; the battery confirms. Read a result on 24 asks, not 8:
+a difference of one or two asks on one seed is noise. Check a run's
+transcripts for compaction and its repositories for scratch files
+before reading scores.
+
+**Next steps, in order.**
+1. Candidate replay, no rig time. From plan-cascade's saved records,
+   apply every distinct candidate edit to its seed and score it with
+   the hidden tests: on single-file asks, was a right edit among the
+   candidates at all, and how many distinct candidates were there
+   (one, in 11 of 24 asks)? If a right edit is usually present, the
+   gate is the term to change; if not, the edit seat is, and no check
+   can help.
+2. A card on what step 1 names. If diversity: vary the candidates on
+   purpose (an instruction per slot) and measure distinct edits and
+   how often one is right. If the gate: back to the literature for a
+   check that does not rest on tests a small model writes, before
+   any card.
+3. A breadth card for the asks no plan covers (0 of 6 where the
+   correct change touches three or more files). The sourced
+   candidate is J in the candidates note: the next place to edit
+   comes from a dependency analysis in code. For a signature change
+   that is a seat filling a closed form and a refactoring library
+   applying it to every caller. Lift the three-change cap on a plan
+   only inside that card.
+4. Engine follow-ups from the overlay test's first live use, each
+   brought to the practitioner before any change: ship the program
+   once as a scratch file so a run does not carry 12,000 characters;
+   let a collection error in one file not stop the run (agreement-gate
+   needed 25 runs an ask to work around it).
 5. Where a candidate cannot be written with the engine's primitives,
    record the primitive on the card and bring it to the practitioner
    before working around it.
@@ -480,14 +497,12 @@ Recorded on the issues named; none is in the next tranche.
 - A symlinked script category that points outside the scripts
   directory is refused; a symlinked script file that points outside
   still runs.
-- **A second client (practitioner, 2026-11-27).** OpenCode stays the
-  client for the baseline, for comparability with the 2026-09 rows.
-  After it, Pi becomes the second client. The spike shows what stands
-  in the way: the serve asks for `glob` and `grep`, which Pi does not
-  ship (a small extension can register them); it sends OpenCode's
-  argument names (`filePath` where Pi's `write` takes `path`); and it
-  parses OpenCode's result text in about two dozen places. That is the
-  untested half of "the serve upgrades any client".
+- **A second client.** Pi drives the serve since 2026-12-07 through an
+  extension in the library that gives it the five tools in the form
+  the serve sends and parses. The serve itself still speaks only that
+  one form: it sends OpenCode's argument names and parses OpenCode's
+  result text in about two dozen places, so "the serve upgrades any
+  client" holds only behind an adapter.
 
 ### Owed live rows
 
