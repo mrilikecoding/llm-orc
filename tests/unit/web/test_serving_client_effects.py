@@ -93,9 +93,11 @@ def _project(tmp_path: Path, *, broken_sibling: bool = False) -> Path:
     return tmp_path
 
 
-def _client(project: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _client(
+    project: Path, monkeypatch: pytest.MonkeyPatch, ensemble: str = "fx"
+) -> TestClient:
     def _caller() -> ServingEnsembleCaller:
-        return ServingEnsembleCaller(project_dir=project, ensemble="fx")
+        return ServingEnsembleCaller(project_dir=project, ensemble=ensemble)
 
     monkeypatch.setattr(
         v1_chat_completions, "get_serving_ensemble_caller", _caller, raising=False

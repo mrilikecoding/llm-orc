@@ -1140,7 +1140,7 @@ class EnsembleExecutor:
         # A suspended run has none: the answer is still to come, and an
         # unrelated terminal's output must not stand in for it.
         if suspended:
-            final_result.pending = self._pending_calls()
+            final_result.pending = self._pending_calls(recorded=self._depth > 0)
         else:
             final_result.deliverable = resolve_deliverable(
                 final_result.results, config.agents
@@ -1159,6 +1159,9 @@ class EnsembleExecutor:
             if self._loop_recorder is not None and self._loop_recorder.entries:
                 # the record only: the returned result never carries it
                 record["loop_iterations"] = self._loop_recorder.entries
+            if suspended:
+                # the record only: a write's content goes to the client alone
+                record["pending"] = self._pending_calls(recorded=True)
             try:
                 self._artifact_manager.save_execution_results(
                     config.name,
@@ -1174,12 +1177,13 @@ class EnsembleExecutor:
 
         return final_result
 
-    def _pending_calls(self) -> list[dict[str, Any]]:
-        """The calls the run waits on, as the result and saved record show them."""
+    def _pending_calls(self, recorded: bool = False) -> list[dict[str, Any]]:
+        """The calls the run waits on: as the result lists them for the caller,
+        or, with ``recorded``, as the saved record may hold them."""
         if self._effect_context is None:
             return []
         return [
-            {"id": c.id, "kind": c.kind, "command": c.args.get("command")}
+            c.recorded() if recorded else c.listed()
             for c in self._effect_context.pending
         ]
 

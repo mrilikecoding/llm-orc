@@ -159,23 +159,54 @@ class DynamicDispatchAgentConfig(BaseAgentConfig):
 
 
 class ClientEffectAgentConfig(BaseAgentConfig):
-    """Config for a client-effect agent: ask the client of the serve to run a
-    command from the closed registry, and suspend until it has answered.
+    """Config for a client-effect agent: ask the client of the serve to do
+    something and suspend until it has answered.
 
-    ``command`` names a registry entry, literally or as a ``${dep.field}``
-    template; ``args`` is the command's parameters, a literal mapping or a
-    ``${dep.field}`` template. Templates are resolved at the phase layer like
-    a dispatch target. A model never supplies command text.
+    ``client: run`` asks for a command from the closed registry. ``command``
+    names a registry entry, literally or as a ``${dep.field}`` template;
+    ``args`` is the command's parameters, a literal mapping or a
+    ``${dep.field}`` template. A model never supplies command text.
+
+    ``client: write`` asks for one file in the scratch root. ``path`` and
+    ``content`` are each a literal or one ``${dep.field}`` template.
+
+    Templates are resolved at the phase layer like a dispatch target.
     """
 
-    client: Literal["run"]  # read, write and glob come later
-    command: str
+    client: Literal["run", "write"]  # read and glob come later
+    command: str | None = None
     args: dict[str, Any] | str = Field(default_factory=dict)
+    path: str | None = None
+    content: str | None = None
 
-    # Runtime-only: ``command`` and ``args`` resolved at the phase layer from
+    # Runtime-only: the templates above resolved at the phase layer from
     # accumulated results (set by DispatchResolver, read by the runner).
     command_resolved: Any = Field(default=None, exclude=True)
     args_resolved: Any = Field(default=None, exclude=True)
+    path_resolved: Any = Field(default=None, exclude=True)
+    content_resolved: Any = Field(default=None, exclude=True)
+
+    def templates(self) -> list[str]:
+        """The fields that may hold a ``${dep.field}`` reference, as text."""
+        fields = (self.command, self.args, self.path, self.content)
+        return [field for field in fields if isinstance(field, str)]
+
+    @model_validator(mode="after")
+    def validate_fields_match_kind(self) -> "ClientEffectAgentConfig":
+        """A run node needs a command and takes no write fields; a write node
+        needs a path and content and takes no run fields."""
+        name = f"Agent '{self.name}'"
+        if self.client == "run":
+            if self.command is None:
+                raise ValueError(f"{name}: client run needs a command")
+            if self.path is not None or self.content is not None:
+                raise ValueError(f"{name}: client run takes no path or content")
+        else:
+            if self.path is None or self.content is None:
+                raise ValueError(f"{name}: client write needs path and content")
+            if self.command is not None or "args" in self.model_fields_set:
+                raise ValueError(f"{name}: client write takes no command or args")
+        return self
 
 
 AgentConfig = (

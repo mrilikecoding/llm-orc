@@ -45,11 +45,11 @@ class GuardEvaluator:
 
     @staticmethod
     def _reference_nodes(agent_config: AgentConfig) -> list[str]:
-        """Nodes a client node's ``command`` and ``args`` or a dispatch
-        node's target read through ``${node.field}``."""
+        """Nodes a client node's fields or a dispatch node's target read
+        through ``${node.field}``."""
         tokens: list[Any] = []
         if isinstance(agent_config, ClientEffectAgentConfig):
-            tokens = [agent_config.command, agent_config.args]
+            tokens = agent_config.templates()
         elif isinstance(agent_config, DynamicDispatchAgentConfig):
             tokens = [agent_config.dispatch]
         nodes = [reference_node(t) for t in tokens if isinstance(t, str)]

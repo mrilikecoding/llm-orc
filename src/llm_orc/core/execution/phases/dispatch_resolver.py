@@ -31,7 +31,8 @@ class DispatchResolver:
         Dispatch nodes are replaced with a runtime copy carrying the resolved
         ensemble name (``dispatch_resolved``); other agents pass through
         unchanged. A client-effect node likewise gets a runtime copy with its
-        ``command`` and ``args`` resolved (a literal passes through). The
+        ``command``, ``args``, ``path`` and ``content`` resolved (a literal passes
+        through). The
         originals are not mutated.
         """
         resolved: list[AgentConfig] = []
@@ -51,10 +52,10 @@ class DispatchResolver:
 def _effect_update(
     agent: ClientEffectAgentConfig, results_dict: dict[str, Any]
 ) -> dict[str, Any]:
-    args = agent.args
-    if isinstance(args, str):
-        args = resolve_reference(args, results_dict)
-    return {
-        "command_resolved": resolve_reference(agent.command, results_dict),
-        "args_resolved": args,
-    }
+    resolved: dict[str, Any] = {}
+    for field in ("command", "args", "path", "content"):
+        value = getattr(agent, field)
+        if isinstance(value, str):
+            value = resolve_reference(value, results_dict)
+        resolved[f"{field}_resolved"] = value
+    return resolved

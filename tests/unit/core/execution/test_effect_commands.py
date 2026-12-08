@@ -60,8 +60,8 @@ class TestRender:
             "ruff check src ./a_b-c.py"
         )
 
-    def test_the_registry_holds_exactly_two_commands(self) -> None:
-        assert sorted(COMMANDS) == ["pytest", "ruff_check"]
+    def test_the_registry_holds_exactly_three_commands(self) -> None:
+        assert sorted(COMMANDS) == ["overlay_pytest", "pytest", "ruff_check"]
 
 
 class TestRefusals:

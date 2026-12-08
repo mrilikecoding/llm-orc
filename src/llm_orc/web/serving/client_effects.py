@@ -1,9 +1,9 @@
 """What the serving caller does for ``client:`` nodes of an ensemble.
 
 The engine knows kinds and neutral arguments. Everything specific to a client
-lives here: which of its tools runs a command, the argument name that tool
-takes, how a ledger of answered calls is read back from the message history,
-and what keeps one turn's call ids apart from another's.
+lives here: which of its tools runs a command or writes a file, the argument
+names that tool takes, how a ledger of answered calls is read back from the
+message history, and what keeps one turn's call ids apart from another's.
 
 A turn's nonce does two jobs. It is a random token the serve draws on the first
 request of a turn and carries in every effect call id it issues, and it is the
@@ -16,7 +16,9 @@ answer.
 The ledger joins an assistant tool call to its tool result by id, and only for
 calls after the turn boundary. A record's arguments are the command the client
 was asked to run, read from the assistant's own tool call in the history, so a
-client that edits the echoed command produces a record the node refuses.
+client that edits the echoed command produces a record the node refuses. A
+write is read back the same way, as its path and the SHA-256 of the content the
+client was asked to write.
 """
 
 from __future__ import annotations
@@ -51,13 +53,21 @@ from llm_orc.web.serving.chunks import (
 OUTPUT_CAP = 4096
 
 RUN = "run"
+WRITE = "write"
 BASH_TOOL = "bash"
 BASH_TOOL_CANDIDATES = ("bash", "shell", "terminal", "Bash")
 
-#: Kind to the client's tool: its name candidates, the fallback name when none
-#: is advertised, and the argument that carries the command line.
-_TOOLS: dict[str, tuple[tuple[str, ...], str, str]] = {
-    RUN: (BASH_TOOL_CANDIDATES, BASH_TOOL, "command"),
+# issue #83 tool mapping: resolve against the client's advertised tool names;
+# candidates cover the common client vocabularies. The serve's own writes and
+# the ``write`` effect use the same tool and argument names.
+WRITE_TOOL = "write"
+WRITE_TOOL_CANDIDATES = ("write", "write_file", "Write")
+
+#: Kind to the client's tool: its name candidates and the fallback name when
+#: none is advertised.
+_TOOLS: dict[str, tuple[tuple[str, ...], str]] = {
+    RUN: (BASH_TOOL_CANDIDATES, BASH_TOOL),
+    WRITE: (WRITE_TOOL_CANDIDATES, WRITE_TOOL),
 }
 
 MISMATCH_TEXT = (
@@ -69,6 +79,11 @@ NO_RUN_TOOL_TEXT = (
     "Refused: the serve found no tool it knows how to run commands with "
     f"(it looks for {', '.join(BASH_TOOL_CANDIDATES)}), so nothing was run."
 )
+NO_WRITE_TOOL_TEXT = (
+    "Refused: the serve found no tool it knows how to write files with "
+    f"(it looks for {', '.join(WRITE_TOOL_CANDIDATES)}), so nothing was written."
+)
+_NO_TOOL_TEXT = {RUN: NO_RUN_TOOL_TEXT, WRITE: NO_WRITE_TOOL_TEXT}
 UNMATCHED_TEXT = (
     "The client did not return the call the serve issued, so nothing was reported."
 )
@@ -200,9 +215,17 @@ def _asked(call: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         return "unknown", {}
     if not isinstance(arguments, dict):
         return "unknown", {}
-    for kind, (candidates, fallback, argument) in _TOOLS.items():
-        if function.get("name") in (*candidates, fallback):
-            return kind, {"command": arguments.get(argument)}
+    name = function.get("name")
+    if name in (*BASH_TOOL_CANDIDATES, BASH_TOOL):
+        return RUN, {"command": arguments.get("command")}
+    path, content = arguments.get("filePath"), arguments.get("content")
+    if name in (*WRITE_TOOL_CANDIDATES, WRITE_TOOL) and isinstance(content, str):
+        try:
+            digest = hashlib.sha256(content.encode()).hexdigest()
+        except UnicodeEncodeError:  # a lone surrogate is not text a file holds
+            return "unknown", {}
+        if isinstance(path, str):
+            return WRITE, {"path": path, "sha256": digest}
     return "unknown", {}
 
 
@@ -338,19 +361,17 @@ def effect_chunks(
     advertised = _advertised(tools)
     for effect in effects:
         kind = effect.get("kind")
-        if kind not in _TOOLS or not isinstance(effect.get("command"), str):
+        arguments = _arguments(effect)
+        if kind not in _TOOLS or arguments is None:
             continue
-        candidates, fallback, argument = _TOOLS[kind]
+        candidates, fallback = _TOOLS[kind]
         if advertised and not advertised.intersection(candidates):
-            return _refusal_chunks(NO_RUN_TOOL_TEXT)
-        command = effect["command"]
+            return _refusal_chunks(_NO_TOOL_TEXT[kind])
         invocations.append(
             ToolCallInvocation(
                 id=effect["id"],
                 name=client_tool(tools, candidates, fallback),
-                arguments=json.dumps(
-                    {argument: command, "description": f"Run {command.split()[0]}"}
-                ),
+                arguments=json.dumps(arguments),
             )
         )
     if not invocations:
@@ -358,6 +379,20 @@ def effect_chunks(
             "Refused: the run waits on a call the client cannot be asked to make."
         )
     return [ClientToolCall(tool_calls=tuple(invocations))]
+
+
+def _arguments(effect: dict[str, Any]) -> dict[str, str] | None:
+    """The arguments of the client's tool call for ``effect``, or None when
+    the effect lacks what its kind needs."""
+    if effect.get("kind") == WRITE:
+        path, content = effect.get("path"), effect.get("content")
+        if isinstance(path, str) and isinstance(content, str):
+            return {"filePath": path, "content": content}
+        return None
+    command = effect.get("command")
+    if isinstance(command, str):
+        return {"command": command, "description": f"Run {command.split()[0]}"}
+    return None
 
 
 def _refusal_chunks(text: str) -> list[OrchestratorChunk]:

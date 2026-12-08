@@ -221,10 +221,11 @@ def _check_predicates(agents: list[AgentConfig], ensemble: str | None = None) ->
 def _check_effect_commands(
     agents: list[AgentConfig], ensemble: str | None = None
 ) -> None:
-    """A ``client:`` node may not fan out, and a literal ``command`` of one
-    must name a registry entry.
+    """A ``client:`` node may not fan out, a literal ``command`` of one must
+    name a registry entry, and a literal write ``path`` must be a scratch
+    bundle path.
 
-    A ``${dep.field}`` command is checked when it is resolved, at run time.
+    A ``${dep.field}`` value is checked when it is resolved, at run time.
     """
     from llm_orc.core.execution.effect_commands import COMMANDS
 
@@ -237,7 +238,9 @@ def _check_effect_commands(
                 f"{where}Agent '{agent.name}': fan_out on a client node is "
                 "not supported yet"
             )
-        if "${" in agent.command or agent.command in COMMANDS:
+        _check_write_path(agent, ensemble)
+        command = agent.command
+        if command is None or "${" in command or command in COMMANDS:
             continue
         where = f"Ensemble '{ensemble}': " if ensemble else ""
         raise ValueError(
@@ -246,12 +249,26 @@ def _check_effect_commands(
         )
 
 
+def _check_write_path(agent: ClientEffectAgentConfig, ensemble: str | None) -> None:
+    from llm_orc.core.execution.effect_commands import is_bundle_path
+
+    path = agent.path
+    if path is None or "${" in path or is_bundle_path(path):
+        return
+    where = f"Ensemble '{ensemble}': " if ensemble else ""
+    raise ValueError(
+        f"{where}Agent '{agent.name}': write path {path!r} is not a "
+        "scratch bundle path (.llm-orc-scratch/<64 hex>.bundle)"
+    )
+
+
 def _check_reference_phases(
     agents: list[AgentConfig], ensemble: str | None = None
 ) -> None:
-    """A ``${node.field}`` in a client node's ``command`` or ``args`` must name
-    a node of an earlier phase: the same rule a ``when:`` reference follows, so
-    the node it reads has run (or is suspended) when the reference is resolved.
+    """A ``${node.field}`` in a client node's ``command``, ``args``, ``path`` or
+    ``content`` must name a node of an earlier phase: the same rule a ``when:``
+    reference follows, so the node it reads has run (or is suspended) when the
+    reference is resolved.
 
     A ``dispatch:`` target is not checked: existing ensembles name a node of the
     same phase there (it resolves to nothing and the dispatch fails at run
@@ -263,7 +280,7 @@ def _check_reference_phases(
     where = f"Ensemble '{ensemble}': " if ensemble else ""
     effects = [a for a in agents if isinstance(a, ClientEffectAgentConfig)]
     for agent in effects:
-        for token in (t for t in (agent.command, agent.args) if isinstance(t, str)):
+        for token in agent.templates():
             node = reference_node(token)
             problem = node and _reference_problem(node, phase_of, phase_of[agent.name])
             if problem:

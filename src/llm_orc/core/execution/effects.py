@@ -37,11 +37,32 @@ _ID = re.compile(rf"{ID_PREFIX}([0-9a-f]{{{NONCE_LENGTH}}})[0-9a-f]{{{_ID_DIGITS
 
 @dataclass(frozen=True)
 class EffectCall:
-    """A call the client has been asked to make."""
+    """A call the client has been asked to make.
+
+    ``content`` is what a ``write`` carries to the client; it is not part of
+    the call's arguments (the id covers its digest). ``listed`` is the call as
+    the root run's result shows it to its caller; ``recorded`` is the call as
+    a saved record, a trace or a child run's result holds it, with no content.
+    The node that produced the bundle text keeps it in its own response.
+    """
 
     id: str
     kind: str
     args: dict[str, Any]
+    content: str | None = field(default=None, repr=False)
+
+    def recorded(self) -> dict[str, Any]:
+        """``{id, kind, command}`` for a run, ``{id, kind, path}`` for a write."""
+        if self.kind == "write":
+            return {"id": self.id, "kind": self.kind, "path": self.args.get("path")}
+        return {"id": self.id, "kind": self.kind, "command": self.args.get("command")}
+
+    def listed(self) -> dict[str, Any]:
+        """The recorded form, plus the content a write is to send."""
+        listing = self.recorded()
+        if self.kind == "write":
+            listing["content"] = self.content
+        return listing
 
 
 @dataclass(frozen=True)

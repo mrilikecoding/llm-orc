@@ -40,6 +40,10 @@ from llm_orc.web.serving.chunks import (
     OrchestratorChunk,
     ToolCallInvocation,
 )
+from llm_orc.web.serving.client_effects import WRITE_TOOL as _WRITE_TOOL
+from llm_orc.web.serving.client_effects import (
+    WRITE_TOOL_CANDIDATES as _WRITE_TOOL_CANDIDATES,
+)
 from llm_orc.web.serving.client_effects import client_tool as _client_tool
 from llm_orc.web.serving.grep_render import (
     _GLOB_STEM_RE,
@@ -84,11 +88,7 @@ if TYPE_CHECKING:
     # accesses messages/tools structurally, with no runtime agentic/ coupling.
     from llm_orc.web.serving.session_start import SessionContext
 
-_WRITE_TOOL = "write"
 _READ_TOOL = "read"
-# issue #83 tool mapping: resolve emit outcomes against the client's
-# advertised tool names; candidates cover the common client vocabularies.
-_WRITE_TOOL_CANDIDATES = ("write", "write_file", "Write")
 _GLOB_TOOL = "glob"
 _GLOB_TOOL_CANDIDATES = ("glob", "Glob")
 _GREP_TOOL = "grep"
@@ -505,6 +505,8 @@ def _attempted_writes(message: Any) -> list[tuple[str, dict[str, Any]]]:
     attempted: list[tuple[str, dict[str, Any]]] = []
     for call in getattr(message, "tool_calls", ()) or ():
         arguments = _parsed_arguments(call)
+        if client_effects.is_effect_call(call):
+            continue
         if arguments is not None and _is_write_shaped(arguments):
             call_id = call.get("id") if isinstance(call, dict) else None
             attempted.append((str(call_id) if call_id else "", arguments))
