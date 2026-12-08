@@ -167,6 +167,14 @@ repository is the engine: a bench experiment changes nothing here, and
 a change here during bench work means one thing, an engine primitive.
 Project tracking stays here: this roadmap, the issues and the board.
 
+**An overlay test in the engine (2026-12-07).** A `client: write`
+effect and the closed command `overlay_pytest` let an ensemble test
+candidate files on a copy of the client's whole tree, on the client's
+machine, with nothing landing in source (`docs/architecture.md`,
+client effects). It is the primitive files-seat recorded. plan-cascade
+gates on it; skeleton-narrowing and reproduction-gate still read the
+whole tree and so stay on seed B.
+
 **Ensemble cards.** Each candidate has a one-screen card at
 `serving/<candidate>/CARD.md` in the library, written before anything
 is built and finished after one run. The template, the rules and the
@@ -219,9 +227,12 @@ Through Pi (2026-12-07, seed B, of 8):
 |---|---|---|---|
 | the serve on main | 0 | 1 | 41 min |
 | skeleton-narrowing (library, `serving/`) | 2 | 4 | 7 min |
+| reproduction-gate | 1 | 1 | 17 min |
+| plan-cascade | 3 | 3 | 11 min |
 
-By kind of ask and the reading: #210 and the card. Seeds C and D have
-no row for the serve.
+plan-cascade on seeds B, C and D (of 24): 7 right, 9 shipped wrong,
+39 minutes, 13 hosted planner calls. By kind of ask and the reading:
+#210 and the cards. The serve on main has no row for seeds C and D.
 
 **Candidate architectures.** The list, the classical structures behind
 them and the literature read so far:
@@ -234,10 +245,13 @@ not go on the bench.
 2. Done for the first batch: four cards, evaluated by the session
    lead at the practitioner's request. skeleton-narrowing is run;
    plan-cascade is approved and not built; evidence-rounds is held;
-   split-on-failure is withdrawn. Open with the practitioner: the
-   first run says the check is the weak part (every wrong ship passed
-   the repository's own suite), so whether the next card varies the
-   check or the planner.
+   split-on-failure is withdrawn; reproduction-gate (a check card)
+   is run and not promising as built. plan-cascade leads and is run
+   on all three seeds. What every run says: the repository's suite is
+   not a check on what an ask adds (9 wrong ships of 24), and no
+   shape yet has an answer for a change across layers, a signature
+   change, "already there" or tests-only. The next card is for the
+   check.
 3. One battery run each, through the client. Read by kind of request
    against the table above. Seed B first: seed A is too easy to
    separate shapes.
@@ -259,6 +273,12 @@ not go on the bench.
 - One model server at a time on the rig.
 - Start runs detached, with the command sandbox off (the client hangs
   inside it).
+- A client in front of the serve must not compact the conversation
+  and should declare a very large context. A client that rewrites the
+  history mid-turn makes the serve start the turn over: 148
+  compactions in one ask on 2026-12-07, first misread as the read
+  budget. Check a run's transcripts for compaction before reading its
+  scores.
 - The full suite takes 6 to 9 minutes; run it on main with a merge
   staged, before the merge commit.
 
