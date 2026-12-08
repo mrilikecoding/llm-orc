@@ -230,9 +230,17 @@ Through Pi (2026-12-07, seed B, of 8):
 | reproduction-gate | 1 | 1 | 17 min |
 | plan-cascade | 3 | 3 | 11 min |
 
-plan-cascade on seeds B, C and D (of 24): 7 right, 9 shipped wrong,
-39 minutes, 13 hosted planner calls. By kind of ask and the reading:
-#210 and the cards. The serve on main has no row for seeds C and D.
+On seeds B, C and D (of 24): plan-cascade 7 right, 9 shipped wrong,
+39 minutes; agreement-gate (plan-cascade with a gate of generated
+tests chosen by agreement) 4 right, 2 shipped wrong, 113 minutes. By
+kind of ask and the reading: #210 and the cards. The serve on main
+has no row for seeds C and D.
+
+Read by breadth, from plan-cascade's records (#210): of 12 asks whose
+correct change touches one source file, 7 right; of 6 that touch three
+or more, none. On single-file asks localization is right every time
+and the loss is wrong edits the gate accepts; on multi-file asks no
+plan names every file.
 
 **Candidate architectures.** The list, the classical structures behind
 them and the literature read so far:
@@ -250,15 +258,24 @@ not go on the bench.
    on all three seeds. What every run says: the repository's suite is
    not a check on what an ask adds (9 wrong ships of 24), and no
    shape yet has an answer for a change across layers, a signature
-   change, "already there" or tests-only. The next card is for the
-   check.
-3. One battery run each, through the client. Read by kind of request
+   change, "already there" or tests-only. Two check cards built on
+   tests a small model writes (reproduction-gate, agreement-gate)
+   both traded wrong ships for refusals and lost right answers.
+3. Next, from the seat and breadth tables on #210: a card names the
+   one term it changes (a seat's rate, the breadth of a step, or the
+   gate's false accepts and refusals) and predicts that term. Open:
+   a check for single-file asks that does not rest on generated
+   tests; plan coverage for broad asks (a deterministic operator for
+   a signature change, or a split into single-module steps); and
+   sample diversity (four candidates were one distinct edit in 11 of
+   24 asks).
+4. One battery run each, through the client. Read by kind of request
    against the table above. Seed B first: seed A is too easy to
    separate shapes.
-4. Where a candidate cannot be written with the engine's primitives,
+5. Where a candidate cannot be written with the engine's primitives,
    record the primitive on the card and bring it to the practitioner
    before working around it.
-5. Bring a second task class onto the bench when a shape looks
+6. Bring a second task class onto the bench when a shape looks
    promising: the search session's research map (#209).
 
 **Gated or waiting on the practitioner.**
