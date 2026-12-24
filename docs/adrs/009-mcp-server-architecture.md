@@ -234,7 +234,7 @@ llm-orc m serve
 - All tools implemented with streaming support
 - HTTP transport option working
 
-> **Updated (2026-12-24):** Profile tools are built from the operation table (#191), which the REST routes read too. Tools that need progress, the connection or relay stay decorated.
+> **Updated (2026-12-24):** Profile tools are built from the operation table (#191), which the REST routes read too. The other tools are still decorated.
 
 > **Updated (2026-02-22):** Class renamed from `MCPServerV2` to `MCPServer`. MCPServer is now a thin protocol adapter delegating to `OrchestraService` (~1,090 lines, down from ~2,500).
 
@@ -374,8 +374,8 @@ tools:
 ### Profile CRUD
 
 The four profile tools, their inputs and their descriptions are declared in
-`src/llm_orc/services/profile_operations.py`, with the settings a profile can
-hold in `src/llm_orc/services/handlers/profile_settings.py`.
+`src/llm_orc/services/profile_operations.py`, with the settings they offer
+in `src/llm_orc/services/handlers/profile_settings.py`.
 
 ### Script Management
 

@@ -220,7 +220,7 @@ This approach:
 - Reuses all validation and business logic via OrchestraService
 - Eliminates private-method coupling between ports
 
-> **Updated (2026-12-24):** Sharing the service does not make the doors agree, since each named its own fields. Profile operations are declared once and both the MCP tools and the REST routes are built from that. Other families follow under #191.
+> **Updated (2026-12-24):** Sharing the service does not make the MCP tools and the REST routes agree, since each named its own fields. Profile operations are declared once and both the MCP tools and the REST routes are built from that. Other families follow under #191.
 
 ### 4. WebSocket for Streaming Execution
 
