@@ -619,8 +619,8 @@ class ConfigurationManager:
         return merged
 
     def get_profile_sources(self) -> dict[str, Path]:
-        """The file each of ``get_model_profiles``'s profiles came from."""
-        self.get_model_profiles()
+        """The file each profile came from, as of the last
+        ``get_model_profiles`` call: call that first."""
         return self._profile_sources
 
     @staticmethod

@@ -57,7 +57,7 @@ def profile_rows(
 ) -> list[dict[str, Any]]:
     """The profiles a run can use, each with the file it came from."""
     profiles, sources = _runtime_profiles(config_manager)
-    return [
+    rows = [
         {
             "name": name,
             "provider": profile.get("provider", "unknown"),
@@ -65,8 +65,8 @@ def profile_rows(
             "path": str(sources[name]),
         }
         for name, profile in profiles.items()
-        if not provider or profile.get("provider", "unknown") == provider
     ]
+    return [row for row in rows if not provider or row["provider"] == provider]
 
 
 class ProfileHandler:
