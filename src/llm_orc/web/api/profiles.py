@@ -20,6 +20,5 @@ add_operation_routes(
         Route("PUT", "/{name}", "update_profile", flatten="changes"),
         Route("DELETE", "/{name}", "delete_profile"),
     ],
-    # Resolved on each request, through this module's name.
-    lambda: get_orchestra_service(),
+    get_orchestra_service,
 )
