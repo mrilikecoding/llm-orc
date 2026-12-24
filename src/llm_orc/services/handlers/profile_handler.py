@@ -7,6 +7,10 @@ import yaml
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.mcp.project_context import ProjectContext
+from llm_orc.services.handlers.profile_settings import (
+    OMITTED_WHEN_EMPTY,
+    ProfileSettings,
+)
 from llm_orc.services.handlers.scope import (
     NotFoundInScopeError,
     Scope,
@@ -153,14 +157,11 @@ class ProfileHandler:
             "provider": provider,
             "model": model,
         }
-        if arguments.get("system_prompt"):
-            profile_data["system_prompt"] = arguments["system_prompt"]
-        if arguments.get("timeout_seconds"):
-            profile_data["timeout_seconds"] = arguments["timeout_seconds"]
-        if arguments.get("temperature") is not None:
-            profile_data["temperature"] = arguments["temperature"]
-        if arguments.get("max_tokens") is not None:
-            profile_data["max_tokens"] = arguments["max_tokens"]
+        for setting in ProfileSettings.model_fields:
+            value = arguments.get(setting)
+            if value is None or (setting in OMITTED_WHEN_EMPTY and not value):
+                continue
+            profile_data[setting] = value
 
         target_file.parent.mkdir(parents=True, exist_ok=True)
         yaml_content = yaml.safe_dump(profile_data, default_flow_style=False)

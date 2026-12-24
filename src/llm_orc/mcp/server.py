@@ -12,10 +12,11 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp import Context
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
@@ -24,10 +25,12 @@ from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.core.config.remotes import RemoteError
 from llm_orc.core.execution.artifact_manager import ArtifactManager
+from llm_orc.mcp.operation_tools import OperationMCP
 from llm_orc.services.closure_shipper import LeftOut
 from llm_orc.services.handlers.run_preparation import INVALID_REQUEST, RunRefusedError
 from llm_orc.services.handlers.scope import Scope
 from llm_orc.services.orchestra_service import OrchestraService
+from llm_orc.services.profile_operations import PROFILE_OPERATIONS
 from llm_orc.services.remote_probe import probe_remotes
 from llm_orc.services.remote_run import (
     RemoteRunError,
@@ -146,7 +149,7 @@ class MCPServer:
                 executor=executor,
             )
 
-        self._mcp = FastMCP("llm-orc")
+        self._mcp = OperationMCP("llm-orc")
         self._setup_resources()
         self._setup_tools()
 
@@ -527,85 +530,8 @@ class MCPServer:
 
     def _setup_profile_tools(self) -> None:
         """Register profile CRUD tools."""
-
-        @self._mcp.tool()
-        async def list_profiles(provider: str | None = None) -> dict[str, Any]:
-            """List all model profiles.
-
-            Args:
-                provider: Optional provider to filter by
-            """
-            result = await self._service.list_profiles_tool({"provider": provider})
-            return result
-
-        @self._mcp.tool()
-        async def create_profile(
-            name: str,
-            provider: str,
-            model: str,
-            system_prompt: str | None = None,
-            timeout_seconds: int | None = None,
-            temperature: float | None = None,
-            max_tokens: int | None = None,
-            scope: Scope = "project",
-        ) -> dict[str, Any]:
-            """Create a new model profile.
-
-            Args:
-                name: Profile name
-                provider: Provider name (llama-server, anthropic-api, etc.)
-                model: Model identifier
-                system_prompt: Optional system prompt
-                timeout_seconds: Optional timeout
-                temperature: Optional temperature (0.0-1.0)
-                max_tokens: Optional max tokens for generation
-                scope: Where to write: "project" (default) or "global"
-            """
-            result = await self._service.create_profile(
-                {
-                    "name": name,
-                    "provider": provider,
-                    "model": model,
-                    "system_prompt": system_prompt,
-                    "timeout_seconds": timeout_seconds,
-                    "temperature": temperature,
-                    "max_tokens": max_tokens,
-                    "scope": scope,
-                }
-            )
-            return result
-
-        @self._mcp.tool()
-        async def update_profile(
-            name: str, changes: dict[str, Any], scope: Scope = "project"
-        ) -> dict[str, Any]:
-            """Update an existing profile.
-
-            Args:
-                name: Profile name to update
-                changes: Changes to apply
-                scope: Which scope holds the item: "project" (default) or "global"
-            """
-            result = await self._service.update_profile(
-                {"name": name, "changes": changes, "scope": scope}
-            )
-            return result
-
-        @self._mcp.tool()
-        async def delete_profile(
-            name: str, confirm: bool = False, scope: Scope = "project"
-        ) -> dict[str, Any]:
-            """Delete a model profile.
-
-            Args:
-                name: Profile name to delete
-                confirm: Must be True to actually delete
-                scope: Which scope holds the item: "project" (default) or "global"
-            """
-            result = await self._service.delete_profile(
-                {"name": name, "confirm": confirm, "scope": scope}
-            )
-            return result
+        for operation in PROFILE_OPERATIONS:
+            self._mcp.add_operation(operation, lambda: self._service)
 
     def _setup_artifact_tools(self) -> None:
         """Register artifact management tools."""
@@ -1055,10 +981,7 @@ class MCPServer:
             "library_browse": svc.library_browse,
             "library_copy": svc.library_copy,
             # Profile CRUD
-            "list_profiles": svc.list_profiles_tool,
-            "create_profile": svc.create_profile,
-            "update_profile": svc.update_profile,
-            "delete_profile": svc.delete_profile,
+            **{op.name: partial(op.handler, svc) for op in PROFILE_OPERATIONS},
             # Artifact management
             "delete_artifact": svc.delete_artifact,
             "cleanup_artifacts": svc.cleanup_artifacts,
