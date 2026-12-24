@@ -1,4 +1,4 @@
-"""Profile list, create, update and delete behave the same on REST and /mcp.
+"""What profile list, create, update and delete answer and write on REST and /mcp.
 
 Every test goes through the served app with the real OrchestraService, and
 asserts on status codes, answers and files on disk. MCP calls go through the
