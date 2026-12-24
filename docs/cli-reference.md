@@ -249,7 +249,7 @@ The four profile tools refuse an argument they do not declare. `update_profile` 
 | `create_script` | Create new primitive script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
 | `delete_script` | Delete script (requires confirmation) (`scope` selects which copy) |
 
-Reads merge project, library and global; writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
+Reads merge project, library and global (profile reads leave the library out); writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
 
 **Library Operations**
 | Tool | Description |

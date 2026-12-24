@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - REST create and update take `temperature` and `max_tokens`, which were
   dropped.
 - A refused profile call over REST answers 404 when the name is nowhere
-  and 400 otherwise, with the reason in `error`, instead of 500.
+  and 400 for any other refusal, with the reason in `error`, instead of 500.
+  A field that is undeclared, misplaced or of the wrong type answers 422.
 - Updating or deleting a listed profile that has no file of its own name
   says where it is defined instead of "not found".
 
