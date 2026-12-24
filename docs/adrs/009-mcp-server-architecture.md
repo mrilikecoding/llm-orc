@@ -230,12 +230,11 @@ llm-orc m serve
 
 **MCPServer class** (`src/llm_orc/mcp/server.py`):
 - Uses FastMCP SDK with decorator-based registration
-
-> **Updated (2026-12-24):** Profile tools are built from the operation table (#191), which the REST routes read too. Tools that need progress, the connection or relay stay decorated.
-
 - All resources implemented and tested
 - All tools implemented with streaming support
 - HTTP transport option working
+
+> **Updated (2026-12-24):** Profile tools are built from the operation table (#191), which the REST routes read too. Tools that need progress, the connection or relay stay decorated.
 
 > **Updated (2026-02-22):** Class renamed from `MCPServerV2` to `MCPServer`. MCPServer is now a thin protocol adapter delegating to `OrchestraService` (~1,090 lines, down from ~2,500).
 

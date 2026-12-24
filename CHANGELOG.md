@@ -17,15 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a broken `config.yaml` now fails it.
 - A field a profile call does not declare, or one in the wrong place, is
   refused: 422 on REST, a tool error over MCP. It used to be dropped, so
-  a misspelled `scope` acted on the project.
+  a misspelled `scope` acted on the project. The exception is `changes` on
+  `update_profile`, which refuses the call's own fields and writes any
+  other key as given.
 - `update_profile` checks the type of the settings it knows in `changes`.
 
 ### Fixed
 - REST create and update take `temperature` and `max_tokens`, which were
   dropped.
-- A refused profile call over REST answers 404 when the name is nowhere
-  and 400 for any other refusal, with the reason in `error`, instead of 500.
-  A field that is undeclared, misplaced or of the wrong type answers 422.
+- Over REST a profile call the service refuses answers 404 when the name
+  is nowhere, else 400, with the reason in `error`, instead of 500. A
+  request that does not fit what the call declares answers 422.
 - Updating or deleting a listed profile that has no file of its own name
   says where it is defined instead of "not found".
 
