@@ -138,9 +138,11 @@ def test_every_door_lists_the_profiles_a_run_uses_with_their_paths(
     shared = _write_profile(local_profiles, "shared", model="p")
     from_file = _write_profile(local_profiles, "from-file")
     config = _write_config_profile(project, "only-in-config", "anthropic-api")
-    _write_profile(project / "library" / "profiles", "library-only")
 
     with _client() as client:
+        # Written once the service is up: starting it copies the library's
+        # profiles into the global tier, where a run can use them.
+        _write_profile(project / "library" / "profiles", "library-only")
         mcp = _Mcp(client)
         rest = client.get("/api/profiles")
         tool = mcp.call("list_profiles", {})
@@ -149,10 +151,8 @@ def test_every_door_lists_the_profiles_a_run_uses_with_their_paths(
     assert rest.status_code == 200, rest.text
     rest_rows = _by_name(rest.json())
     assert _by_name(tool["structuredContent"]["profiles"]) == rest_rows
-    assert (
-        _by_name(resource["profiles"] if isinstance(resource, dict) else resource)
-        == rest_rows
-    )
+    assert isinstance(resource, list), resource
+    assert _by_name(resource) == rest_rows
     assert rest_rows["shared"] == ("llama-server", "p", shared.resolve())
     assert rest_rows["from-file"][2] == from_file.resolve()
     assert rest_rows["only-in-config"] == (
@@ -224,6 +224,17 @@ _NEW = {"name": "fresh", "provider": "llama-server", "model": "m"}
             {"name": "p", "confirm": True, "scpoe": "global"},
             id="mcp-delete-typo",
         ),
+        pytest.param("GET", "/api/profiles?provder=x", None, id="list-typo"),
+        pytest.param("MCP", "list_profiles", {"provder": "x"}, id="mcp-list-typo"),
+        pytest.param(
+            "DELETE", "/api/profiles/p?confirm=false", None, id="delete-confirm"
+        ),
+        pytest.param(
+            "PUT",
+            "/api/profiles/p",
+            {"model": "changed", "name": "q"},
+            id="update-name-in-body",
+        ),
     ],
 )
 def test_a_field_unknown_or_in_the_wrong_place_is_refused_and_changes_nothing(
@@ -258,17 +269,65 @@ def test_mcp_changes_stays_open_but_checks_the_type_of_a_setting(
             {"name": "p", "changes": {"cost_per_token": 0.25, "system_prompt": None}},
         )
         written = target.read_text()
-        refused = mcp.call(
-            "update_profile", {"name": "p", "changes": {"max_tokens": "lots"}}
-        )
+        refused = [
+            mcp.call("update_profile", {"name": "p", "changes": changes})
+            for changes in ({"max_tokens": "lots"}, {"timeout_seconds": "soon"})
+        ]
 
     assert accepted.get("isError") is not True, accepted
     data = yaml.safe_load(written)
     assert data["cost_per_token"] == 0.25
     assert "system_prompt" in data
     assert data["system_prompt"] is None
-    assert refused.get("isError") is True, refused
+    assert [r.get("isError") for r in refused] == [True, True], refused
     assert target.read_text() == written
+
+
+@pytest.mark.parametrize(
+    "confirmation",
+    [
+        pytest.param({}, id="not-sent"),
+        pytest.param({"confirm": False}, id="false"),
+    ],
+)
+def test_mcp_delete_needs_confirm(confirmation: dict[str, Any], project: Path) -> None:
+    target = _write_profile(project / ".llm-orc" / "profiles", "p")
+
+    with _client() as client:
+        result = _Mcp(client).call("delete_profile", {"name": "p", **confirmation})
+
+    assert result.get("isError") is True, result
+    assert target.is_file()
+
+
+def test_a_null_over_rest_changes_nothing(project: Path) -> None:
+    target = _write_profile(project / ".llm-orc" / "profiles", "p")
+    target.write_text(target.read_text() + "system_prompt: keep me\n")
+
+    with _client() as client:
+        response = client.put(
+            "/api/profiles/p", json={"model": None, "system_prompt": None}
+        )
+
+    assert response.status_code == 200, response.text
+    data = yaml.safe_load(target.read_text())
+    assert (data["model"], data["system_prompt"]) == ("m", "keep me")
+
+
+def _break_config(project: Path) -> None:
+    (project / ".llm-orc" / "config.yaml").write_text("model_profiles: [unclosed\n")
+
+
+def test_a_broken_config_fails_the_list_and_does_not_empty_it(project: Path) -> None:
+    _write_profile(project / ".llm-orc" / "profiles", "p")
+
+    with _client() as client:
+        _break_config(project)
+        rest = client.get("/api/profiles")
+        tool = _Mcp(client).call("list_profiles", {})
+
+    assert rest.status_code == 500, rest.text
+    assert tool.get("isError") is True, tool
 
 
 def _value_for(setting: str, schema: dict[str, Any], seed: int) -> Any:
@@ -366,6 +425,10 @@ def _arrange(setup: str, project: Path) -> None:
         (local_profiles / "p.yaml").write_bytes(b"name: p\nmodel: \xff\xfe\n")
     elif setup == "not-yaml":
         (local_profiles / "p.yaml").write_text("name: [unclosed\n")
+    elif setup == "impossible-date":
+        (local_profiles / "p.yaml").write_text("name: p\nx: 2026-13-45\n")
+    elif setup == "a-list":
+        (local_profiles / "p.yaml").write_text("- name: p\n")
 
 
 _CHANGE = {"model": "changed"}
@@ -416,8 +479,18 @@ _REFUSALS = {
         "POST", "/api/profiles", 422, {"name": "fresh", "provider": "x"}
     ),
     "wrong-type": _Refusal("PUT", "/api/profiles/p", 422, {"temperature": "hot"}),
+    "wrong-type-on-create": _Refusal(
+        "POST", "/api/profiles", 422, {**_NEW, "temperature": "hot"}
+    ),
     "file-not-utf8": _Refusal("PUT", "/api/profiles/p", 500, _CHANGE, setup="not-utf8"),
     "file-not-yaml": _Refusal("PUT", "/api/profiles/p", 500, _CHANGE, setup="not-yaml"),
+    "file-impossible-date": _Refusal(
+        "PUT", "/api/profiles/p", 500, _CHANGE, setup="impossible-date"
+    ),
+    "file-a-list": _Refusal("PUT", "/api/profiles/p", 500, _CHANGE, setup="a-list"),
+    "nowhere-broken-config": _Refusal(
+        "PUT", "/api/profiles/ghost", 500, _CHANGE, setup="broken-config"
+    ),
 }
 
 
@@ -429,6 +502,8 @@ def test_a_refused_rest_call_answers_its_status_and_changes_nothing(
 
     with _client() as client:
         client.get("/health")
+        if case.setup == "broken-config":
+            _break_config(project)
         before = _profile_files(project)
         response = client.request(case.method, case.url, json=case.body)
 
