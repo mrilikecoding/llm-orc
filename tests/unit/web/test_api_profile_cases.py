@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
+from fastapi import APIRouter, FastAPI
+from fastapi.testclient import TestClient
+from mcp.server.fastmcp.exceptions import ToolError
+from pydantic import BaseModel, Field, field_validator
 
 from llm_orc.core.config.config_manager import resolve_global_config_dir
-from llm_orc.services.profile_operations import UpdateProfileInput
+from llm_orc.mcp.operation_tools import OperationMCP
+from llm_orc.services.operations import Operation
+from llm_orc.services.orchestra_service import OrchestraService
+from llm_orc.services.profile_operations import ProfileChanges, UpdateProfileInput
+from llm_orc.web.api.operation_routes import Route, add_operation_routes
 from tests.unit.web.test_api_profile_operations import (
     _NEW,
     _break_config,
@@ -287,3 +295,99 @@ def test_a_tool_outside_the_table_still_ignores_an_unknown_argument(
         result = _Mcp(client).call("list_scripts", {"provder": "x"})
 
     assert result.get("isError") is not True, result
+
+
+def _both_doors(
+    input_model: type[BaseModel], routes: list[Route]
+) -> tuple[TestClient, OperationMCP, list[dict[str, Any]]]:
+    """One made-up operation on both doors, with what reached its handler."""
+    written: list[dict[str, Any]] = []
+
+    async def write(_: OrchestraService, arguments: dict[str, Any]) -> dict[str, Any]:
+        written.append(arguments)
+        return {}
+
+    operation = Operation("write_thing", "Write a thing.", input_model, write)
+    service = cast(OrchestraService, None)
+    router = APIRouter()
+    add_operation_routes(router, [operation], routes, lambda: service)
+    app = FastAPI()
+    app.include_router(router)
+    mcp = OperationMCP("things")
+    mcp.add_operation(operation, lambda: service)
+    return TestClient(app, raise_server_exceptions=False), mcp, written
+
+
+class _Ruled(BaseModel):
+    name: str
+    level: int = 0
+    size: int = Field(1, le=5)
+
+    @field_validator("level")
+    @classmethod
+    def _not_negative(cls, level: int) -> int:
+        if level < 0:
+            raise ValueError("level cannot be negative")
+        return level
+
+
+@pytest.mark.parametrize(
+    ("method", "broken"),
+    [
+        pytest.param("POST", {"level": -1}, id="validator-in-body"),
+        pytest.param("DELETE", {"level": -1}, id="validator-in-query"),
+        pytest.param("POST", {"size": 9}, id="range-in-body"),
+        pytest.param("DELETE", {"size": 9}, id="range-in-query"),
+    ],
+)
+async def test_a_rule_on_the_declaration_holds_on_both_doors(
+    method: str, broken: dict[str, int]
+) -> None:
+    client, mcp, written = _both_doors(
+        _Ruled,
+        [
+            Route("POST", "/things", "write_thing"),
+            Route("DELETE", "/things/{name}", "write_thing"),
+        ],
+    )
+
+    if method == "POST":
+        response = client.post("/things", json={"name": "a", **broken})
+    else:
+        response = client.delete("/things/a", params=broken)
+    with pytest.raises(ToolError, match=next(iter(broken))):
+        await mcp.call_tool("write_thing", {"name": "a", **broken})
+
+    assert response.status_code == 422, response.text
+    assert written == []
+
+
+class _ChangesWithADefault(ProfileChanges):
+    mode: str = "fast"
+
+
+class _UpdateWithADefault(BaseModel):
+    name: str
+    changes: _ChangesWithADefault
+
+
+async def test_an_update_leaves_a_setting_with_a_default_alone() -> None:
+    client, mcp, written = _both_doors(
+        _UpdateWithADefault,
+        [Route("PUT", "/things/{name}", "write_thing", flatten="changes")],
+    )
+
+    response = client.put("/things/a", json=_CHANGE)
+    await mcp.call_tool("write_thing", {"name": "a", "changes": _CHANGE})
+
+    assert response.status_code == 200, response.text
+    assert [arguments["changes"] for arguments in written] == [_CHANGE, _CHANGE]
+
+
+def test_the_published_changes_name_no_default(project: Path) -> None:
+    with _client() as client:
+        schema = _Mcp(client).input_schema("update_profile")
+
+    settings = schema["$defs"]["ProfileChanges"]["properties"]
+    assert {"model", "temperature", "max_tokens"} <= set(settings)
+    assert [name for name, setting in settings.items() if "default" in setting] == []
