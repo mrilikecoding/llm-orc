@@ -23,6 +23,8 @@ class CreateProfileRequest(BaseModel):
     model: str
     system_prompt: str | None = None
     timeout_seconds: int | None = None
+    temperature: float | None = None
+    max_tokens: int | None = None
     scope: Scope = "project"
 
 
@@ -46,6 +48,8 @@ async def create_profile(request: CreateProfileRequest) -> dict[str, Any]:
                 "model": request.model,
                 "system_prompt": request.system_prompt,
                 "timeout_seconds": request.timeout_seconds,
+                "temperature": request.temperature,
+                "max_tokens": request.max_tokens,
                 "scope": request.scope,
             }
         )
@@ -60,6 +64,8 @@ class UpdateProfileRequest(BaseModel):
     model: str | None = None
     system_prompt: str | None = None
     timeout_seconds: int | None = None
+    temperature: float | None = None
+    max_tokens: int | None = None
     scope: Scope = "project"
 
 
