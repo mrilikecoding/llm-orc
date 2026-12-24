@@ -2,13 +2,16 @@
 
 from pydantic import BaseModel, Field
 
+PROVIDER_DESCRIPTION = "Provider name (llama-server, anthropic-api, etc.)"
+MODEL_DESCRIPTION = "Model identifier"
+
 
 class ProfileSettings(BaseModel):
     """A field declared here is offered on create and update and written to
     the profile's file."""
 
-    provider: str | None = None
-    model: str | None = None
+    provider: str | None = Field(None, description=PROVIDER_DESCRIPTION)
+    model: str | None = Field(None, description=MODEL_DESCRIPTION)
     system_prompt: str | None = Field(None, description="Optional system prompt")
     timeout_seconds: int | None = Field(None, description="Optional timeout")
     temperature: float | None = Field(

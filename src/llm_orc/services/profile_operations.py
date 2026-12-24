@@ -1,8 +1,12 @@
 """The operations on model profiles."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from llm_orc.services.handlers.profile_settings import ProfileSettings
+from llm_orc.services.handlers.profile_settings import (
+    MODEL_DESCRIPTION,
+    PROVIDER_DESCRIPTION,
+    ProfileSettings,
+)
 from llm_orc.services.handlers.scope import Scope
 from llm_orc.services.operations import Operation
 
@@ -15,10 +19,8 @@ class ListProfilesInput(BaseModel):
 
 class CreateProfileInput(ProfileSettings):
     name: str = Field(description="Profile name")
-    provider: str = Field(
-        description="Provider name (llama-server, anthropic-api, etc.)"
-    )
-    model: str = Field(description="Model identifier")
+    provider: str = Field(description=PROVIDER_DESCRIPTION)
+    model: str = Field(description=MODEL_DESCRIPTION)
     scope: Scope = Field(
         "project", description='Where to write: "project" (default) or "global"'
     )
@@ -31,8 +33,22 @@ class ProfileChanges(ProfileSettings):
 
 class UpdateProfileInput(BaseModel):
     name: str = Field(description="Profile name to update")
-    changes: ProfileChanges = Field(description="Changes to apply")
+    changes: ProfileChanges = Field(
+        description="Settings to change. A key beyond the declared settings is "
+        "written as given, unless it names an argument of this call"
+    )
     scope: Scope = Field("project", description=_HELD_IN)
+
+    @field_validator("changes")
+    @classmethod
+    def _holds_no_argument_of_the_call(cls, changes: ProfileChanges) -> ProfileChanges:
+        misplaced = cls.model_fields.keys() & (changes.model_extra or {}).keys()
+        if misplaced:
+            raise ValueError(
+                "these are arguments of the call, to be passed beside changes, "
+                f"not inside it: {', '.join(sorted(misplaced))}"
+            )
+        return changes
 
 
 class DeleteProfileInput(BaseModel):
@@ -44,7 +60,8 @@ class DeleteProfileInput(BaseModel):
 PROFILE_OPERATIONS = (
     Operation(
         "list_profiles",
-        "List all model profiles.",
+        "List the model profiles a run can use, each with the path of the file "
+        "that defines it.",
         ListProfilesInput,
         lambda service, arguments: service.list_profiles_tool(arguments),
     ),

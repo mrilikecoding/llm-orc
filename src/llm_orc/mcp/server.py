@@ -229,7 +229,8 @@ class MCPServer:
 
         @self._mcp.resource("llm-orc://profiles")
         async def get_profiles() -> str:
-            """List configured model profiles."""
+            """List the model profiles a run can use, each with the path of the
+            file that defines it."""
             result = await self._service.read_profiles()
             return json.dumps(result, indent=2)
 
@@ -909,7 +910,10 @@ class MCPServer:
             {
                 "uri": "llm-orc://profiles",
                 "name": "Model Profiles",
-                "description": "List configured model profiles",
+                "description": (
+                    "List the model profiles a run can use, each with the path "
+                    "of the file that defines it"
+                ),
                 "mimeType": "application/json",
             },
         ]
