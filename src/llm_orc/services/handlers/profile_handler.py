@@ -8,6 +8,7 @@ import yaml
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import (
+    NotFoundInScopeError,
     Scope,
     check_write_target,
     find_in_scope,
@@ -25,12 +26,33 @@ def _check_flat(name: str) -> None:
         )
 
 
+class BrokenProfileFileError(RuntimeError):
+    """A file on the server cannot be read. Not a ``ValueError``, which the
+    handlers keep for what the caller got wrong."""
+
+
+def _runtime_profiles(
+    config_manager: ConfigurationManager,
+) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:
+    try:
+        profiles = config_manager.get_model_profiles()
+        return profiles, config_manager.get_profile_sources()
+    except ValueError as e:
+        raise BrokenProfileFileError(f"Cannot read the profiles: {e}") from e
+
+
+def _read_profile(profile_file: Path) -> dict[str, Any]:
+    try:
+        return yaml.safe_load(profile_file.read_text()) or {}
+    except ValueError as e:
+        raise BrokenProfileFileError(f"Cannot read {profile_file}: {e}") from e
+
+
 def profile_rows(
     config_manager: ConfigurationManager, provider: str | None = None
 ) -> list[dict[str, Any]]:
     """The profiles a run can use, each with the file it came from."""
-    profiles = config_manager.get_model_profiles()
-    sources = config_manager.get_profile_sources()
+    profiles, sources = _runtime_profiles(config_manager)
     return [
         {
             "name": name,
@@ -162,8 +184,7 @@ class ProfileHandler:
                 path=profile_file, scope_dir=scope_dir, scope=scope, label="Profile"
             )
 
-        content = profile_file.read_text()
-        data = yaml.safe_load(content) or {}
+        data = _read_profile(profile_file)
         data.update(changes)
 
         yaml_content = yaml.safe_dump(data, default_flow_style=False)
@@ -187,17 +208,27 @@ class ProfileHandler:
         return {"deleted": True, "name": name}
 
     def _find_profile_file(self, name: str, scope: Scope) -> Path:
-        """Find the profile YAML in one scope; name the tier if elsewhere."""
+        """Find the profile YAML in one scope; name the tier if elsewhere,
+        or the file if a listed profile has none of its own name."""
         _check_flat(name)
-        return find_in_scope(
-            name=name,
-            filename=f"{name}.yaml",
-            scope=scope,
-            scope_dir=self._dir_for_scope(scope),
-            search_dirs=[Path(d) for d in self._config_manager.get_profiles_dirs()],
-            classify=self._config_manager.classify_tier,
-            label="Profile",
-        )
+        try:
+            return find_in_scope(
+                name=name,
+                filename=f"{name}.yaml",
+                scope=scope,
+                scope_dir=self._dir_for_scope(scope),
+                search_dirs=[Path(d) for d in self._config_manager.get_profiles_dirs()],
+                classify=self._config_manager.classify_tier,
+                label="Profile",
+            )
+        except NotFoundInScopeError:
+            source = _runtime_profiles(self._config_manager)[1].get(name)
+            if source is None:
+                raise
+            raise ValueError(
+                f"Profile '{name}' has no file '{name}.yaml' to change; "
+                f"it is defined in {source}"
+            ) from None
 
     def get_profiles_from_dir(self, directory: Path) -> dict[str, dict[str, Any]]:
         """Get profiles available in a specific directory.
