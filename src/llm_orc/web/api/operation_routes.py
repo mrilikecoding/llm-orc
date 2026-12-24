@@ -82,7 +82,6 @@ def _offered(
 
 
 def _settings(field: FieldInfo) -> dict[str, FieldInfo]:
-    """The fields of a model-typed field."""
     return cast(type[BaseModel], field.annotation).model_fields
 
 
