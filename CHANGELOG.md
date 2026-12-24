@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The profile MCP tools and the `/api/profiles` routes are built from one
+  table, so a profile setting is declared once.
+- Both of them, and `llm-orc://profiles`, list the profiles a run can
+  use, each with the `path` of the file that defines it. REST also takes
+  `provider`. The MCP list no longer shows library files or files that
+  hold several profiles, a missing provider or model reads `unknown`, and
+  a broken `config.yaml` now fails it.
+- A field a profile call does not declare, or one in the wrong place, is
+  refused: 422 on REST, a tool error over MCP. It used to be dropped, so
+  a misspelled `scope` acted on the project.
+- `update_profile` checks the type of the settings it knows in `changes`.
+
+### Fixed
+- REST create and update take `temperature` and `max_tokens`, which were
+  dropped.
+- A refused profile call over REST answers 404 when the name is nowhere
+  and 400 otherwise, with the reason in `error`, instead of 500.
+- Updating or deleting a listed profile that has no file of its own name
+  says where it is defined instead of "not found".
+
 ## [0.30.0] - 2026-12-02
 
 Measured through a real coding client on local seats: "run the tests"

@@ -201,7 +201,7 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 |----------|-------------|
 | `llm-orc://ensembles` | List all available ensembles with metadata |
 | `llm-orc://ensemble/{name}` | Get specific ensemble configuration |
-| `llm-orc://profiles` | List model profiles |
+| `llm-orc://profiles` | List the model profiles a run can use, each with its `path` |
 | `llm-orc://artifacts/{ensemble}` | List execution artifacts for an ensemble |
 | `llm-orc://artifact/{ensemble}/{id}` | Get individual artifact details |
 | `llm-orc://metrics/{ensemble}` | Get aggregated metrics (success rate, cost, duration) |
@@ -233,10 +233,12 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 **Profile Management**
 | Tool | Description |
 |------|-------------|
-| `list_profiles` | List profiles with optional provider filter |
+| `list_profiles` | List the profiles a run can use, each with its `path`, with optional provider filter |
 | `create_profile` | Create new model profile (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
 | `update_profile` | Update existing profile (`scope` selects which copy) |
 | `delete_profile` | Delete profile (requires confirmation) (`scope` selects which copy) |
+
+The four profile tools refuse an argument they do not declare. `update_profile` and `delete_profile` act on the file `<name>.yaml`; for a listed profile without one (a `config.yaml` entry, or a file of another name) they refuse and say where it is defined.
 
 **Script Management**
 | Tool | Description |

@@ -230,6 +230,9 @@ llm-orc m serve
 
 **MCPServer class** (`src/llm_orc/mcp/server.py`):
 - Uses FastMCP SDK with decorator-based registration
+
+> **Updated (2026-12-24):** Profile tools are built from the operation table (#191), which the REST routes read too. Tools that need progress, the connection or relay stay decorated.
+
 - All resources implemented and tested
 - All tools implemented with streaming support
 - HTTP transport option working
@@ -371,33 +374,9 @@ tools:
 
 ### Profile CRUD
 
-```yaml
-tools:
-  - name: list_profiles
-    description: List all model profiles with details
-    # Already available as resource, but tool provides filtering
-
-  - name: create_profile
-    description: Create a new model profile
-    inputSchema:
-      name: string (required)
-      provider: string (required)
-      model: string (required)
-      system_prompt: string
-      timeout_seconds: number
-
-  - name: update_profile
-    description: Update an existing profile
-    inputSchema:
-      name: string (required)
-      changes: object (required)
-
-  - name: delete_profile
-    description: Delete a model profile
-    inputSchema:
-      name: string (required)
-      confirm: boolean (required)
-```
+The four profile tools, their inputs and their descriptions are declared in
+`src/llm_orc/services/profile_operations.py`, with the settings a profile can
+hold in `src/llm_orc/services/handlers/profile_settings.py`.
 
 ### Script Management
 
