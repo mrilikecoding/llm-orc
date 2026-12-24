@@ -30,25 +30,22 @@ def _check_flat(name: str) -> None:
         )
 
 
-class BrokenProfileFileError(RuntimeError):
-    """A file on the server cannot be read. Not a ``ValueError``, which the
-    handlers keep for what the caller got wrong."""
-
-
+# A file the server cannot read raises RuntimeError: a ValueError would blame
+# the caller.
 def _runtime_profiles(
     config_manager: ConfigurationManager,
 ) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:
     try:
         return config_manager.get_model_profiles_and_sources()
     except ValueError as e:
-        raise BrokenProfileFileError(f"Cannot read the profiles: {e}") from e
+        raise RuntimeError(f"Cannot read the profiles: {e}") from e
 
 
 def _read_profile(profile_file: Path) -> dict[str, Any]:
     try:
         return yaml.safe_load(profile_file.read_text()) or {}
     except ValueError as e:
-        raise BrokenProfileFileError(f"Cannot read {profile_file}: {e}") from e
+        raise RuntimeError(f"Cannot read {profile_file}: {e}") from e
 
 
 def profile_rows(
@@ -151,11 +148,7 @@ class ProfileHandler:
         if target_file.exists():
             raise ValueError(f"Profile '{name}' already exists")
 
-        profile_data: dict[str, Any] = {
-            "name": name,
-            "provider": provider,
-            "model": model,
-        }
+        profile_data: dict[str, Any] = {"name": name}
         for setting in ProfileSettings.model_fields:
             value = arguments.get(setting)
             if value is None or (setting in OMITTED_WHEN_EMPTY and not value):

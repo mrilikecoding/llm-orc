@@ -33,16 +33,8 @@ class Operation:
 
 
 def parameter(name: str, field: FieldInfo) -> Parameter:
-    """A signature parameter for ``field``.
-
-    It carries the annotation, description and default only: a ``FieldInfo``
-    with a ``default_factory`` cannot be passed on.
-    """
-    default = (
-        Parameter.empty
-        if field.is_required()
-        else field.get_default(call_default_factory=True)
-    )
+    """A signature parameter for ``field``."""
+    default = Parameter.empty if field.is_required() else field.default
     # Typed Any: the annotation is a value here, which mypy cannot read as a type.
     annotated: Any = Annotated
     annotation = annotated[field.annotation, Field(description=field.description)]
