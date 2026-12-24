@@ -163,7 +163,7 @@ POST   /api/ensembles/{name}/execute     # invoke tool
 POST   /api/ensembles/{name}/validate    # validate_ensemble tool
 
 # Profiles (CRUD)
-GET    /api/profiles                     # llm-orc://profiles resource
+GET    /api/profiles                     # list_profiles tool
 POST   /api/profiles                     # create_profile tool
 PUT    /api/profiles/{name}              # update_profile tool
 DELETE /api/profiles/{name}              # delete_profile tool
@@ -218,8 +218,9 @@ async def execute_ensemble(name: str, request: ExecuteRequest) -> dict:
 
 This approach:
 - Reuses all validation and business logic via OrchestraService
-- Ensures CLI, MCP, and Web UI behave identically
 - Eliminates private-method coupling between ports
+
+> **Updated (2026-12-24):** Sharing the service does not make the MCP tools and the REST routes agree, since each named its own fields. Profile operations are declared once and both the MCP tools and the REST routes are built from that. Other families follow under #191.
 
 ### 4. WebSocket for Streaming Execution
 

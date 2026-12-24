@@ -30,60 +30,6 @@ def _handler(config: Any) -> ProfileHandler:
 
 
 # ---------------------------------------------------------------------------
-# list_profiles
-# ---------------------------------------------------------------------------
-
-
-class TestListProfiles:
-    """Covers lines 36, 55-56 in list_profiles."""
-
-    async def test_skips_nonexistent_directory(self, mock_config: Any) -> None:
-        """Nonexistent profiles dir is silently skipped (line 36)."""
-        mock_config.get_profiles_dirs.return_value = ["/nonexistent/path/profiles"]
-        handler = _handler(mock_config)
-
-        result = await handler.list_profiles({})
-
-        assert result == {"profiles": []}
-
-    async def test_skips_unreadable_yaml_file(
-        self, mock_config: Any, tmp_path: Path
-    ) -> None:
-        """Corrupt YAML file is silently skipped (lines 55-56)."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        bad_file = profiles_dir / "bad.yaml"
-        bad_file.write_text("{corrupt: [yaml: content")
-        mock_config.get_profiles_dirs.return_value = [str(profiles_dir)]
-        handler = _handler(mock_config)
-
-        result = await handler.list_profiles({})
-
-        assert result == {"profiles": []}
-
-    async def test_provider_filter_excludes_non_matching(
-        self, mock_config: Any, tmp_path: Path
-    ) -> None:
-        """Profiles not matching provider filter are excluded."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "a.yaml").write_text(
-            yaml.safe_dump({"name": "a", "provider": "llama-server", "model": "llama3"})
-        )
-        (profiles_dir / "b.yaml").write_text(
-            yaml.safe_dump({"name": "b", "provider": "anthropic", "model": "claude"})
-        )
-        mock_config.get_profiles_dirs.return_value = [str(profiles_dir)]
-        handler = _handler(mock_config)
-
-        result = await handler.list_profiles({"provider": "llama-server"})
-
-        names = [p["name"] for p in result["profiles"]]
-        assert "a" in names
-        assert "b" not in names
-
-
-# ---------------------------------------------------------------------------
 # get_local_profiles_dir
 # ---------------------------------------------------------------------------
 

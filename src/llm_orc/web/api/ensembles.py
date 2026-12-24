@@ -5,14 +5,15 @@ Provides REST API for ensemble management, delegating to OrchestraService.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Coroutine
+from collections.abc import Coroutine
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from llm_orc.services.handlers.scope import NotFoundInScopeError, Scope
+from llm_orc.services.handlers.scope import Scope
 from llm_orc.web.api import get_orchestra_service
+from llm_orc.web.api.refusals import crud_result
 
 router = APIRouter(prefix="/api/ensembles", tags=["ensembles"])
 
@@ -73,21 +74,6 @@ class UpdateEnsembleRequest(BaseModel):
     dry_run: bool = True
     backup: bool = True
     scope: Scope = "project"
-
-
-async def _crud_result(call: Awaitable[dict[str, Any]]) -> dict[str, Any]:
-    """Await a CRUD call, mapping the caller's mistakes to client errors.
-
-    The handlers refuse with ``ValueError``: a name that is nowhere is 404,
-    anything else the caller got wrong (unknown key, invalid result,
-    symlinked target, wrong scope, bad name) is 400. The message is kept.
-    """
-    try:
-        return await call
-    except NotFoundInScopeError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 # nginx's code for a client that closed the connection before the answer.
@@ -236,7 +222,7 @@ async def create_ensemble(request: CreateEnsembleRequest) -> dict[str, Any]:
         Creation result with path and agents copied.
     """
     service = get_orchestra_service()
-    result = await _crud_result(
+    result = await crud_result(
         service.create_ensemble(
             {
                 "name": request.name,
@@ -263,7 +249,7 @@ async def update_ensemble(name: str, request: UpdateEnsembleRequest) -> dict[str
         Update result with preview or applied changes.
     """
     service = get_orchestra_service()
-    result = await _crud_result(
+    result = await crud_result(
         service.update_ensemble(
             {
                 "ensemble_name": name,
@@ -289,7 +275,7 @@ async def delete_ensemble(name: str, scope: Scope = "project") -> dict[str, Any]
         Deletion result.
     """
     service = get_orchestra_service()
-    result = await _crud_result(
+    result = await crud_result(
         service.delete_ensemble(
             {"ensemble_name": name, "confirm": True, "scope": scope}
         )

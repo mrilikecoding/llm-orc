@@ -1,7 +1,6 @@
 """Write scope for CRUD handlers.
 
-Reads merge every configuration layer (project, library, global). Writes
-target exactly one scope. ``project`` is the default and is today's
+Writes target exactly one scope. ``project`` is the default and is today's
 behavior; ``global`` writes under ``ConfigurationManager.global_config_dir``
 so a serve running from a plain directory has a writable home that
 survives upgrades (#196).

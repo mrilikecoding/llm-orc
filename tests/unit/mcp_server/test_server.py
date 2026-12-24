@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleConfig
 from llm_orc.mcp.server import MCPServer
 from llm_orc.providers.llama_server import RouterInventory
@@ -497,52 +498,17 @@ class TestMCPServerProfileTools:
     """Tests for profile CRUD tools."""
 
     @pytest.mark.asyncio
-    async def test_list_profiles_empty(self, server: MCPServer, tmp_path: Path) -> None:
+    async def test_list_profiles_empty(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """List profiles returns empty when no profiles exist."""
-        _mock_config(server).get_profiles_dirs.return_value = [str(tmp_path)]
+        monkeypatch.setenv("LLM_ORC_LIBRARY_PATH", str(tmp_path / "library"))
+        (tmp_path / ".llm-orc" / "profiles").mkdir(parents=True)
+        config = ConfigurationManager(project_dir=tmp_path, provision=False)
 
-        result = await server.call_tool("list_profiles", {})
+        result = await MCPServer(config_manager=config).call_tool("list_profiles", {})
 
-        assert "profiles" in result
-        assert result["profiles"] == []
-
-    @pytest.mark.asyncio
-    async def test_list_profiles_finds_yaml_files(
-        self, server: MCPServer, tmp_path: Path
-    ) -> None:
-        """List profiles finds YAML profile files."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "test-profile.yaml").write_text(
-            "name: test-profile\nprovider: llama-server\nmodel: llama2"
-        )
-        _mock_config(server).get_profiles_dirs.return_value = [str(profiles_dir)]
-
-        result = await server.call_tool("list_profiles", {})
-
-        assert len(result["profiles"]) == 1
-        assert result["profiles"][0]["name"] == "test-profile"
-        assert result["profiles"][0]["provider"] == "llama-server"
-
-    @pytest.mark.asyncio
-    async def test_list_profiles_filters_by_provider(
-        self, server: MCPServer, tmp_path: Path
-    ) -> None:
-        """List profiles filters by provider."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "ollama-profile.yaml").write_text(
-            "name: ollama-profile\nprovider: llama-server\nmodel: llama2"
-        )
-        (profiles_dir / "anthropic-profile.yaml").write_text(
-            "name: anthropic-profile\nprovider: anthropic\nmodel: claude-3"
-        )
-        _mock_config(server).get_profiles_dirs.return_value = [str(profiles_dir)]
-
-        result = await server.call_tool("list_profiles", {"provider": "llama-server"})
-
-        assert len(result["profiles"]) == 1
-        assert result["profiles"][0]["provider"] == "llama-server"
+        assert result == {"profiles": []}
 
     @pytest.mark.asyncio
     async def test_create_profile_requires_name(self, server: MCPServer) -> None:
@@ -613,6 +579,7 @@ class TestMCPServerProfileTools:
     ) -> None:
         """Update profile fails if not found."""
         _mock_config(server).get_profiles_dirs.return_value = [str(tmp_path)]
+        _mock_config(server).get_model_profiles_and_sources.return_value = ({}, {})
 
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(
@@ -663,6 +630,7 @@ class TestMCPServerProfileTools:
     ) -> None:
         """Delete profile fails if not found."""
         _mock_config(server).get_profiles_dirs.return_value = [str(tmp_path)]
+        _mock_config(server).get_model_profiles_and_sources.return_value = ({}, {})
 
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(

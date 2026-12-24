@@ -210,7 +210,7 @@ LLM Orchestra implements a Model Context Protocol (MCP) server using the FastMCP
 **Resources** (read-only data access):
 - `llm-orc://ensembles` - List all available ensembles with metadata
 - `llm-orc://ensemble/{name}` - Get complete ensemble configuration
-- `llm-orc://profiles` - List available model profiles
+- `llm-orc://profiles` - List the model profiles a run can use, each with the `path` of the file that defines it
 - `llm-orc://artifacts/{ensemble}` - List execution artifacts for an ensemble
 - `llm-orc://artifact/{ensemble}/{id}` - Get individual artifact details
 - `llm-orc://metrics/{ensemble}` - Get aggregated metrics (success rate, avg cost, duration)
@@ -233,7 +233,10 @@ LLM Orchestra implements a Model Context Protocol (MCP) server using the FastMCP
 - `delete_ensemble` - Delete ensemble (requires confirmation) (`scope` selects which copy)
 
 *Profile CRUD:*
-- `list_profiles` - List profiles with optional provider filter
+
+These four tools and the `/api/profiles` routes are built from one table (`services/profile_operations.py`), so both take the same declared settings. What they refuse is listed in the [CLI reference](cli-reference.md#tools). Over REST a request that does not fit what the call declares answers 422, and a call the service refuses answers 404 when the name is nowhere, else 400.
+
+- `list_profiles` - List the profiles a run can use, each with its `path`, with optional provider filter
 - `create_profile` - Create new model profile (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`)
 - `update_profile` - Update existing profile (`scope` selects which copy)
 - `delete_profile` - Delete profile (requires confirmation) (`scope` selects which copy)

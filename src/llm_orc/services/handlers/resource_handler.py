@@ -15,6 +15,7 @@ from llm_orc.services.handlers.bundle_store import (
     BundleError,
     BundleStore,
 )
+from llm_orc.services.handlers.profile_handler import profile_rows
 from llm_orc.services.handlers.scope import refuse_link, resolve_names_in_dir
 
 
@@ -364,19 +365,7 @@ class ResourceHandler:
         Returns:
             List of model profile configurations.
         """
-        profiles: list[dict[str, Any]] = []
-        model_profiles = self._config_manager.get_model_profiles()
-
-        for name, config in model_profiles.items():
-            profiles.append(
-                {
-                    "name": name,
-                    "provider": config.get("provider", "unknown"),
-                    "model": config.get("model", "unknown"),
-                }
-            )
-
-        return profiles
+        return profile_rows(self._config_manager)
 
     def get_artifacts_dir(self) -> Path:
         """Get artifacts directory path.

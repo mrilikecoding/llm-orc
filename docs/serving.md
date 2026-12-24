@@ -268,13 +268,14 @@ Configuration is read from four tiers, highest precedence first:
 | global | `$XDG_CONFIG_HOME/llm-orc/`, default `~/.config/llm-orc/` | CRUD with `scope: global`, operator `*.local.yaml` overrides |
 | packaged | `llm_orc/serving_project/` in the wheel; this repo's `.llm-orc/` in a checkout | nothing (read-only; `brew upgrade` changes it) |
 
-Ensembles, profile listings and scripts merge all four (first match
-wins). Runtime model profiles merge packaged → global → project (the
-library is listed, never resolved). The serving ensemble, its
-serve-owned scripts and the `serving:` config keys are read from the
+Ensembles and scripts merge all four (first match wins). Model profiles,
+for runs, `list_profiles`, `/api/profiles` and `llm-orc://profiles`,
+merge packaged → global → project and leave the library out;
+`validate_ensemble` and promotion still read it. The serving ensemble,
+its serve-owned scripts and the `serving:` config keys are read from the
 **serving root**: the project's `.llm-orc/` when it carries
-`ensembles/agentic-serving/serving.yaml`, else the packaged project. So a
-serve started in an empty directory runs the shipped serving ensemble,
+`ensembles/agentic-serving/serving.yaml`, else the packaged project. So
+a serve started in an empty directory runs the shipped serving ensemble,
 and a checkout of this repo shadows it. `LLM_ORC_SERVING_PROJECT_DIR`
 points the packaged tier at another directory (empty disables it).
 

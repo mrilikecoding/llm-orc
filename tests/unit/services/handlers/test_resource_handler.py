@@ -18,7 +18,7 @@ from llm_orc.services.handlers.resource_handler import ResourceHandler
 def mock_config_manager() -> Any:
     config = MagicMock()
     config.get_ensembles_dirs.return_value = []
-    config.get_model_profiles.return_value = {}
+    config.get_model_profiles_and_sources.return_value = ({}, {})
     config.global_config_dir = "/fake/.llm-orc"
     config.local_config_dir = None
     return config
@@ -557,10 +557,13 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """Each profile entry has name, provider, model."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "gpt4": {"provider": "openai", "model": "gpt-4"},
-            "llama3": {"provider": "llama-server", "model": "llama3"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "gpt4": {"provider": "openai", "model": "gpt-4"},
+                "llama3": {"provider": "llama-server", "model": "llama3"},
+            },
+            dict.fromkeys(["gpt4", "llama3"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
@@ -574,9 +577,12 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """A profile dict without 'provider' key defaults to 'unknown'."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "bare": {"model": "x"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "bare": {"model": "x"},
+            },
+            dict.fromkeys(["bare"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
@@ -586,20 +592,21 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """A profile dict without 'model' key defaults to 'unknown'."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "bare": {"provider": "llama-server"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "bare": {"provider": "llama-server"},
+            },
+            dict.fromkeys(["bare"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
         assert result[0]["model"] == "unknown"
 
     async def test_empty_profiles_returns_empty_list(
-        self, handler: ResourceHandler, mock_config_manager: Any
+        self, handler: ResourceHandler
     ) -> None:
         """No profiles → empty list."""
-        mock_config_manager.get_model_profiles.return_value = {}
-
         result = await handler.read_profiles()
 
         assert result == []

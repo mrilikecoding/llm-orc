@@ -149,11 +149,13 @@ class TestProfileScopeOverRest:
             right = client.delete("/api/profiles/p", params={"scope": "global"})
 
         assert updated.status_code == 200
+        assert updated.json()["updated"] is True
         assert updated_yaml["model"] == "b"
         assert "scope" not in updated_yaml
         assert wrong.status_code != 200
         assert "global tier" in wrong.text
         assert right.status_code == 200
+        assert right.json()["deleted"] is True
         assert not global_file.exists()
 
 

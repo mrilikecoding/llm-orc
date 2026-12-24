@@ -7,7 +7,12 @@ import yaml
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.mcp.project_context import ProjectContext
+from llm_orc.services.handlers.profile_settings import (
+    OMITTED_WHEN_EMPTY,
+    ProfileSettings,
+)
 from llm_orc.services.handlers.scope import (
+    NotFoundInScopeError,
     Scope,
     check_write_target,
     find_in_scope,
@@ -23,6 +28,41 @@ def _check_flat(name: str) -> None:
         raise ValueError(
             "Profile name is not allowed: profile names cannot contain a directory"
         )
+
+
+# A ValueError from reading a profile file becomes a RuntimeError: left alone,
+# it would blame the caller.
+def _runtime_profiles(
+    config_manager: ConfigurationManager,
+) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:
+    try:
+        return config_manager.get_model_profiles_and_sources()
+    except ValueError as e:
+        raise RuntimeError(f"Cannot read the profiles: {e}") from e
+
+
+def _read_profile(profile_file: Path) -> dict[str, Any]:
+    try:
+        return yaml.safe_load(profile_file.read_text()) or {}
+    except ValueError as e:
+        raise RuntimeError(f"Cannot read {profile_file}: {e}") from e
+
+
+def profile_rows(
+    config_manager: ConfigurationManager, provider: str | None = None
+) -> list[dict[str, Any]]:
+    """The profiles a run can use, each with the file it came from."""
+    profiles, sources = _runtime_profiles(config_manager)
+    rows = [
+        {
+            "name": name,
+            "provider": profile.get("provider", "unknown"),
+            "model": profile.get("model", "unknown"),
+            "path": str(sources[name]),
+        }
+        for name, profile in profiles.items()
+    ]
+    return [row for row in rows if not provider or row["provider"] == provider]
 
 
 class ProfileHandler:
@@ -46,37 +86,8 @@ class ProfileHandler:
 
     async def list_profiles(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """List model profiles."""
-        provider_filter = arguments.get("provider")
-        profiles: list[dict[str, Any]] = []
-
-        profiles_dirs = self._config_manager.get_profiles_dirs()
-
-        for dir_path in profiles_dirs:
-            profiles_dir = Path(dir_path)
-            if not profiles_dir.exists():
-                continue
-
-            for yaml_file in profiles_dir.glob("*.yaml"):
-                try:
-                    content = yaml_file.read_text()
-                    data = yaml.safe_load(content) or {}
-                    profile_provider = data.get("provider", "")
-
-                    if provider_filter and profile_provider != provider_filter:
-                        continue
-
-                    profiles.append(
-                        {
-                            "name": data.get("name", yaml_file.stem),
-                            "provider": profile_provider,
-                            "model": data.get("model", ""),
-                            "path": str(yaml_file),
-                        }
-                    )
-                except Exception:
-                    continue
-
-        return {"profiles": profiles}
+        rows = profile_rows(self._config_manager, arguments.get("provider"))
+        return {"profiles": rows}
 
     def get_local_profiles_dir(self) -> Path:
         """The project's profiles directory for writing.
@@ -137,19 +148,12 @@ class ProfileHandler:
         if target_file.exists():
             raise ValueError(f"Profile '{name}' already exists")
 
-        profile_data: dict[str, Any] = {
-            "name": name,
-            "provider": provider,
-            "model": model,
-        }
-        if arguments.get("system_prompt"):
-            profile_data["system_prompt"] = arguments["system_prompt"]
-        if arguments.get("timeout_seconds"):
-            profile_data["timeout_seconds"] = arguments["timeout_seconds"]
-        if arguments.get("temperature") is not None:
-            profile_data["temperature"] = arguments["temperature"]
-        if arguments.get("max_tokens") is not None:
-            profile_data["max_tokens"] = arguments["max_tokens"]
+        profile_data: dict[str, Any] = {"name": name}
+        for setting in ProfileSettings.model_fields:
+            value = arguments.get(setting)
+            if value is None or (setting in OMITTED_WHEN_EMPTY and not value):
+                continue
+            profile_data[setting] = value
 
         target_file.parent.mkdir(parents=True, exist_ok=True)
         yaml_content = yaml.safe_dump(profile_data, default_flow_style=False)
@@ -173,8 +177,7 @@ class ProfileHandler:
                 path=profile_file, scope_dir=scope_dir, scope=scope, label="Profile"
             )
 
-        content = profile_file.read_text()
-        data = yaml.safe_load(content) or {}
+        data = _read_profile(profile_file)
         data.update(changes)
 
         yaml_content = yaml.safe_dump(data, default_flow_style=False)
@@ -198,17 +201,27 @@ class ProfileHandler:
         return {"deleted": True, "name": name}
 
     def _find_profile_file(self, name: str, scope: Scope) -> Path:
-        """Find the profile YAML in one scope; name the tier if elsewhere."""
+        """Find the profile YAML in one scope; name the tier if elsewhere,
+        or the file if a listed profile has none of its own name."""
         _check_flat(name)
-        return find_in_scope(
-            name=name,
-            filename=f"{name}.yaml",
-            scope=scope,
-            scope_dir=self._dir_for_scope(scope),
-            search_dirs=[Path(d) for d in self._config_manager.get_profiles_dirs()],
-            classify=self._config_manager.classify_tier,
-            label="Profile",
-        )
+        try:
+            return find_in_scope(
+                name=name,
+                filename=f"{name}.yaml",
+                scope=scope,
+                scope_dir=self._dir_for_scope(scope),
+                search_dirs=[Path(d) for d in self._config_manager.get_profiles_dirs()],
+                classify=self._config_manager.classify_tier,
+                label="Profile",
+            )
+        except NotFoundInScopeError:
+            source = _runtime_profiles(self._config_manager)[1].get(name)
+            if source is None:
+                raise
+            raise ValueError(
+                f"Profile '{name}' has no file '{name}.yaml' to change; "
+                f"it is defined in {source}"
+            ) from None
 
     def get_profiles_from_dir(self, directory: Path) -> dict[str, dict[str, Any]]:
         """Get profiles available in a specific directory.

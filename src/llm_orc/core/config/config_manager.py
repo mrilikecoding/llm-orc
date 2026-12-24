@@ -5,7 +5,7 @@ import logging
 import os
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import yaml
 
@@ -33,6 +33,12 @@ def resolve_global_config_dir() -> Path:
         return Path(xdg_config_home) / "llm-orc"
 
     return Path.home() / ".config" / "llm-orc"
+
+
+class _ProfilesCache(NamedTuple):
+    mtimes: dict[str, float]
+    profiles: dict[str, dict[str, str]]
+    sources: dict[str, Path]
 
 
 class ConfigurationManager:
@@ -77,8 +83,7 @@ class ConfigurationManager:
         self._run_layer_dir: Path | None = None
 
         # Profile cache
-        self._profiles_cache: dict[str, dict[str, str]] | None = None
-        self._profiles_cache_mtimes: dict[str, float] = {}
+        self._profiles_cache: _ProfilesCache | None = None
 
         if provision:
             self.provision()
@@ -99,7 +104,6 @@ class ConfigurationManager:
         view = copy.copy(self)
         view._run_layer_dir = run_dir
         view._profiles_cache = None
-        view._profiles_cache_mtimes = {}
         return view
 
     def provision(self) -> None:
@@ -591,30 +595,38 @@ class ConfigurationManager:
         earlier one. Results are cached and invalidated when any source
         file's mtime changes.
         """
+        return self.get_model_profiles_and_sources()[0]
+
+    def get_model_profiles_and_sources(
+        self,
+    ) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:
+        """The merged profiles and, by name, the file each came from. Kept
+        apart, since a run receives the profile dicts themselves."""
         current_mtimes = self._get_profile_file_mtimes()
-        if (
-            self._profiles_cache is not None
-            and current_mtimes == self._profiles_cache_mtimes
-        ):
-            return self._profiles_cache
+        cache = self._profiles_cache
+        if cache is not None and current_mtimes == cache.mtimes:
+            return cache.profiles, cache.sources
 
         merged: dict[str, dict[str, str]] = {}
+        sources: dict[str, Path] = {}
         for tier in self._profile_tiers():
             config_file = tier / "config.yaml"
             if config_file.exists():
                 with open(config_file) as f:
                     data = yaml.safe_load(f) or {}
-                merged.update(data.get("model_profiles") or {})
-            self._load_profile_yaml_files(tier / "profiles", merged)
+                entries = data.get("model_profiles") or {}
+                merged.update(entries)
+                sources.update(dict.fromkeys(entries, config_file))
+            self._load_profile_yaml_files(tier / "profiles", merged, sources)
 
-        self._profiles_cache = merged
-        self._profiles_cache_mtimes = current_mtimes
-        return merged
+        self._profiles_cache = _ProfilesCache(current_mtimes, merged, sources)
+        return merged, sources
 
     @staticmethod
     def _load_profile_yaml_files(
         profiles_dir: Path,
         target: dict[str, dict[str, str]],
+        sources: dict[str, Path],
     ) -> None:
         """Load individual profile YAML files from a directory.
 
@@ -634,6 +646,7 @@ class ConfigurationManager:
                     data = yaml.safe_load(f) or {}
                 if isinstance(data, dict) and "name" in data:
                     target[data["name"]] = data
+                    sources[data["name"]] = yaml_file
             except Exception:
                 logger.warning("Skipping invalid profile %s", yaml_file)
 
