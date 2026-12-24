@@ -557,10 +557,13 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """Each profile entry has name, provider, model."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "gpt4": {"provider": "openai", "model": "gpt-4"},
-            "llama3": {"provider": "llama-server", "model": "llama3"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "gpt4": {"provider": "openai", "model": "gpt-4"},
+                "llama3": {"provider": "llama-server", "model": "llama3"},
+            },
+            dict.fromkeys(["gpt4", "llama3"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
@@ -574,9 +577,12 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """A profile dict without 'provider' key defaults to 'unknown'."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "bare": {"model": "x"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "bare": {"model": "x"},
+            },
+            dict.fromkeys(["bare"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
@@ -586,9 +592,12 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """A profile dict without 'model' key defaults to 'unknown'."""
-        mock_config_manager.get_model_profiles.return_value = {
-            "bare": {"provider": "llama-server"},
-        }
+        mock_config_manager.get_model_profiles_and_sources.return_value = (
+            {
+                "bare": {"provider": "llama-server"},
+            },
+            dict.fromkeys(["bare"], Path("p.yaml")),
+        )
 
         result = await handler.read_profiles()
 
@@ -598,7 +607,7 @@ class TestReadProfiles:
         self, handler: ResourceHandler, mock_config_manager: Any
     ) -> None:
         """No profiles → empty list."""
-        mock_config_manager.get_model_profiles.return_value = {}
+        mock_config_manager.get_model_profiles_and_sources.return_value = ({}, {})
 
         result = await handler.read_profiles()
 

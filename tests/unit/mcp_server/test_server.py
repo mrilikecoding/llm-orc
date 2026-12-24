@@ -579,8 +579,7 @@ class TestMCPServerProfileTools:
     ) -> None:
         """Update profile fails if not found."""
         _mock_config(server).get_profiles_dirs.return_value = [str(tmp_path)]
-        _mock_config(server).get_model_profiles.return_value = {}
-        _mock_config(server).get_profile_sources.return_value = {}
+        _mock_config(server).get_model_profiles_and_sources.return_value = ({}, {})
 
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(
@@ -631,8 +630,7 @@ class TestMCPServerProfileTools:
     ) -> None:
         """Delete profile fails if not found."""
         _mock_config(server).get_profiles_dirs.return_value = [str(tmp_path)]
-        _mock_config(server).get_model_profiles.return_value = {}
-        _mock_config(server).get_profile_sources.return_value = {}
+        _mock_config(server).get_model_profiles_and_sources.return_value = ({}, {})
 
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(

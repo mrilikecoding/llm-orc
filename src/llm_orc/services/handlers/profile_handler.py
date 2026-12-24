@@ -39,8 +39,7 @@ def _runtime_profiles(
     config_manager: ConfigurationManager,
 ) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:
     try:
-        profiles = config_manager.get_model_profiles()
-        return profiles, config_manager.get_profile_sources()
+        return config_manager.get_model_profiles_and_sources()
     except ValueError as e:
         raise BrokenProfileFileError(f"Cannot read the profiles: {e}") from e
 

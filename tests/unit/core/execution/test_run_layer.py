@@ -442,7 +442,9 @@ class TestWithRunLayer:
         assert "only-here" in view.get_model_profiles()
         assert "only-here" not in base.get_model_profiles()
         assert view._profiles_cache is not base._profiles_cache
-        assert view._profiles_cache_mtimes is not base._profiles_cache_mtimes
+        assert view._profiles_cache is not None
+        assert base._profiles_cache is not None
+        assert view._profiles_cache.mtimes is not base._profiles_cache.mtimes
 
     def test_a_view_over_an_empty_layer_does_not_hand_back_the_base_cache(
         self, tmp_path: Path, base: ConfigurationManager
