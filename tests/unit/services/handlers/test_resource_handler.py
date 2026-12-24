@@ -18,7 +18,7 @@ from llm_orc.services.handlers.resource_handler import ResourceHandler
 def mock_config_manager() -> Any:
     config = MagicMock()
     config.get_ensembles_dirs.return_value = []
-    config.get_model_profiles.return_value = {}
+    config.get_model_profiles_and_sources.return_value = ({}, {})
     config.global_config_dir = "/fake/.llm-orc"
     config.local_config_dir = None
     return config
@@ -604,11 +604,9 @@ class TestReadProfiles:
         assert result[0]["model"] == "unknown"
 
     async def test_empty_profiles_returns_empty_list(
-        self, handler: ResourceHandler, mock_config_manager: Any
+        self, handler: ResourceHandler
     ) -> None:
         """No profiles → empty list."""
-        mock_config_manager.get_model_profiles_and_sources.return_value = ({}, {})
-
         result = await handler.read_profiles()
 
         assert result == []
