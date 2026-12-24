@@ -7,7 +7,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import BaseModel, ConfigDict, create_model
+from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 from pydantic.fields import FieldInfo
 from starlette.routing import compile_path
 
@@ -98,7 +98,10 @@ def _endpoint(
     operation: Operation, route: Route, service: Callable[[], OrchestraService]
 ) -> Callable[..., Awaitable[Any]]:
     async def endpoint(**values: Any) -> Any:
-        arguments = _arguments(operation, route, values)
+        try:
+            arguments = operation.check(_arguments(operation, route, values))
+        except ValidationError as e:
+            raise RequestValidationError(e.errors()) from e
         result = await crud_result(operation.handler(service(), arguments))
         return result[route.returns] if route.returns else result
 
@@ -108,9 +111,10 @@ def _endpoint(
 def _arguments(
     operation: Operation, route: Route, values: dict[str, Any]
 ) -> dict[str, Any]:
-    """The handler's arguments. A null in the body was not sent."""
-    body = values.pop("body", None)
-    arguments = values if body is None else values | body.model_dump(exclude_none=True)
+    """What the caller sent. A null in the body was not sent."""
+    arguments = values
+    if body := values.pop("body", None):
+        arguments |= body.model_dump(exclude_none=True, exclude_unset=True)
     if route.flatten:
         names = _settings(operation.input.model_fields[route.flatten]).keys()
         arguments[route.flatten] = {

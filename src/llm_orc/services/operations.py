@@ -26,6 +26,11 @@ class Operation:
     input: type[BaseModel]
     handler: Callable[[OrchestraService, dict[str, Any]], Awaitable[dict[str, Any]]]
 
+    def check(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """The handler's arguments, or pydantic's ``ValidationError``. Both
+        doors come through here, so ``input``'s rules are the same on each."""
+        return self.input.model_validate(arguments).model_dump()
+
 
 def parameter(name: str, field: FieldInfo) -> Parameter:
     """A signature parameter for ``field``.

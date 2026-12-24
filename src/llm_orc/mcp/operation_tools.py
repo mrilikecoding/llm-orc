@@ -25,9 +25,7 @@ class OperationMCP(FastMCP):
         """Register one operation. ``service`` is called on every call."""
 
         async def tool(**arguments: Any) -> dict[str, Any]:
-            checked = operation.input.model_validate(arguments)
-            sent = checked.model_dump(exclude_unset=True)
-            return await operation.handler(service(), sent)
+            return await operation.handler(service(), operation.check(arguments))
 
         fields = operation.input.model_fields
         parameters = [parameter(name, field) for name, field in fields.items()]
