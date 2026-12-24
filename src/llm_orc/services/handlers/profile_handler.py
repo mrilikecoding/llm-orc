@@ -30,8 +30,8 @@ def _check_flat(name: str) -> None:
         )
 
 
-# A file the server cannot read raises RuntimeError: a ValueError would blame
-# the caller.
+# A ValueError from reading a profile file becomes a RuntimeError: left alone,
+# it would blame the caller.
 def _runtime_profiles(
     config_manager: ConfigurationManager,
 ) -> tuple[dict[str, dict[str, str]], dict[str, Path]]:

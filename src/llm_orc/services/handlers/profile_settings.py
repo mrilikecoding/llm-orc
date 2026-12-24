@@ -1,4 +1,5 @@
-"""The settings a model profile can hold."""
+"""The model profile settings offered to callers. A profile file may hold
+others."""
 
 from pydantic import BaseModel, Field
 
@@ -8,7 +9,8 @@ MODEL_DESCRIPTION = "Model identifier"
 
 class ProfileSettings(BaseModel):
     """A field declared here is offered on create and update and written to
-    the profile's file."""
+    the profile's file. A new field must be optional, with a plain default (no
+    factory) that its own rules accept."""
 
     provider: str | None = Field(None, description=PROVIDER_DESCRIPTION)
     model: str | None = Field(None, description=MODEL_DESCRIPTION)

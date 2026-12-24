@@ -238,7 +238,7 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 | `update_profile` | Update existing profile (`scope` selects which copy) |
 | `delete_profile` | Delete profile (requires confirmation) (`scope` selects which copy) |
 
-The four profile tools refuse an argument they do not declare, or one in the wrong place. The exception is `changes` on `update_profile`, which checks the type of the declared settings, refuses the call's own fields and writes any other key as given. `update_profile` and `delete_profile` act on the file `<name>.yaml`; for a listed profile without one (a `config.yaml` entry, or a file of another name) they refuse and say where it is defined.
+The four profile tools refuse an argument they do not declare, or one in the wrong place. The exception is `changes` on `update_profile`, which checks the type of the declared settings, refuses the call's own fields and writes any other key as given, and a null as null. The REST update has no `changes`: its body takes `scope` and the declared settings, refuses any other key and ignores a null. `update_profile` and `delete_profile` act on the file `<name>.yaml`; for a listed profile without one (a `config.yaml` entry, or a file of another name) they refuse and say where it is defined.
 
 **Script Management**
 | Tool | Description |

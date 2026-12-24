@@ -27,13 +27,12 @@ class Operation:
     handler: Callable[[OrchestraService, dict[str, Any]], Awaitable[dict[str, Any]]]
 
     def check(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """The handler's arguments, or pydantic's ``ValidationError``. Both
-        doors come through here, so ``input``'s rules are the same on each."""
+        """``arguments`` validated by ``input``, as a dict. Raises pydantic's
+        ``ValidationError`` when ``input`` refuses them."""
         return self.input.model_validate(arguments).model_dump()
 
 
 def parameter(name: str, field: FieldInfo) -> Parameter:
-    """A signature parameter for ``field``."""
     default = Parameter.empty if field.is_required() else field.default
     # Typed Any: the annotation is a value here, which mypy cannot read as a type.
     annotated: Any = Annotated
