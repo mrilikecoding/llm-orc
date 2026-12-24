@@ -13,6 +13,7 @@ from tests.unit.web.test_api_profile_operations import (
     _NEW,
     _break_config,
     _client,
+    _Mcp,
     _profile_files,
     _write_config_profile,
     _write_profile,
@@ -212,3 +213,58 @@ def test_an_invalid_scope_is_a_422(
 
     assert response.status_code == 422, response.text
     assert _profile_files(project) == before
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        pytest.param("DELETE", "/api/profiles/p?confirm=true", None, id="confirm"),
+        pytest.param("PUT", "/api/profiles/p?name=q", _CHANGE, id="name-in-query"),
+        pytest.param("DELETE", "/api/profiles/p", {}, id="delete-body"),
+        pytest.param("GET", "/api/profiles", {"provider": "x"}, id="list-body"),
+    ],
+)
+def test_nothing_is_taken_where_the_route_does_not_take_it(
+    method: str, url: str, body: dict[str, Any] | None, project: Path
+) -> None:
+    _write_profile(project / ".llm-orc" / "profiles", "p")
+
+    with _client() as client:
+        before = _profile_files(project)
+        response = client.request(method, url, json=body)
+
+    assert response.status_code == 422, response.text
+    assert _profile_files(project) == before
+
+
+def test_a_number_sent_as_text_is_written_as_a_number(project: Path) -> None:
+    profiles = project / ".llm-orc" / "profiles"
+    _write_profile(profiles, "p")
+
+    with _client() as client:
+        rest = client.put("/api/profiles/p", json={"max_tokens": "7"})
+        tool = _Mcp(client).call(
+            "update_profile", {"name": "p", "changes": {"timeout_seconds": "5"}}
+        )
+
+    assert rest.status_code == 200, rest.text
+    assert tool.get("isError") is not True, tool
+    stored = _stored(profiles, "p")
+    assert (stored["max_tokens"], stored["timeout_seconds"]) == (7, 5)
+
+
+def test_a_refused_argument_is_named(project: Path) -> None:
+    with _client() as client:
+        result = _Mcp(client).call("list_profiles", {"provder": "x"})
+
+    assert result.get("isError") is True, result
+    assert "provder" in result["content"][0]["text"]
+
+
+def test_a_tool_outside_the_table_still_ignores_an_unknown_argument(
+    project: Path,
+) -> None:
+    with _client() as client:
+        result = _Mcp(client).call("list_scripts", {"provder": "x"})
+
+    assert result.get("isError") is not True, result
