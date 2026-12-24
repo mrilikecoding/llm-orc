@@ -20,8 +20,7 @@ from fastapi.testclient import TestClient
 import llm_orc.web.api as web_api
 from llm_orc.core.config.config_manager import resolve_global_config_dir
 from llm_orc.web.server import create_app
-
-_ACCEPT_HEADERS = {"Accept": "application/json, text/event-stream"}
+from tests.unit.web.test_api_mcp import _ACCEPT_HEADERS, _initialize, _parse_rpc_body
 
 
 @pytest.fixture
@@ -42,36 +41,16 @@ class _Mcp:
 
     def __init__(self, client: TestClient) -> None:
         self._client = client
-        self._headers = dict(_ACCEPT_HEADERS)
-        response = self._post(
-            {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-03-26",
-                    "capabilities": {},
-                    "clientInfo": {"name": "test-client", "version": "0.1"},
-                },
-            }
-        )
-        assert response.status_code == 200, response.text
-        self._headers["mcp-session-id"] = response.headers["mcp-session-id"]
-        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
-
-    def _post(self, message: dict[str, Any]) -> Any:
-        return self._client.post("/mcp", headers=self._headers, json=message)
+        _, session_id = _initialize(client)
+        self._headers = {**_ACCEPT_HEADERS, "mcp-session-id": session_id}
 
     def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
-        response = self._post(
-            {"jsonrpc": "2.0", "id": 2, "method": method, "params": params}
+        response = self._client.post(
+            "/mcp",
+            headers=self._headers,
+            json={"jsonrpc": "2.0", "id": 2, "method": method, "params": params},
         )
-        if "text/event-stream" not in response.headers.get("content-type", ""):
-            return dict(response.json()["result"])
-        data = next(
-            line for line in response.text.splitlines() if line.startswith("data:")
-        )
-        return dict(json.loads(data[len("data:") :])["result"])
+        return dict(_parse_rpc_body(response)["result"])
 
     def call(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return self._request("tools/call", {"name": tool, "arguments": arguments})
