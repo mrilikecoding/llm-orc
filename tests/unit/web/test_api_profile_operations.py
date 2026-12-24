@@ -2,7 +2,7 @@
 
 Every test goes through the served app with the real OrchestraService, and
 asserts on status codes, answers and files on disk. MCP calls go through the
-/mcp route, so the published schema applies to them.
+/mcp route, so the tool checks their arguments as it does for a client.
 """
 
 from __future__ import annotations
