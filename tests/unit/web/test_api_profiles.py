@@ -12,10 +12,16 @@ class TestProfilesAPI:
         """Test that GET /api/profiles returns a list."""
         with patch("llm_orc.web.api.profiles.get_orchestra_service") as mock_get_svc:
             mock_service = MagicMock()
-            mock_service.read_profiles = AsyncMock(
-                return_value=[
-                    {"name": "default", "provider": "llama-server", "model": "llama3"}
-                ]
+            mock_service.list_profiles_tool = AsyncMock(
+                return_value={
+                    "profiles": [
+                        {
+                            "name": "default",
+                            "provider": "llama-server",
+                            "model": "llama3",
+                        }
+                    ]
+                }
             )
             mock_get_svc.return_value = mock_service
 

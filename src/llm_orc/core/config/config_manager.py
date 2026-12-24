@@ -79,6 +79,8 @@ class ConfigurationManager:
         # Profile cache
         self._profiles_cache: dict[str, dict[str, str]] | None = None
         self._profiles_cache_mtimes: dict[str, float] = {}
+        # Kept beside the cache: a run receives the profile dicts themselves.
+        self._profile_sources: dict[str, Path] = {}
 
         if provision:
             self.provision()
@@ -100,6 +102,7 @@ class ConfigurationManager:
         view._run_layer_dir = run_dir
         view._profiles_cache = None
         view._profiles_cache_mtimes = {}
+        view._profile_sources = {}
         return view
 
     def provision(self) -> None:
@@ -599,22 +602,32 @@ class ConfigurationManager:
             return self._profiles_cache
 
         merged: dict[str, dict[str, str]] = {}
+        sources: dict[str, Path] = {}
         for tier in self._profile_tiers():
             config_file = tier / "config.yaml"
             if config_file.exists():
                 with open(config_file) as f:
                     data = yaml.safe_load(f) or {}
-                merged.update(data.get("model_profiles") or {})
-            self._load_profile_yaml_files(tier / "profiles", merged)
+                entries = data.get("model_profiles") or {}
+                merged.update(entries)
+                sources.update(dict.fromkeys(entries, config_file))
+            self._load_profile_yaml_files(tier / "profiles", merged, sources)
 
         self._profiles_cache = merged
         self._profiles_cache_mtimes = current_mtimes
+        self._profile_sources = sources
         return merged
+
+    def get_profile_sources(self) -> dict[str, Path]:
+        """The file each of ``get_model_profiles``'s profiles came from."""
+        self.get_model_profiles()
+        return self._profile_sources
 
     @staticmethod
     def _load_profile_yaml_files(
         profiles_dir: Path,
         target: dict[str, dict[str, str]],
+        sources: dict[str, Path],
     ) -> None:
         """Load individual profile YAML files from a directory.
 
@@ -634,6 +647,7 @@ class ConfigurationManager:
                     data = yaml.safe_load(f) or {}
                 if isinstance(data, dict) and "name" in data:
                     target[data["name"]] = data
+                    sources[data["name"]] = yaml_file
             except Exception:
                 logger.warning("Skipping invalid profile %s", yaml_file)
 

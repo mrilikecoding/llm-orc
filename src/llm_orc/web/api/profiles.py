@@ -26,10 +26,11 @@ class CreateProfileRequest(BaseModel):
 
 
 @router.get("")
-async def list_profiles() -> list[dict[str, Any]]:
+async def list_profiles(provider: str | None = None) -> list[dict[str, Any]]:
     """List all configured model profiles."""
     service = get_orchestra_service()
-    return await service.read_profiles()
+    result = await service.list_profiles_tool({"provider": provider})
+    return list(result["profiles"])
 
 
 @router.post("")

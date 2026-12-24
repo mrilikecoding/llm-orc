@@ -511,12 +511,12 @@ class TestMCPServerProfileTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """List profiles finds YAML profile files."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "test-profile.yaml").write_text(
-            "name: test-profile\nprovider: llama-server\nmodel: llama2"
-        )
-        _mock_config(server).get_profiles_dirs.return_value = [str(profiles_dir)]
+        _mock_config(server).get_model_profiles.return_value = {
+            "test-profile": {"provider": "llama-server", "model": "llama2"},
+        }
+        _mock_config(server).get_profile_sources.return_value = {
+            "test-profile": tmp_path / "test-profile.yaml",
+        }
 
         result = await server.call_tool("list_profiles", {})
 
@@ -529,15 +529,14 @@ class TestMCPServerProfileTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """List profiles filters by provider."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "ollama-profile.yaml").write_text(
-            "name: ollama-profile\nprovider: llama-server\nmodel: llama2"
-        )
-        (profiles_dir / "anthropic-profile.yaml").write_text(
-            "name: anthropic-profile\nprovider: anthropic\nmodel: claude-3"
-        )
-        _mock_config(server).get_profiles_dirs.return_value = [str(profiles_dir)]
+        _mock_config(server).get_model_profiles.return_value = {
+            "ollama-profile": {"provider": "llama-server", "model": "llama2"},
+            "anthropic-profile": {"provider": "anthropic", "model": "claude-3"},
+        }
+        _mock_config(server).get_profile_sources.return_value = {
+            "ollama-profile": tmp_path / "ollama-profile.yaml",
+            "anthropic-profile": tmp_path / "anthropic-profile.yaml",
+        }
 
         result = await server.call_tool("list_profiles", {"provider": "llama-server"})
 

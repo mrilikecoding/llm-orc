@@ -65,15 +65,14 @@ class TestListProfiles:
         self, mock_config: Any, tmp_path: Path
     ) -> None:
         """Profiles not matching provider filter are excluded."""
-        profiles_dir = tmp_path / "profiles"
-        profiles_dir.mkdir()
-        (profiles_dir / "a.yaml").write_text(
-            yaml.safe_dump({"name": "a", "provider": "llama-server", "model": "llama3"})
-        )
-        (profiles_dir / "b.yaml").write_text(
-            yaml.safe_dump({"name": "b", "provider": "anthropic", "model": "claude"})
-        )
-        mock_config.get_profiles_dirs.return_value = [str(profiles_dir)]
+        mock_config.get_model_profiles.return_value = {
+            "a": {"name": "a", "provider": "llama-server", "model": "llama3"},
+            "b": {"name": "b", "provider": "anthropic", "model": "claude"},
+        }
+        mock_config.get_profile_sources.return_value = {
+            "a": tmp_path / "a.yaml",
+            "b": tmp_path / "b.yaml",
+        }
         handler = _handler(mock_config)
 
         result = await handler.list_profiles({"provider": "llama-server"})

@@ -25,6 +25,24 @@ def _check_flat(name: str) -> None:
         )
 
 
+def profile_rows(
+    config_manager: ConfigurationManager, provider: str | None = None
+) -> list[dict[str, Any]]:
+    """The profiles a run can use, each with the file it came from."""
+    profiles = config_manager.get_model_profiles()
+    sources = config_manager.get_profile_sources()
+    return [
+        {
+            "name": name,
+            "provider": profile.get("provider", "unknown"),
+            "model": profile.get("model", "unknown"),
+            "path": str(sources[name]),
+        }
+        for name, profile in profiles.items()
+        if not provider or profile.get("provider", "unknown") == provider
+    ]
+
+
 class ProfileHandler:
     """Manages model profile CRUD operations."""
 
@@ -46,37 +64,8 @@ class ProfileHandler:
 
     async def list_profiles(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """List model profiles."""
-        provider_filter = arguments.get("provider")
-        profiles: list[dict[str, Any]] = []
-
-        profiles_dirs = self._config_manager.get_profiles_dirs()
-
-        for dir_path in profiles_dirs:
-            profiles_dir = Path(dir_path)
-            if not profiles_dir.exists():
-                continue
-
-            for yaml_file in profiles_dir.glob("*.yaml"):
-                try:
-                    content = yaml_file.read_text()
-                    data = yaml.safe_load(content) or {}
-                    profile_provider = data.get("provider", "")
-
-                    if provider_filter and profile_provider != provider_filter:
-                        continue
-
-                    profiles.append(
-                        {
-                            "name": data.get("name", yaml_file.stem),
-                            "provider": profile_provider,
-                            "model": data.get("model", ""),
-                            "path": str(yaml_file),
-                        }
-                    )
-                except Exception:
-                    continue
-
-        return {"profiles": profiles}
+        rows = profile_rows(self._config_manager, arguments.get("provider"))
+        return {"profiles": rows}
 
     def get_local_profiles_dir(self) -> Path:
         """The project's profiles directory for writing.
