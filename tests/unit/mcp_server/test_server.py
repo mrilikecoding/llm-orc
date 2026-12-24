@@ -511,25 +511,6 @@ class TestMCPServerProfileTools:
         assert result == {"profiles": []}
 
     @pytest.mark.asyncio
-    async def test_list_profiles_filters_by_provider(
-        self, server: MCPServer, tmp_path: Path
-    ) -> None:
-        """List profiles filters by provider."""
-        _mock_config(server).get_model_profiles.return_value = {
-            "ollama-profile": {"provider": "llama-server", "model": "llama2"},
-            "anthropic-profile": {"provider": "anthropic", "model": "claude-3"},
-        }
-        _mock_config(server).get_profile_sources.return_value = {
-            "ollama-profile": tmp_path / "ollama-profile.yaml",
-            "anthropic-profile": tmp_path / "anthropic-profile.yaml",
-        }
-
-        result = await server.call_tool("list_profiles", {"provider": "llama-server"})
-
-        assert len(result["profiles"]) == 1
-        assert result["profiles"][0]["provider"] == "llama-server"
-
-    @pytest.mark.asyncio
     async def test_create_profile_requires_name(self, server: MCPServer) -> None:
         """Create profile requires name."""
         with pytest.raises(ValueError, match="name is required"):

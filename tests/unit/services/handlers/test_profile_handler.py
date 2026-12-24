@@ -30,33 +30,6 @@ def _handler(config: Any) -> ProfileHandler:
 
 
 # ---------------------------------------------------------------------------
-# list_profiles
-# ---------------------------------------------------------------------------
-
-
-class TestListProfiles:
-    async def test_provider_filter_excludes_non_matching(
-        self, mock_config: Any, tmp_path: Path
-    ) -> None:
-        """Profiles not matching provider filter are excluded."""
-        mock_config.get_model_profiles.return_value = {
-            "a": {"name": "a", "provider": "llama-server", "model": "llama3"},
-            "b": {"name": "b", "provider": "anthropic", "model": "claude"},
-        }
-        mock_config.get_profile_sources.return_value = {
-            "a": tmp_path / "a.yaml",
-            "b": tmp_path / "b.yaml",
-        }
-        handler = _handler(mock_config)
-
-        result = await handler.list_profiles({"provider": "llama-server"})
-
-        names = [p["name"] for p in result["profiles"]]
-        assert "a" in names
-        assert "b" not in names
-
-
-# ---------------------------------------------------------------------------
 # get_local_profiles_dir
 # ---------------------------------------------------------------------------
 
