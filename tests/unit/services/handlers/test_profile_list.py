@@ -167,3 +167,47 @@ async def test_a_run_layers_profiles_stay_out_of_the_shared_list(
 
     assert await _paths(view) == {"p": str(own)}
     assert await _paths(handler) == {"p": str(shared)}
+
+
+async def test_a_list_looks_at_the_files_once(
+    handler: ProfileHandler, profiles: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Twice would double the stats and could pair the profiles of one look
+    with the paths of another."""
+    _write(profiles / "p.yaml", "name: p\nmodel: m\n")
+    looks: list[None] = []
+    manager = handler.config_manager
+    look = manager._get_profile_file_mtimes
+
+    def counting() -> dict[str, float]:
+        looks.append(None)
+        return look()
+
+    monkeypatch.setattr(manager, "_get_profile_file_mtimes", counting)
+
+    await _rows(handler)
+
+    assert len(looks) == 1
+
+
+@pytest.mark.parametrize("files", [3, 30])
+@pytest.mark.parametrize(
+    ("operation", "arguments", "reads"),
+    [("update_profile", {"changes": {}}, 2), ("delete_profile", {"confirm": True}, 0)],
+)
+async def test_a_change_to_a_file_reads_no_other_profile(
+    operation: str,
+    arguments: dict[str, Any],
+    reads: int,
+    files: int,
+    handler: ProfileHandler,
+    profiles: Path,
+    opened: list[Path],
+) -> None:
+    for i in range(files):
+        _write(profiles / f"p{i}.yaml", f"name: p{i}\nmodel: m\n")
+    opened.clear()
+
+    await getattr(handler, operation)({"name": "p0", **arguments})
+
+    assert opened == [profiles / "p0.yaml"] * reads
