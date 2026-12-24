@@ -229,6 +229,8 @@ def test_a_field_unknown_or_in_the_wrong_place_is_refused_and_changes_nothing(
             assert body is not None
             result = mcp.call(url, body)
             assert result.get("isError") is True, result
+            misspelled = "provder" if url == "list_profiles" else "scpoe"
+            assert misspelled in result["content"][0]["text"]
         else:
             response = client.request(method, url, json=body)
             assert response.status_code == 422, response.text
@@ -467,9 +469,6 @@ _REFUSALS = {
         "PUT", "/api/profiles/p", 500, _CHANGE, setup="impossible-date"
     ),
     "file-a-list": _Refusal("PUT", "/api/profiles/p", 500, _CHANGE, setup="a-list"),
-    "nowhere-broken-config": _Refusal(
-        "PUT", "/api/profiles/ghost", 500, _CHANGE, setup="broken-config"
-    ),
 }
 
 
@@ -481,8 +480,6 @@ def test_a_refused_rest_call_answers_its_status_and_changes_nothing(
 
     with _client() as client:
         client.get("/health")
-        if case.setup == "broken-config":
-            _break_config(project)
         before = _profile_files(project)
         response = client.request(case.method, case.url, json=case.body)
 

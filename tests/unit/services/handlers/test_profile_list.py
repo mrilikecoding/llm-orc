@@ -192,13 +192,13 @@ async def test_a_list_looks_at_the_files_once(
 
 @pytest.mark.parametrize("files", [3, 30])
 @pytest.mark.parametrize(
-    ("operation", "arguments", "reads"),
+    ("operation", "arguments", "opens"),
     [("update_profile", {"changes": {}}, 2), ("delete_profile", {"confirm": True}, 0)],
 )
 async def test_a_change_to_a_file_reads_no_other_profile(
     operation: str,
     arguments: dict[str, Any],
-    reads: int,
+    opens: int,
     files: int,
     handler: ProfileHandler,
     profiles: Path,
@@ -210,4 +210,4 @@ async def test_a_change_to_a_file_reads_no_other_profile(
 
     await getattr(handler, operation)({"name": "p0", **arguments})
 
-    assert opened == [profiles / "p0.yaml"] * reads
+    assert opened == [profiles / "p0.yaml"] * opens

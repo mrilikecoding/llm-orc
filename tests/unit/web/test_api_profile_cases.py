@@ -129,9 +129,11 @@ def test_a_broken_config_behind_an_unknown_name_is_a_500(
 
     with _client() as client:
         damage(project)
+        before = _profile_files(project)
         response = client.request(method, "/api/profiles/ghost", json=body)
 
     assert response.status_code == 500, response.text
+    assert _profile_files(project) == before
 
 
 def _stored(directory: Path, name: str) -> dict[str, Any]:
@@ -278,14 +280,6 @@ def test_mcp_changes_refuse_the_operations_own_fields(
     message = result["content"][0]["text"]
     assert f"beside changes, not inside it: {field}" in message
     assert _profile_files(project) == before
-
-
-def test_a_refused_argument_is_named(project: Path) -> None:
-    with _client() as client:
-        result = _Mcp(client).call("list_profiles", {"provder": "x"})
-
-    assert result.get("isError") is True, result
-    assert "provder" in result["content"][0]["text"]
 
 
 def test_a_tool_outside_the_table_still_ignores_an_unknown_argument(
