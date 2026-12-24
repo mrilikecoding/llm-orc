@@ -238,7 +238,7 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 | `update_profile` | Update existing profile (`scope` selects which copy) |
 | `delete_profile` | Delete profile (requires confirmation) (`scope` selects which copy) |
 
-The four profile tools refuse an argument they do not declare. The exception is `changes` on `update_profile`, which refuses the call's own fields and writes any other key as given. `update_profile` and `delete_profile` act on the file `<name>.yaml`; for a listed profile without one (a `config.yaml` entry, or a file of another name) they refuse and say where it is defined.
+The four profile tools refuse an argument they do not declare, or one in the wrong place. The exception is `changes` on `update_profile`, which checks the type of the declared settings, refuses the call's own fields and writes any other key as given. `update_profile` and `delete_profile` act on the file `<name>.yaml`; for a listed profile without one (a `config.yaml` entry, or a file of another name) they refuse and say where it is defined.
 
 **Script Management**
 | Tool | Description |
@@ -249,7 +249,7 @@ The four profile tools refuse an argument they do not declare. The exception is 
 | `create_script` | Create new primitive script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
 | `delete_script` | Delete script (requires confirmation) (`scope` selects which copy) |
 
-Reads merge project, library and global (profile reads leave the library out); writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
+Reads merge project, library and global (for profiles, `list_profiles`, `/api/profiles`, `llm-orc://profiles` and runs leave the library out; `validate_ensemble` and promotion still read it); writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
 
 **Library Operations**
 | Tool | Description |

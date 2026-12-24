@@ -234,7 +234,7 @@ LLM Orchestra implements a Model Context Protocol (MCP) server using the FastMCP
 
 *Profile CRUD:*
 
-These four tools and the `/api/profiles` routes are built from one table (`services/profile_operations.py`), so both take the same settings. They refuse a field they do not declare, or one in the wrong place (`changes` on `update_profile` checks the type of the declared settings, refuses the call's own fields and writes any other key as given). Over REST a request that does not fit what the call declares answers 422, and a call the service refuses answers 404 when the name is nowhere, else 400.
+These four tools and the `/api/profiles` routes are built from one table (`services/profile_operations.py`), so both take the same settings. What they refuse is listed in the [CLI reference](cli-reference.md#tools). Over REST a request that does not fit what the call declares answers 422, and a call the service refuses answers 404 when the name is nowhere, else 400.
 
 - `list_profiles` - List the profiles a run can use, each with its `path`, with optional provider filter
 - `create_profile` - Create new model profile (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`)
