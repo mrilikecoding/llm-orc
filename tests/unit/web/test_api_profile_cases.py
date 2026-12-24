@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from llm_orc.core.config.config_manager import resolve_global_config_dir
+from llm_orc.services.profile_operations import UpdateProfileInput
 from tests.unit.web.test_api_profile_operations import (
     _NEW,
     _break_config,
@@ -251,6 +252,24 @@ def test_a_number_sent_as_text_is_written_as_a_number(project: Path) -> None:
     assert tool.get("isError") is not True, tool
     stored = _stored(profiles, "p")
     assert (stored["max_tokens"], stored["timeout_seconds"]) == (7, 5)
+
+
+@pytest.mark.parametrize("field", list(UpdateProfileInput.model_fields))
+def test_mcp_changes_refuse_the_operations_own_fields(
+    field: str, project: Path
+) -> None:
+    _write_profile(project / ".llm-orc" / "profiles", "p")
+
+    with _client() as client:
+        before = _profile_files(project)
+        result = _Mcp(client).call(
+            "update_profile", {"name": "p", "changes": {field: "global"}}
+        )
+
+    assert result.get("isError") is True, result
+    message = result["content"][0]["text"]
+    assert f"beside changes, not inside it: {field}" in message
+    assert _profile_files(project) == before
 
 
 def test_a_refused_argument_is_named(project: Path) -> None:
