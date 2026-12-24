@@ -1,4 +1,4 @@
-"""Refused profile calls over REST, and the server faults that are not."""
+"""The profile calls' input classes that the operation tests leave out."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
+from llm_orc.core.config.config_manager import resolve_global_config_dir
 from tests.unit.web.test_api_profile_operations import (
     _NEW,
     _break_config,
@@ -120,3 +122,93 @@ def test_a_broken_config_behind_an_unknown_name_is_a_500(
         response = client.request(method, "/api/profiles/ghost", json=body)
 
     assert response.status_code == 500, response.text
+
+
+def _stored(directory: Path, name: str) -> dict[str, Any]:
+    return dict(yaml.safe_load((directory / f"{name}.yaml").read_text()))
+
+
+@pytest.mark.parametrize(
+    ("sent", "written"),
+    [
+        pytest.param({}, {}, id="absent"),
+        pytest.param(
+            {
+                "system_prompt": None,
+                "timeout_seconds": None,
+                "temperature": None,
+                "max_tokens": None,
+            },
+            {},
+            id="null",
+        ),
+        pytest.param({"max_tokens": 0}, {"max_tokens": 0}, id="zero-max-tokens"),
+    ],
+)
+def test_what_create_writes_for_an_unset_setting(
+    sent: dict[str, Any], written: dict[str, Any], project: Path
+) -> None:
+    with _client() as client:
+        response = client.post("/api/profiles", json={**_NEW, **sent})
+
+    assert response.status_code == 200, response.text
+    assert _stored(project / ".llm-orc" / "profiles", "fresh") == {**_NEW, **written}
+
+
+@pytest.mark.parametrize(
+    ("changes", "written"),
+    [
+        pytest.param({}, {}, id="empty-body"),
+        pytest.param(
+            {"system_prompt": "", "timeout_seconds": 0},
+            {"system_prompt": "", "timeout_seconds": 0},
+            id="empty-and-zero",
+        ),
+        pytest.param(
+            {"temperature": 0, "max_tokens": 0},
+            {"temperature": 0, "max_tokens": 0},
+            id="zero",
+        ),
+    ],
+)
+def test_what_update_writes_over_rest(
+    changes: dict[str, Any], written: dict[str, Any], project: Path
+) -> None:
+    profiles = project / ".llm-orc" / "profiles"
+    _write_profile(profiles, "fresh")
+
+    with _client() as client:
+        response = client.put("/api/profiles/fresh", json=changes)
+
+    assert response.status_code == 200, response.text
+    assert _stored(profiles, "fresh") == {**_NEW, **written}
+
+
+def test_the_global_scope_writes_to_the_global_directory(project: Path) -> None:
+    with _client() as client:
+        response = client.post("/api/profiles", json={**_NEW, "scope": "global"})
+
+    assert response.status_code == 200, response.text
+    assert _stored(resolve_global_config_dir() / "profiles", "fresh") == _NEW
+    assert not (project / ".llm-orc" / "profiles" / "fresh.yaml").exists()
+
+
+@pytest.mark.parametrize(
+    ("method", "url", "body"),
+    [
+        pytest.param("POST", "/api/profiles", {**_NEW, "scope": "x"}, id="create"),
+        pytest.param("PUT", "/api/profiles/p", {"scope": "x"}, id="update"),
+        pytest.param("DELETE", "/api/profiles/p?scope=x", None, id="delete"),
+    ],
+)
+def test_an_invalid_scope_is_a_422(
+    method: str, url: str, body: dict[str, Any] | None, project: Path
+) -> None:
+    _write_profile(project / ".llm-orc" / "profiles", "p")
+
+    with _client() as client:
+        before = _profile_files(project)
+        response = client.request(method, url, json=body)
+
+    assert response.status_code == 422, response.text
+    assert _profile_files(project) == before
