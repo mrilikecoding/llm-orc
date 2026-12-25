@@ -174,14 +174,7 @@ class ArtifactHandler:
         """The rows of one ensemble's runs, newest first; none is an empty
         list. A damaged record's row says ``unreadable``."""
         name, run_ids = self._runs(ensemble_name)
-        rows: list[dict[str, Any]] = []
-        for run in run_ids:
-            try:
-                record = _load(self._record_path(name, run))
-            except FileNotFoundError:
-                continue
-            rows.append(_row(name, run, record))
-        return rows
+        return [_row(name, run, record) for run, record in self._records(name, run_ids)]
 
     async def read_artifact(
         self, ensemble_name: str, artifact_id: str
@@ -212,16 +205,23 @@ class ArtifactHandler:
 
     def _newest(self, ensemble_name: str) -> tuple[str, dict[str, Any]]:
         name, run_ids = self._runs(ensemble_name)
-        for run in run_ids:
-            try:
-                record = _load(self._record_path(name, run))
-            except FileNotFoundError:
-                continue
+        for run, record in self._records(name, run_ids):
             if record is not None:
                 return run, record
         if not run_ids:
             raise NotFoundInScopeError(f"No saved runs of '{name}'")
         raise ValueError(f"Every saved record of '{name}' is damaged")
+
+    def _records(
+        self, name: str, run_ids: list[str]
+    ) -> Iterator[tuple[str, dict[str, Any] | None]]:
+        """Each run that has a record, and the record, ``None`` when damaged."""
+        for run in run_ids:
+            try:
+                record = _load(self._record_path(name, run))
+            except FileNotFoundError:
+                continue
+            yield run, record
 
     def artifacts_dir(self) -> Path:
         """The artifacts directory, through the state rule."""
