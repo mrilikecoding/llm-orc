@@ -83,6 +83,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Runs of an ensemble with a `validation:` block are saved whole and open.
   They were cut short.
+- A step that runs an ensemble with a `validation:` block (`ensemble:` or
+  `dispatch:`) works. It failed. It succeeds whether or not the validation
+  passed.
 - `POST /api/artifacts/{id}/analyze`, `delete_artifact` and
   `analyze_execution` work on runs of ensembles in folders.
 - After the newest run is deleted, `artifacts show` gives the one before.
