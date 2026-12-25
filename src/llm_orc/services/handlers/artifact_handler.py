@@ -8,13 +8,26 @@ from typing import Any
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
+from llm_orc.core.execution.artifact_manager import RECORD_FILENAME, ArtifactManager
 from llm_orc.mcp.project_context import ProjectContext
-from llm_orc.services.handlers.scope import refuse_link, resolve_names_in_dir
+from llm_orc.services.handlers.scope import NotFoundInScopeError, resolve_unlinked
 
 
 def _is_real_dir(path: Path) -> bool:
     """A directory that is not a link: a walk never follows a link out."""
     return path.is_dir() and not path.is_symlink()
+
+
+def split_id(artifact_id: str) -> tuple[str, str]:
+    """A run's id at its last slash: the ensemble's name and the run.
+
+    Raises:
+        NotFoundInScopeError: when it has no slash, so names no run.
+    """
+    name, slash, run = artifact_id.rstrip("/").rpartition("/")
+    if not slash:
+        raise NotFoundInScopeError(f"Artifact not found: {artifact_id}")
+    return name, run
 
 
 class ArtifactHandler:
@@ -34,7 +47,46 @@ class ArtifactHandler:
         self._project_path = ctx.project_path
         self._config_manager = ctx.config_manager
 
-    def _get_artifacts_base(self) -> Path:
+    async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
+        """The rows of one ensemble's runs, newest first; none is an empty
+        list."""
+        rows: list[dict[str, Any]] = []
+        name, run_ids = self._runs(ensemble_name)
+        for run in run_ids:
+            try:
+                data = json.loads(self._record_path(name, run).read_text())
+                metadata = data.get("metadata", {})
+                rows.append(
+                    {
+                        "id": run,
+                        "timestamp": metadata.get("started_at"),
+                        "status": data.get("status"),
+                        "duration": metadata.get("duration"),
+                        "agent_count": metadata.get("agents_used"),
+                    }
+                )
+            except Exception:
+                continue
+        return rows
+
+    async def read_artifact(
+        self, ensemble_name: str, artifact_id: str
+    ) -> dict[str, Any]:
+        """One run's saved record.
+
+        Raises:
+            ValueError: If the name is refused or there is no such run.
+        """
+        self._folder(f"{ensemble_name}/{artifact_id}")
+        execution_file = self._record_path(ensemble_name, artifact_id)
+
+        if not execution_file.is_file():
+            raise ValueError(f"Artifact not found: {ensemble_name}/{artifact_id}")
+
+        result: dict[str, Any] = json.loads(execution_file.read_text())
+        return result
+
+    def artifacts_dir(self) -> Path:
         """The artifacts directory, through the state rule (#196)."""
         local: Path | None
         if self._config_manager is not None:
@@ -48,78 +100,24 @@ class ArtifactHandler:
             local = None
         return resolve_state_dir(local) / ARTIFACTS_DIRNAME
 
-    async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
-        """Read artifacts for an ensemble.
+    def manager(self) -> ArtifactManager:
+        """The manager of this project's artifacts directory."""
+        return ArtifactManager(artifacts_dir=self.artifacts_dir())
 
-        Args:
-            ensemble_name: Name of the ensemble.
+    def _folder(self, name: str) -> Path:
+        """The folder a caller's name or id stands for, refused when it could
+        be another."""
+        return resolve_unlinked(self.artifacts_dir(), name, label="Artifact")
 
-        Returns:
-            List of artifact metadata.
-        """
-        artifacts: list[dict[str, Any]] = []
-        artifacts_dir = resolve_names_in_dir(
-            self.get_artifacts_dir(), ensemble_name, label="Artifact"
-        )
+    def _runs(self, ensemble_name: str) -> tuple[str, list[str]]:
+        """The name without a trailing slash, and its run ids, newest first."""
+        name = ensemble_name.rstrip("/")
+        self._folder(name)
+        runs, _ = self.manager().folder_contents(name)
+        return name, sorted(runs, reverse=True)
 
-        refuse_link(artifacts_dir, "Artifact")
-        if not artifacts_dir.exists():
-            return []
-
-        for artifact_dir in artifacts_dir.iterdir():
-            if not artifact_dir.is_dir() or artifact_dir.is_symlink():
-                continue
-
-            execution_file = artifact_dir / "execution.json"
-            if not execution_file.exists():
-                continue
-
-            try:
-                artifact_data = json.loads(execution_file.read_text())
-                metadata = artifact_data.get("metadata", {})
-                artifacts.append(
-                    {
-                        "id": artifact_dir.name,
-                        "timestamp": metadata.get("started_at"),
-                        "status": artifact_data.get("status"),
-                        "duration": metadata.get("duration"),
-                        "agent_count": metadata.get("agents_used"),
-                    }
-                )
-            except Exception:
-                continue
-
-        return artifacts
-
-    async def read_artifact(
-        self, ensemble_name: str, artifact_id: str
-    ) -> dict[str, Any]:
-        """Read specific artifact.
-
-        Args:
-            ensemble_name: Name of the ensemble.
-            artifact_id: Artifact ID (timestamp directory name).
-
-        Returns:
-            Artifact data.
-
-        Raises:
-            ValueError: If artifact not found.
-        """
-        base = self.get_artifacts_dir()
-        artifact_dir = resolve_names_in_dir(
-            base, ensemble_name, artifact_id, label="Artifact"
-        )
-        refuse_link(artifact_dir.parent, "Artifact")
-        if not artifact_dir.resolve().is_relative_to(base.resolve()):
-            raise ValueError("Artifact name is not allowed: it is a link out")
-        execution_file = artifact_dir / "execution.json"
-
-        if not execution_file.exists():
-            raise ValueError(f"Artifact not found: {ensemble_name}/{artifact_id}")
-
-        result: dict[str, Any] = json.loads(execution_file.read_text())
-        return result
+    def _record_path(self, ensemble_name: str, run: str) -> Path:
+        return self.artifacts_dir() / ensemble_name / run / RECORD_FILENAME
 
     async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Analyze an execution artifact.
@@ -185,21 +183,10 @@ class ArtifactHandler:
         if not confirm:
             raise ValueError("Confirmation required to delete artifact")
 
-        parts = artifact_id.split("/")
-        if len(parts) != 2:
-            raise ValueError("Invalid artifact_id format (expected ensemble/timestamp)")
-
-        ensemble_name, timestamp = parts
-
-        artifacts_base = self._get_artifacts_base()
-        artifact_dir = resolve_names_in_dir(
-            artifacts_base, ensemble_name, timestamp, label="Artifact"
-        )
-
-        refuse_link(artifact_dir.parent, "Artifact")
-        refuse_link(artifact_dir, "Artifact")
-        if not artifact_dir.exists():
-            raise ValueError(f"Artifact '{artifact_id}' not found")
+        ensemble_name, run = split_id(artifact_id)
+        artifact_dir = self._folder(f"{ensemble_name}/{run}")
+        if not self.manager().is_run(f"{ensemble_name}/{run}"):
+            raise NotFoundInScopeError(f"Artifact '{artifact_id}' not found")
 
         shutil.rmtree(artifact_dir)
 
@@ -211,7 +198,7 @@ class ArtifactHandler:
         older_than_days = arguments.get("older_than_days", 30)
         dry_run = arguments.get("dry_run", True)
 
-        artifacts_base = self._get_artifacts_base()
+        artifacts_base = self.artifacts_dir()
         cutoff_time = time.time() - (older_than_days * 24 * 60 * 60)
 
         ensemble_dirs = self._get_ensemble_artifact_dirs(artifacts_base, ensemble_name)
@@ -238,11 +225,7 @@ class ArtifactHandler:
     ) -> list[Path]:
         """Get list of ensemble artifact directories to check."""
         if ensemble_name:
-            named = resolve_names_in_dir(
-                artifacts_base, ensemble_name, label="Artifact"
-            )
-            refuse_link(named, "Artifact")
-            return [named]
+            return [self._folder(ensemble_name.rstrip("/"))]
         if artifacts_base.exists():
             return [d for d in artifacts_base.iterdir() if _is_real_dir(d)]
         return []

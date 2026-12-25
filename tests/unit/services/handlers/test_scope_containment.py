@@ -266,6 +266,7 @@ class TestArtifactNamesStayInArtifacts:
         monkeypatch.setenv("LLM_ORC_STATE_DIR", str(tmp_path / "state"))
         artifacts = tmp_path / "state" / "artifacts"
         (artifacts / "ens" / "20250101-000000").mkdir(parents=True)
+        (artifacts / "ens" / "20250101-000000" / "execution.json").write_text("{}")
         victim = tmp_path / "state" / "victim"
         (victim / "20250101-000000").mkdir(parents=True)
         (victim / "20250101-000000" / "execution.json").write_text(

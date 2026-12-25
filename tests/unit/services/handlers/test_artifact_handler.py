@@ -47,7 +47,7 @@ class TestReadArtifact:
         payload: dict[str, Any] = {"status": "success", "results": {}}
         (artifact_dir / "execution.json").write_text(json.dumps(payload))
 
-        handler.get_artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
+        handler.artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
         result = await handler.read_artifact("my-ens", "20240101T000000")
         assert result["status"] == "success"
 
@@ -55,31 +55,19 @@ class TestReadArtifact:
         self, handler: ArtifactHandler, tmp_path: Path
     ) -> None:
         """Missing execution.json raises ValueError."""
-        handler.get_artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
+        handler.artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
 
         with pytest.raises(ValueError, match="Artifact not found"):
             await handler.read_artifact("ens", "no-such-id")
 
 
 # ---------------------------------------------------------------------------
-# get_artifacts_dir
+# artifacts_dir
 # ---------------------------------------------------------------------------
 
 
-class TestGetArtifactsDir:
-    """get_artifacts_dir resolves the correct artifacts directory."""
-
-    def test_returns_global_config_dir_when_named_artifacts_and_exists(
-        self, handler: ArtifactHandler, tmp_path: Path, mock_config_manager: Any
-    ) -> None:
-        """If global_config_dir is itself named 'artifacts' and exists, return it."""
-        artifacts_dir = tmp_path / "artifacts"
-        artifacts_dir.mkdir()
-        mock_config_manager.global_config_dir = str(artifacts_dir)
-
-        result = handler.get_artifacts_dir()
-
-        assert result == artifacts_dir
+class TestArtifactsDir:
+    """artifacts_dir resolves the correct artifacts directory."""
 
     def test_returns_project_artifacts_when_project_has_local_dir(
         self, handler: ArtifactHandler, tmp_path: Path, mock_config_manager: Any
@@ -90,7 +78,7 @@ class TestGetArtifactsDir:
         mock_config_manager.global_config_dir = str(tmp_path / "global")
         mock_config_manager.local_config_dir = local_dir
 
-        result = handler.get_artifacts_dir()
+        result = handler.artifacts_dir()
 
         assert result == local_dir / "artifacts"
 
@@ -106,7 +94,7 @@ class TestGetArtifactsDir:
         mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
         monkeypatch.setenv("LLM_ORC_STATE_DIR", str(tmp_path / "state"))
 
-        result = handler.get_artifacts_dir()
+        result = handler.artifacts_dir()
 
         assert result == tmp_path / "state" / "artifacts"
 
@@ -124,7 +112,7 @@ class TestGetArtifactsDir:
         empty.mkdir()
         monkeypatch.chdir(empty)
 
-        result = handler.get_artifacts_dir()
+        result = handler.artifacts_dir()
 
         assert result == tmp_path / "xdg" / "llm-orc" / "artifacts"
 
@@ -245,14 +233,14 @@ class TestArtifactsDirFollowsState:
         )
 
         expected = tmp_path / "xdg" / "llm-orc" / "artifacts"
-        assert handler.get_artifacts_dir() == expected
+        assert handler.artifacts_dir() == expected
 
     def test_project_reads_its_dot_dir(self, tmp_path: Path) -> None:
         (tmp_path / ".llm-orc").mkdir()
         handler = ArtifactHandler(
             config_manager=ConfigurationManager(project_dir=tmp_path, provision=False)
         )
-        assert handler.get_artifacts_dir() == tmp_path / ".llm-orc" / "artifacts"
+        assert handler.artifacts_dir() == tmp_path / ".llm-orc" / "artifacts"
 
 
 class TestAnalyzeExecution:

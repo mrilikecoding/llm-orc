@@ -543,7 +543,7 @@ class TestArtifactManagerMirroredDirectoryStructure:
         # Should find both ensembles
         ensemble_names = [e["name"] for e in ensembles]
         assert "legacy-ensemble" in ensemble_names
-        assert "research-ensemble" in ensemble_names
+        assert "research/ai-safety/research-ensemble" in ensemble_names
 
     def test_get_latest_results_with_relative_path(
         self, artifact_manager: ArtifactManager, temp_dir: Path
@@ -806,9 +806,9 @@ class TestArtifactManagerListEnsembles:
 
         assert len(ensembles) == 3
         found_names = [e["name"] for e in ensembles]
-        assert "deep-ensemble-1" in found_names
-        assert "deep-ensemble-2" in found_names
-        assert "shallow-ensemble" in found_names
+        assert "research/ai/nlp/transformers/deep-ensemble-1" in found_names
+        assert "creative/writing/poetry/deep-ensemble-2" in found_names
+        assert "simple/shallow-ensemble" in found_names
 
 
 class TestArtifactManagerScriptArtifacts:
@@ -878,8 +878,9 @@ class TestArtifactManagerEndToEndIntegration:
         found_ensembles = artifact_manager.list_ensembles()
         found_names = [e["name"] for e in found_ensembles]
 
-        for ensemble_name, _, _ in ensembles:
-            assert ensemble_name in found_names
+        for ensemble_name, relative_path, _ in ensembles:
+            prefix = f"{relative_path}/" if relative_path else ""
+            assert f"{prefix}{ensemble_name}" in found_names
 
         # Test get_latest_results works for both mirrored and legacy
         for ensemble_name, relative_path, expected_data in ensembles:

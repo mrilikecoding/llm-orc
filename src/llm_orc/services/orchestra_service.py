@@ -18,9 +18,7 @@ from llm_orc.core.config.ensemble_config import (
     EnsembleLoader,
     child_ensemble_search_dirs,
 )
-from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
 from llm_orc.core.config.template_provider import LibraryTemplateProvider
-from llm_orc.core.execution.artifact_manager import ArtifactManager
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.models.base import HTTPConnectionPool
@@ -66,10 +64,8 @@ class OrchestraService:
             config_manager=self.config_manager,
         )
         self.ensemble_loader = EnsembleLoader()
-        self.artifact_manager = ArtifactManager(
-            artifacts_dir=resolve_state_dir(self.config_manager.local_config_dir)
-            / ARTIFACTS_DIRNAME
-        )
+        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
+        self.artifact_manager = self._artifact_handler.manager()
         self._executor = executor
         # A caller-injected executor (tests, embedders) is returned as-is
         # forever - it bypasses ExecutorFactory entirely, so there is
@@ -86,7 +82,6 @@ class OrchestraService:
         # changes; the lookup follows the service's current manager anyway.
         self._bundle_store = BundleStore(lambda: self.config_manager.global_config_dir)
         self._help_handler = HelpHandler()
-        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._resource_handler = ResourceHandler(
             self.config_manager,
             self.ensemble_loader,
@@ -302,10 +297,8 @@ class OrchestraService:
         self._project_context = ctx
         self._project_path = ctx.project_path
         self.config_manager = ctx.config_manager
-        self.artifact_manager = ArtifactManager(
-            artifacts_dir=resolve_state_dir(self.config_manager.local_config_dir)
-            / ARTIFACTS_DIRNAME
-        )
+        self._artifact_handler.set_project_context(ctx)
+        self.artifact_manager = self._artifact_handler.manager()
         self._executor = None
         self._executor_injected = False
 
@@ -319,7 +312,6 @@ class OrchestraService:
         self._resource_handler.set_project_context(ctx)
         self._library_handler.set_project_context(ctx)
         self._script_handler.set_project_context(ctx)
-        self._artifact_handler.set_project_context(ctx)
 
         result: dict[str, Any] = {
             "status": "ok",

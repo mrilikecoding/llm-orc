@@ -683,10 +683,10 @@ class TestMCPServerArtifactTools:
     async def test_delete_artifact_validates_format(
         self, server: MCPServer, tmp_path: Path
     ) -> None:
-        """Delete artifact validates artifact_id format."""
+        """An id with no slash names no run."""
         server._artifact_handler._project_path = tmp_path
 
-        with pytest.raises(ValueError, match="Invalid artifact_id format"):
+        with pytest.raises(ValueError, match="Artifact not found: invalid"):
             await server.call_tool(
                 "delete_artifact", {"artifact_id": "invalid", "confirm": True}
             )

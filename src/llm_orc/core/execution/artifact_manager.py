@@ -2,10 +2,17 @@
 
 import datetime
 import json
+import os
+import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from llm_orc.schemas.script_agent import ScriptAgentOutput
+
+RECORD_FILENAME = "execution.json"
+# A run's folder as ``save_execution_results`` names it, a regular expression.
+RUN_TIMESTAMP = r"\d{8}-\d{6}-\d{3}"
 
 
 class ArtifactManager:
@@ -82,7 +89,7 @@ class ArtifactManager:
             ) from e
 
         # Save execution.json
-        json_file = timestamped_dir / "execution.json"
+        json_file = timestamped_dir / RECORD_FILENAME
         try:
             with json_file.open("w") as f:
                 json.dump(results, f, indent=2)
@@ -253,99 +260,56 @@ class ArtifactManager:
         latest_link.symlink_to(relative_target)
 
     def list_ensembles(self) -> list[dict[str, Any]]:
-        """List all ensembles with artifact information.
+        """Each ensemble with a saved run, by its name with its folders."""
+        ensembles = [
+            {
+                "name": name,
+                "latest_execution": max(runs),
+                "executions_count": len(runs),
+            }
+            for name, runs, _ in self.walk()
+            if runs
+        ]
+        return sorted(ensembles, key=lambda x: str(x["name"]))
 
-        Returns:
-            List of ensemble dictionaries with execution information
-        """
-        artifacts_dir = self.artifacts_dir
+    def walk(self) -> Iterator[tuple[str, list[str], list[str]]]:
+        """Each folder below the artifacts directory that can hold runs: its
+        name, then ``folder_contents``. A run's folder is not walked into."""
+        pending = [""]
+        while pending:
+            name = pending.pop()
+            runs, others = self.folder_contents(name)
+            if name:
+                yield name, runs, others
+            pending.extend(f"{name}/{other}" if name else other for other in others)
 
-        if not artifacts_dir.exists():
-            return []
+    def folder_contents(self, name: str) -> tuple[list[str], list[str]]:
+        """The run folders (those holding a record) and the other folders
+        directly in ``name``. A link is neither."""
+        runs: list[str] = []
+        others: list[str] = []
+        try:
+            with os.scandir(self.artifacts_dir / name) as entries:
+                for entry in entries:
+                    if not entry.is_dir(follow_symlinks=False):
+                        continue
+                    record = os.path.join(entry.path, RECORD_FILENAME)
+                    (runs if os.path.isfile(record) else others).append(entry.name)
+        except OSError:
+            return [], []
+        return runs, others
 
-        ensembles = self._find_ensemble_directories(artifacts_dir)
-        return sorted(ensembles, key=lambda x: x["name"])
-
-    def _find_ensemble_directories(self, artifacts_dir: Path) -> list[dict[str, Any]]:
-        """Find all ensemble directories and their execution information.
-
-        Args:
-            artifacts_dir: Base artifacts directory to search
-
-        Returns:
-            List of ensemble dictionaries with execution information
-        """
-        ensembles: list[dict[str, Any]] = []
-
-        # Recursively search for ensemble directories
-        for root_path in artifacts_dir.rglob("*"):
-            if not root_path.is_dir():
-                continue
-
-            ensemble_info = self._extract_ensemble_info(root_path)
-            if ensemble_info:
-                ensembles.append(ensemble_info)
-
-        return ensembles
-
-    def _extract_ensemble_info(self, directory: Path) -> dict[str, Any] | None:
-        """Extract ensemble information from a directory if it contains executions.
-
-        Args:
-            directory: Directory to check for ensemble executions
-
-        Returns:
-            Ensemble info dict if valid ensemble directory, None otherwise
-        """
-        execution_dirs = self._get_execution_directories(directory)
-
-        if not execution_dirs:
-            return None
-
-        return {
-            "name": directory.name,
-            "latest_execution": max(execution_dirs),
-            "executions_count": len(execution_dirs),
-        }
-
-    def _get_execution_directories(self, ensemble_dir: Path) -> list[str]:
-        """Get list of valid execution directory names from ensemble directory.
-
-        Args:
-            ensemble_dir: Ensemble directory to scan
-
-        Returns:
-            List of valid execution directory names (timestamps)
-        """
-        execution_dirs: list[str] = []
-
-        for item in ensemble_dir.iterdir():
-            if self._is_valid_execution_directory(item):
-                execution_dirs.append(item.name)
-
-        return execution_dirs
-
-    def _is_valid_execution_directory(self, path: Path) -> bool:
-        """Check if path is a valid execution directory.
-
-        Args:
-            path: Path to check
-
-        Returns:
-            True if valid execution directory, False otherwise
-        """
+    def is_run(self, run_id: str) -> bool:
+        """Whether ``run_id`` is a run's folder: one holding a record, or a
+        half-saved one, named by its timestamp with no folder in it."""
+        folder = self.artifacts_dir / run_id
+        if (folder / RECORD_FILENAME).is_file():
+            return True
         return (
-            path.is_dir()
-            and path.name != "latest"
-            and self._is_timestamp_directory(path.name)
+            re.fullmatch(RUN_TIMESTAMP, folder.name) is not None
+            and folder.is_dir()
+            and self.folder_contents(run_id) == ([], [])
         )
-
-    def _is_timestamp_directory(self, name: str) -> bool:
-        """Check if directory name looks like a timestamp (YYYYMMDD-HHMMSS-mmm)."""
-        import re
-
-        timestamp_pattern = r"^\d{8}-\d{6}-\d{3}$"
-        return bool(re.match(timestamp_pattern, name))
 
     def get_latest_results(
         self, ensemble_name: str, relative_path: str | None = None
