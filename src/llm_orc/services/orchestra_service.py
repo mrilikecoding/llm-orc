@@ -19,6 +19,7 @@ from llm_orc.core.config.ensemble_config import (
     child_ensemble_search_dirs,
 )
 from llm_orc.core.config.template_provider import LibraryTemplateProvider
+from llm_orc.core.execution.artifact_manager import RUN_TIMESTAMP
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.models.base import HTTPConnectionPool
@@ -41,6 +42,9 @@ from llm_orc.services.handlers.validation_handler import ValidationHandler
 
 if TYPE_CHECKING:
     from llm_orc.core.execution.ensemble_execution import EnsembleExecutor
+
+# A run's id, told from an ensemble's name by the timestamp it ends in.
+RUN_ID = rf".+/{RUN_TIMESTAMP}/?"
 
 
 class OrchestraService:

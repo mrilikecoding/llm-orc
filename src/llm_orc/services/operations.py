@@ -5,13 +5,12 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from inspect import Parameter, Signature
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
 
-if TYPE_CHECKING:
-    from llm_orc.services.orchestra_service import OrchestraService
+from llm_orc.services.orchestra_service import OrchestraService
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,8 @@ The routes for the artifact operations.
 from fastapi import APIRouter
 from starlette.convertors import Convertor, register_url_convertor
 
-from llm_orc.services.artifact_operations import ARTIFACT_OPERATIONS, RUN_ID
+from llm_orc.services.artifact_operations import ARTIFACT_OPERATIONS
+from llm_orc.services.orchestra_service import RUN_ID
 from llm_orc.web.api import get_orchestra_service
 from llm_orc.web.api.operation_routes import Route, add_operation_routes
 
