@@ -385,9 +385,7 @@ class TestPromotionNamesStayInTheTier:
         handler = PromotionHandler(
             config_manager=config,
             profile_handler=MagicMock(),
-            library_handler=LibraryHandler(
-                config, MagicMock(), library_dir=tmp_path / "lib"
-            ),
+            library_handler=LibraryHandler(config, library_dir=tmp_path / "lib"),
             provider_handler=provider,
             find_ensemble=lambda name: EnsembleConfig(
                 name=name, description="d", agents=[]
@@ -489,8 +487,8 @@ class TestPromotionNamesStayInTheTier:
 
 
 class TestLibraryCopyStaysInTheLibraryAndTheTier:
-    """``library_copy`` reads from the library and writes into the local
-    ensembles or scripts directory, and nowhere else."""
+    """``library_copy`` reads from the library and writes into the ensembles or
+    scripts directory of the project or the global config, and nowhere else."""
 
     @pytest.fixture
     def library(self, tmp_path: Path) -> Path:
@@ -500,7 +498,7 @@ class TestLibraryCopyStaysInTheLibraryAndTheTier:
         return lib
 
     def _handler(self, project: Path, library: Path) -> LibraryHandler:
-        return LibraryHandler(_config(project), MagicMock(), library_dir=library)
+        return LibraryHandler(_config(project), library_dir=library)
 
     async def test_source_above_the_library_is_refused(
         self, project: Path, library: Path
@@ -617,18 +615,21 @@ class TestWritesDoNotFollowALinkOutside:
 
         assert "changed" in real.read_text()
 
+    @pytest.mark.parametrize("overwrite", [False, True])
     async def test_library_copy_refuses_a_dangling_link_at_the_destination(
-        self, project: Path, tmp_path: Path
+        self, project: Path, tmp_path: Path, overwrite: bool
     ) -> None:
         library = tmp_path / "lib"
         (library / "ensembles").mkdir(parents=True)
-        (library / "ensembles" / "good.yaml").write_text(_ENSEMBLE)
+        (library / "ensembles" / "outside.yaml").write_text(_ENSEMBLE)
         outside = project / "elsewhere.yaml"
-        (project / ".llm-orc" / "ensembles" / "good.yaml").symlink_to(outside)
-        handler = LibraryHandler(_config(project), MagicMock(), library_dir=library)
+        (project / ".llm-orc" / "ensembles" / "outside.yaml").symlink_to(outside)
+        handler = LibraryHandler(_config(project), library_dir=library)
 
         with pytest.raises(ValueError, match="not allowed"):
-            await handler.copy({"source": "ensembles/good.yaml", "overwrite": True})
+            await handler.copy(
+                {"source": "ensembles/outside.yaml", "overwrite": overwrite}
+            )
 
         assert not outside.exists()
 

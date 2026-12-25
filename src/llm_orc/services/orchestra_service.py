@@ -12,7 +12,6 @@ from contextlib import aclosing, asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from llm_orc.cli_library.template_provider import LibraryTemplateProvider
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import (
     EnsembleConfig,
@@ -20,6 +19,7 @@ from llm_orc.core.config.ensemble_config import (
     child_ensemble_search_dirs,
 )
 from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
+from llm_orc.core.config.template_provider import LibraryTemplateProvider
 from llm_orc.core.execution.artifact_manager import ArtifactManager
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
 from llm_orc.mcp.project_context import ProjectContext
@@ -92,9 +92,7 @@ class OrchestraService:
         self._profile_handler = ProfileHandler(self.config_manager)
         self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._script_handler = ScriptHandler(config_manager=self.config_manager)
-        self._library_handler = LibraryHandler(
-            self.config_manager, self.ensemble_loader
-        )
+        self._library_handler = LibraryHandler(self.config_manager)
         self._provider_handler = ProviderHandler(
             self._profile_handler,
             self.find_ensemble_by_name,
@@ -505,6 +503,12 @@ class OrchestraService:
 
     async def library_info(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._library_handler.info(arguments)
+
+    async def library_categories(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        return await self._library_handler.categories(arguments)
+
+    async def library_show(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        return await self._library_handler.show(arguments)
 
     # === Provider discovery ===
 

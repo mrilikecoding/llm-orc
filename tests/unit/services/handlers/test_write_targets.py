@@ -54,7 +54,7 @@ class TestNoProject:
             "name: libcopy\ndescription: d\nagents: []\n"
         )
         cm = ConfigurationManager(project_dir=tmp_path / "noproj", provision=False)
-        handler = LibraryHandler(cm, EnsembleLoader(), library_dir=library)
+        handler = LibraryHandler(cm, library_dir=library)
 
         result = await handler.copy({"source": "ensembles/libcopy.yaml"})
 

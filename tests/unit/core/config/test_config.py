@@ -225,6 +225,11 @@ agents:
                 )
                 config_manager.init_local_config("test-project")
 
+                mock_provider.get_template_content.assert_any_call(
+                    "example-local-ensemble.yaml"
+                )
+                mock_provider.get_template_content.assert_any_call("local-config.yaml")
+
                 # Check directory structure was created
                 local_dir = temp_path / ".llm-orc"
                 assert local_dir.exists()

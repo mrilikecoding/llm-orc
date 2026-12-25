@@ -451,7 +451,9 @@ class TestMCPServerLibraryCopy:
         library_dir = tmp_path / "library"
         ensembles_dir = library_dir / "ensembles"
         ensembles_dir.mkdir(parents=True)
-        (ensembles_dir / "exists.yaml").write_text("name: library-version")
+        (ensembles_dir / "exists.yaml").write_text(
+            "name: exists\ndescription: library-version"
+        )
 
         local_dir = tmp_path / ".llm-orc" / "ensembles"
         local_dir.mkdir(parents=True)
