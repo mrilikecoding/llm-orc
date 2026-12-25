@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from llm_orc.core.config.ensemble_config import EnsembleLoader
+from llm_orc.services.handlers.artifact_handler import ArtifactHandler
 from llm_orc.services.handlers.ensemble_crud_handler import EnsembleCrudHandler
 from llm_orc.services.handlers.resource_handler import ResourceHandler
 from llm_orc.services.orchestra_service import OrchestraService
@@ -180,10 +181,10 @@ class TestResourceHandlerDelegates:
 
     @pytest.mark.asyncio
     async def test_read_artifacts_delegates(self, service: OrchestraService) -> None:
-        """read_artifacts calls _resource_handler.read_artifacts with ensemble_name."""
+        """read_artifacts calls _artifact_handler.read_artifacts with ensemble_name."""
         expected: list[dict[str, Any]] = [{"id": "art1"}]
         with patch.object(
-            ResourceHandler,
+            ArtifactHandler,
             "read_artifacts",
             new_callable=AsyncMock,
             return_value=expected,
@@ -194,10 +195,10 @@ class TestResourceHandlerDelegates:
 
     @pytest.mark.asyncio
     async def test_read_artifact_delegates(self, service: OrchestraService) -> None:
-        """read_artifact calls _resource_handler.read_artifact with both args."""
+        """read_artifact calls _artifact_handler.read_artifact with both args."""
         expected: dict[str, Any] = {"content": "data"}
         with patch.object(
-            ResourceHandler,
+            ArtifactHandler,
             "read_artifact",
             new_callable=AsyncMock,
             return_value=expected,
@@ -274,11 +275,11 @@ class TestEnsembleCrudDelegates:
 
     @pytest.mark.asyncio
     async def test_analyze_execution_delegates(self, service: OrchestraService) -> None:
-        """analyze_execution calls _ensemble_crud_handler.analyze_execution."""
+        """analyze_execution calls _artifact_handler.analyze_execution."""
         expected: dict[str, Any] = {"analysis": "done"}
         args: dict[str, Any] = {"artifact_id": "my-ens/20240101"}
         with patch.object(
-            EnsembleCrudHandler,
+            ArtifactHandler,
             "analyze_execution",
             new_callable=AsyncMock,
             return_value=expected,

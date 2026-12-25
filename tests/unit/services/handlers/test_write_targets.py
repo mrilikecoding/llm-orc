@@ -20,7 +20,6 @@ def _crud(cm: ConfigurationManager) -> EnsembleCrudHandler:
         config_manager=cm,
         ensemble_loader=EnsembleLoader(),
         find_ensemble_fn=lambda name: None,
-        read_artifact_fn=lambda *args, **kwargs: None,
     )
 
 

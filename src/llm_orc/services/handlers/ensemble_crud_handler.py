@@ -261,7 +261,6 @@ class EnsembleCrudHandler:
         config_manager: ConfigurationManager,
         ensemble_loader: EnsembleLoader,
         find_ensemble_fn: Callable[[str], Any],
-        read_artifact_fn: Callable[..., Any],
         bundle_store: BundleStore | None = None,
     ) -> None:
         """Initialize with dependencies.
@@ -270,14 +269,12 @@ class EnsembleCrudHandler:
             config_manager: Configuration manager instance.
             ensemble_loader: Ensemble loader instance.
             find_ensemble_fn: Callback to find ensemble by name.
-            read_artifact_fn: Callback to read an artifact resource.
             bundle_store: Bundles, which ``scope: global`` deletes by name
                 when no global tier file has it.
         """
         self._config_manager = config_manager
         self._ensemble_loader = ensemble_loader
         self._find_ensemble = find_ensemble_fn
-        self._read_artifact = read_artifact_fn
         self._bundles = bundle_store or BundleStore(
             lambda: self._config_manager.global_config_dir
         )
@@ -498,45 +495,6 @@ class EnsembleCrudHandler:
                     f"{action} would produce an invalid ensemble "
                     f"'{name}': {load_problem(e)}"
                 ) from e
-
-    async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """Analyze an execution artifact.
-
-        Args:
-            arguments: Tool arguments including artifact_id.
-
-        Returns:
-            Analysis result.
-        """
-        artifact_id = arguments.get("artifact_id")
-
-        if not artifact_id:
-            raise ValueError("artifact_id is required")
-
-        parts = artifact_id.split("/")
-        if len(parts) != 2:
-            raise ValueError(f"Invalid artifact_id format: {artifact_id}")
-
-        ensemble_name, aid = parts
-        artifact = await self._read_artifact(ensemble_name, aid)
-
-        results = artifact.get("results", {})
-        success_count = sum(1 for r in results.values() if r.get("status") == "success")
-
-        return {
-            "analysis": {
-                "total_agents": len(results),
-                "successful_agents": success_count,
-                "failed_agents": len(results) - success_count,
-            },
-            "metrics": {
-                "agent_success_rate": (
-                    success_count / len(results) if results else 0.0
-                ),
-                "cost": artifact.get("cost", 0),
-                "duration": artifact.get("duration", 0),
-            },
-        }
 
     def get_local_ensembles_dir(self) -> Path:
         """The project's ensembles directory for writing.

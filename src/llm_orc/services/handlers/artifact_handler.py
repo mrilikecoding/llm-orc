@@ -1,5 +1,6 @@
 """Artifact management handler for MCP server."""
 
+import json
 import shutil
 import time
 from pathlib import Path
@@ -46,6 +47,133 @@ class ArtifactHandler:
         else:
             local = None
         return resolve_state_dir(local) / ARTIFACTS_DIRNAME
+
+    async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
+        """Read artifacts for an ensemble.
+
+        Args:
+            ensemble_name: Name of the ensemble.
+
+        Returns:
+            List of artifact metadata.
+        """
+        artifacts: list[dict[str, Any]] = []
+        artifacts_dir = resolve_names_in_dir(
+            self.get_artifacts_dir(), ensemble_name, label="Artifact"
+        )
+
+        refuse_link(artifacts_dir, "Artifact")
+        if not artifacts_dir.exists():
+            return []
+
+        for artifact_dir in artifacts_dir.iterdir():
+            if not artifact_dir.is_dir() or artifact_dir.is_symlink():
+                continue
+
+            execution_file = artifact_dir / "execution.json"
+            if not execution_file.exists():
+                continue
+
+            try:
+                artifact_data = json.loads(execution_file.read_text())
+                metadata = artifact_data.get("metadata", {})
+                artifacts.append(
+                    {
+                        "id": artifact_dir.name,
+                        "timestamp": metadata.get("started_at"),
+                        "status": artifact_data.get("status"),
+                        "duration": metadata.get("duration"),
+                        "agent_count": metadata.get("agents_used"),
+                    }
+                )
+            except Exception:
+                continue
+
+        return artifacts
+
+    async def read_artifact(
+        self, ensemble_name: str, artifact_id: str
+    ) -> dict[str, Any]:
+        """Read specific artifact.
+
+        Args:
+            ensemble_name: Name of the ensemble.
+            artifact_id: Artifact ID (timestamp directory name).
+
+        Returns:
+            Artifact data.
+
+        Raises:
+            ValueError: If artifact not found.
+        """
+        base = self.get_artifacts_dir()
+        artifact_dir = resolve_names_in_dir(
+            base, ensemble_name, artifact_id, label="Artifact"
+        )
+        refuse_link(artifact_dir.parent, "Artifact")
+        if not artifact_dir.resolve().is_relative_to(base.resolve()):
+            raise ValueError("Artifact name is not allowed: it is a link out")
+        execution_file = artifact_dir / "execution.json"
+
+        if not execution_file.exists():
+            raise ValueError(f"Artifact not found: {ensemble_name}/{artifact_id}")
+
+        result: dict[str, Any] = json.loads(execution_file.read_text())
+        return result
+
+    async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Analyze an execution artifact.
+
+        Args:
+            arguments: Tool arguments including artifact_id.
+
+        Returns:
+            Analysis result.
+        """
+        artifact_id = arguments.get("artifact_id")
+
+        if not artifact_id:
+            raise ValueError("artifact_id is required")
+
+        parts = artifact_id.split("/")
+        if len(parts) != 2:
+            raise ValueError(f"Invalid artifact_id format: {artifact_id}")
+
+        ensemble_name, aid = parts
+        artifact = await self.read_artifact(ensemble_name, aid)
+
+        results = artifact.get("results", {})
+        success_count = sum(1 for r in results.values() if r.get("status") == "success")
+
+        return {
+            "analysis": {
+                "total_agents": len(results),
+                "successful_agents": success_count,
+                "failed_agents": len(results) - success_count,
+            },
+            "metrics": {
+                "agent_success_rate": (
+                    success_count / len(results) if results else 0.0
+                ),
+                "cost": artifact.get("cost", 0),
+                "duration": artifact.get("duration", 0),
+            },
+        }
+
+    def get_artifacts_dir(self) -> Path:
+        """Get artifacts directory path.
+
+        Returns:
+            Path to artifacts directory.
+        """
+        assert self._config_manager is not None
+        global_config_path = Path(self._config_manager.global_config_dir)
+        if global_config_path.name == "artifacts" and global_config_path.exists():
+            return global_config_path
+
+        return (
+            resolve_state_dir(self._config_manager.local_config_dir) / ARTIFACTS_DIRNAME
+        )
 
     async def delete_artifact(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Delete an artifact."""

@@ -86,11 +86,14 @@ class OrchestraService:
         # changes; the lookup follows the service's current manager anyway.
         self._bundle_store = BundleStore(lambda: self.config_manager.global_config_dir)
         self._help_handler = HelpHandler()
+        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._resource_handler = ResourceHandler(
-            self.config_manager, self.ensemble_loader, self._bundle_store
+            self.config_manager,
+            self.ensemble_loader,
+            self._artifact_handler,
+            self._bundle_store,
         )
         self._profile_handler = ProfileHandler(self.config_manager)
-        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._script_handler = ScriptHandler(config_manager=self.config_manager)
         self._library_handler = LibraryHandler(self.config_manager)
         self._provider_handler = ProviderHandler(
@@ -123,7 +126,6 @@ class OrchestraService:
             self.config_manager,
             self.ensemble_loader,
             self.find_ensemble_by_name,
-            self._resource_handler.read_artifact,
             self._bundle_store,
         )
         self._promotion_handler = PromotionHandler(
@@ -346,12 +348,12 @@ class OrchestraService:
         return await self._resource_handler.read_ensemble(name)
 
     async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
-        return await self._resource_handler.read_artifacts(ensemble_name)
+        return await self._artifact_handler.read_artifacts(ensemble_name)
 
     async def read_artifact(
         self, ensemble_name: str, artifact_id: str
     ) -> dict[str, Any]:
-        return await self._resource_handler.read_artifact(ensemble_name, artifact_id)
+        return await self._artifact_handler.read_artifact(ensemble_name, artifact_id)
 
     async def read_metrics(self, ensemble_name: str) -> dict[str, Any]:
         return await self._resource_handler.read_metrics(ensemble_name)
@@ -443,7 +445,7 @@ class OrchestraService:
         return await self._ensemble_crud_handler.delete_ensemble(arguments)
 
     async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        return await self._ensemble_crud_handler.analyze_execution(arguments)
+        return await self._artifact_handler.analyze_execution(arguments)
 
     def get_local_ensembles_dir(self) -> Path:
         return self._ensemble_crud_handler.get_local_ensembles_dir()
