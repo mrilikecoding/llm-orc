@@ -615,8 +615,9 @@ class TestWritesDoNotFollowALinkOutside:
 
         assert "changed" in real.read_text()
 
+    @pytest.mark.parametrize("overwrite", [False, True])
     async def test_library_copy_refuses_a_dangling_link_at_the_destination(
-        self, project: Path, tmp_path: Path
+        self, project: Path, tmp_path: Path, overwrite: bool
     ) -> None:
         library = tmp_path / "lib"
         (library / "ensembles").mkdir(parents=True)
@@ -626,7 +627,9 @@ class TestWritesDoNotFollowALinkOutside:
         handler = LibraryHandler(_config(project), library_dir=library)
 
         with pytest.raises(ValueError, match="not allowed"):
-            await handler.copy({"source": "ensembles/outside.yaml", "overwrite": True})
+            await handler.copy(
+                {"source": "ensembles/outside.yaml", "overwrite": overwrite}
+            )
 
         assert not outside.exists()
 

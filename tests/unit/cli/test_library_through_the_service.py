@@ -484,7 +484,8 @@ from llm_orc.mcp.server import MCPServer
 
 async def main():
     server = MCPServer()._mcp
-    print((await server.call_tool("library_info", {}))[1]["exists"])
+    info = (await server.call_tool("library_info", {}))[1]
+    print(info["exists"], bool(info["path"]))
     for name, arguments in (
         ("library_browse", {}),
         ("library_search", {"query": "a"}),
@@ -553,7 +554,7 @@ def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
 
     tools = run(_NO_LIBRARY_MCP)
     assert tools.stdout.splitlines() == [
-        "False",
+        "False True",
         "library_browse refused",
         "library_search refused",
         "library_copy refused",

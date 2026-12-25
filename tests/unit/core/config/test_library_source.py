@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import llm_orc
 from llm_orc.core.config import library_source
 from llm_orc.services.orchestra_service import OrchestraService
 
@@ -197,7 +198,8 @@ class TestFirstStart:
 
         global_dir = _set_up()
 
-        assert (global_dir / "config.yaml").read_text().strip()
+        packaged = Path(llm_orc.__file__).parent / "templates" / "global-config.yaml"
+        assert (global_dir / "config.yaml").read_text() == packaged.read_text()
         assert _copied(global_dir) == []
 
     def test_a_project_subfolder_does_not_see_the_roots_checkout(
