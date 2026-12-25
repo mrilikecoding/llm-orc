@@ -249,7 +249,7 @@ The four profile tools refuse an argument they do not declare, or one in the wro
 | `create_script` | Create new primitive script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
 | `delete_script` | Delete script (requires confirmation) (`scope` selects which copy) |
 
-Reads merge project, library and global (for profiles, `list_profiles`, `/api/profiles`, `llm-orc://profiles` and runs leave the library out; `validate_ensemble` and promotion still read it); writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
+Reads merge project, library and global (for profiles, `list_profiles`, `/api/profiles`, `llm-orc://profiles` and runs leave the library out; `validate_ensemble` and promotion still read it), and the script tools read project and global only; writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
 
 **Library Operations**
 | Tool | Description |
@@ -287,6 +287,7 @@ mcp__llm-orc__library_search query="security"
 # 3. Check if it can run locally
 mcp__llm-orc__check_ensemble_runnable ensemble_name="security-review"
 # → Shows which profiles need local alternatives
+# (if this says "Ensemble not found", do step 4 first: see Library Path Configuration)
 
 # 4. Copy and adapt (source path is relative to library root)
 mcp__llm-orc__library_copy source="ensembles/code-analysis/security-review"
@@ -362,7 +363,7 @@ The library is a separate repository at [github.com/mrilikecoding/llm-orchestra-
 2. Copy the finished YAML into your local library clone under the appropriate category
 3. Open a pull request against the library repository
 
-The MCP `library_copy` tool copies **from** the library **to** your project. There is no reverse direction by design — contributing back goes through a PR rather than automated writes to a shared upstream.
+The MCP `library_copy` tool copies **from** the library **to** your project. `promote_ensemble` with `destination: "library"` and `dry_run: false` goes the other way: it writes the ensemble, and by default the profiles it needs that are missing there, into the library folder on your machine. Nothing is pushed, so contributing back still goes through a PR.
 
 
 ## Configuration
@@ -736,7 +737,7 @@ Preflight reports a listed file that is missing as `missing_script`, and
 
 Primitive scripts are resolvable at run time from the installed `llm_orc.primitives` package — a script agent referencing `primitives/...` resolves against the package regardless of `llm-orchestra-library/` or any environment variable (`ScriptResolver`'s "Priority 1.5: Installed package primitives"). But `llm-orc scripts list` does NOT enumerate them: it only scans `.llm-orc/scripts/primitives/` and `llm-orchestra-library/scripts/primitives/` (`PrimitiveRegistry.discover_primitives`), so a fresh `llm-orc init` with no environment variables set and neither directory populated reports "No scripts found." even though the built-in primitives are usable by script agents. `llm-orc init` does not copy anything from `llm-orchestra-library/`.
 
-Ensemble lookup (runs and `llm-orc list-ensembles`), `validate_ensemble` and promotion do not use the rule under [Library Source Configuration](#library-source-configuration). They use `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory with no project. Library scripts are looked for only in an `llm-orchestra-library/` checkout, not at `LLM_ORC_LIBRARY_PATH`. Runs do not read library model profiles.
+Ensemble lookup (runs, `llm-orc list-ensembles`, and the MCP tools `list_ensembles`, `check_ensemble_runnable` and `validate_ensemble`) and promotion do not use the rule under [Library Source Configuration](#library-source-configuration). They use `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory with no project. So when the library tools read the copy next to llm-orc's own `src/`, or fall past an `LLM_ORC_LIBRARY_PATH` that is not a directory, these do not find its ensembles until you copy them. Library scripts are looked for only in an `llm-orchestra-library/` in the current directory, or in the folder given to `set_project`: not in the project's root when you are in a folder below it, and not at `LLM_ORC_LIBRARY_PATH`. Runs do not read library model profiles.
 
 ```bash
 export LLM_ORC_LIBRARY_PATH="/path/to/your/custom-library"

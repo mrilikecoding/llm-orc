@@ -264,17 +264,21 @@ Configuration is read from four tiers, highest precedence first:
 | Tier | Where | Written by |
 |------|-------|------------|
 | project | `<checkout>/.llm-orc/` (discovered walking up from cwd) | CRUD with `scope: project` (the default), the orchestrator's composition writes |
-| library | `LLM_ORC_LIBRARY_PATH`, else `<checkout>/llm-orchestra-library/` | nothing (templates) |
+| library | `LLM_ORC_LIBRARY_PATH`, else `<checkout>/llm-orchestra-library/` | `promote_ensemble` and `demote_ensemble` when the library is their target |
 | global | `$XDG_CONFIG_HOME/llm-orc/`, default `~/.config/llm-orc/` | CRUD with `scope: global`, operator `*.local.yaml` overrides |
 | packaged | `llm_orc/serving_project/` in the wheel; this repo's `.llm-orc/` in a checkout | nothing (read-only; `brew upgrade` changes it) |
 
 Ensembles and scripts merge all four (first match wins). Library scripts
-are the exception to the table: they are looked for only in an
-`llm-orchestra-library/` checkout, not at `LLM_ORC_LIBRARY_PATH`. Model profiles,
-for runs, `list_profiles`, `/api/profiles` and `llm-orc://profiles`,
-merge packaged → global → project and leave the library out;
-`validate_ensemble` and promotion still read it. The serving ensemble,
-its serve-owned scripts and the `serving:` config keys are read from the
+are looked for only in an `llm-orchestra-library/` in the current
+directory, or in the folder given to `set_project`: not in the project's
+root when you are in a folder below it, and not at `LLM_ORC_LIBRARY_PATH`.
+A `/v1` turn looks from the serving root instead, so it does not see that
+checkout. Project scripts differ from the table too: a run from a
+subfolder does not find a script in the root's `.llm-orc/scripts/`. Model
+profiles, for runs, `list_profiles`, `/api/profiles` and
+`llm-orc://profiles`, merge packaged → global → project and leave the
+library out; `validate_ensemble` and promotion still read it. The serving
+ensemble, its serve-owned scripts and the `serving:` config keys are read from the
 **serving root**: the project's `.llm-orc/` when it carries
 `ensembles/agentic-serving/serving.yaml`, else the packaged project. So
 a serve started in an empty directory runs the shipped serving ensemble,
