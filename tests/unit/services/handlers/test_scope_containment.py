@@ -622,13 +622,13 @@ class TestWritesDoNotFollowALinkOutside:
     ) -> None:
         library = tmp_path / "lib"
         (library / "ensembles").mkdir(parents=True)
-        (library / "ensembles" / "good.yaml").write_text(_ENSEMBLE)
+        (library / "ensembles" / "outside.yaml").write_text(_ENSEMBLE)
         outside = project / "elsewhere.yaml"
-        (project / ".llm-orc" / "ensembles" / "good.yaml").symlink_to(outside)
+        (project / ".llm-orc" / "ensembles" / "outside.yaml").symlink_to(outside)
         handler = LibraryHandler(_config(project), MagicMock(), library_dir=library)
 
         with pytest.raises(ValueError, match="not allowed"):
-            await handler.copy({"source": "ensembles/good.yaml", "overwrite": True})
+            await handler.copy({"source": "ensembles/outside.yaml", "overwrite": True})
 
         assert not outside.exists()
 
