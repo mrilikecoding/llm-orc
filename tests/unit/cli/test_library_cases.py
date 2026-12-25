@@ -537,3 +537,27 @@ def test_setup_opens_no_library_ensemble(many: list[str], opened: Counter[str]) 
     MCPServer()
 
     assert opened == {}
+
+
+def test_show_prints_the_profiles_formats_and_order(library: Path) -> None:
+    _write(
+        library / "ensembles" / "c" / "one.yaml",
+        "name: one\ndescription: about one\nagents:\n"
+        "  - name: first\n    model_profile: zed\n    output_format: json\n"
+        "  - name: second\n    depends_on: [first]\n",
+    )
+
+    said = _said("show", "c/one")
+
+    assert "Ensemble: one\n" in said
+    assert "Description: about one\n" in said
+    assert "Model Profiles:\n  • default\n  • zed\n\n" in said
+    assert "• first (zed)\n    ↳ output format: json\n" in said
+    assert "1. Parallel: first\n  2. Sequential: second\n" in said
+
+
+def test_copying_a_missing_ensemble_fails_and_writes_nothing(
+    library: Path, project: Path
+) -> None:
+    assert "c/absent" in _refused("copy", "c/absent")
+    assert _files(project) == []
