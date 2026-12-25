@@ -1,8 +1,10 @@
 """Artifact management handler for MCP server."""
 
+import datetime
 import json
 import shutil
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +32,94 @@ def split_id(artifact_id: str) -> tuple[str, str]:
     return name, run
 
 
+def _load(record: Path) -> dict[str, Any] | None:
+    """A saved record, or ``None`` when it is damaged: not readable as a JSON
+    object. A record that is not there raises."""
+    try:
+        data = json.loads(record.read_text())
+    except (FileNotFoundError, NotADirectoryError):
+        raise
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _mapping(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _id_time(run: str) -> datetime.datetime:
+    return datetime.datetime.strptime(run, "%Y%m%d-%H%M%S-%f")
+
+
+def _started(record: dict[str, Any], run: str) -> str | None:
+    """When the run started, as ISO with its zone. A time saved without one
+    is local, and so is the one in the run's id."""
+    metadata = _mapping(record.get("metadata"))
+    sources: tuple[tuple[Callable[[Any], datetime.datetime], Any], ...] = (
+        (datetime.datetime.fromtimestamp, metadata.get("started_at")),
+        (datetime.datetime.fromisoformat, record.get("timestamp")),
+        (_id_time, run),
+    )
+    for read, saved in sources:
+        try:
+            return read(saved).astimezone().isoformat()
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+    return None
+
+
+def _agent(name: Any, saved: Any) -> dict[str, Any]:
+    """An agent's name, status, and its result or its error."""
+    if not isinstance(saved, dict):
+        return {"name": name, "status": None, "result": saved}
+    agent = {"name": name, "status": saved.get("status")}
+    if saved.get("error") is not None:
+        agent["error"] = saved["error"]
+    if agent["status"] != "failed" or "error" not in agent:
+        agent["result"] = saved.get("response")
+    return agent
+
+
+def _agents(record: dict[str, Any]) -> list[dict[str, Any]]:
+    results = record.get("results")
+    if isinstance(results, dict):
+        return [_agent(name, saved) for name, saved in results.items()]
+    listed = record.get("agents")
+    return [
+        _agent(saved.get("name"), {**saved, "response": saved.get("result")})
+        for saved in (listed if isinstance(listed, list) else [])
+        if isinstance(saved, dict)
+    ]
+
+
+def _seen(name: str, run: str, record: dict[str, Any]) -> dict[str, Any]:
+    """A saved record as a caller sees it: nothing taken away, and five things
+    filled in the same way for both shapes a run is saved in."""
+    metadata = _mapping(record.get("metadata"))
+    return {
+        **record,
+        "id": run,
+        "artifact_id": f"{name}/{run}",
+        "timestamp": _started(record, run),
+        "duration": metadata.get("duration", record.get("duration")),
+        "agents": _agents(record),
+    }
+
+
+def _row(name: str, run: str, record: dict[str, Any] | None) -> dict[str, Any]:
+    """One run in a list; ``record`` is ``None`` when it is damaged."""
+    seen = _seen(name, run, record or {})
+    return {
+        "id": run,
+        "artifact_id": seen["artifact_id"],
+        "timestamp": seen["timestamp"],
+        "status": "unreadable" if record is None else record.get("status"),
+        "duration": seen["duration"],
+        "agent_count": _mapping(seen.get("metadata")).get("agents_used"),
+    }
+
+
 class ArtifactHandler:
     """Manages execution artifact operations."""
 
@@ -49,42 +139,56 @@ class ArtifactHandler:
 
     async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
         """The rows of one ensemble's runs, newest first; none is an empty
-        list."""
-        rows: list[dict[str, Any]] = []
+        list. A damaged record's row says ``unreadable``."""
         name, run_ids = self._runs(ensemble_name)
+        rows: list[dict[str, Any]] = []
         for run in run_ids:
             try:
-                data = json.loads(self._record_path(name, run).read_text())
-                metadata = data.get("metadata", {})
-                rows.append(
-                    {
-                        "id": run,
-                        "timestamp": metadata.get("started_at"),
-                        "status": data.get("status"),
-                        "duration": metadata.get("duration"),
-                        "agent_count": metadata.get("agents_used"),
-                    }
-                )
-            except Exception:
+                record = _load(self._record_path(name, run))
+            except FileNotFoundError:
                 continue
+            rows.append(_row(name, run, record))
         return rows
 
     async def read_artifact(
         self, ensemble_name: str, artifact_id: str
     ) -> dict[str, Any]:
-        """One run's saved record.
+        """One run as a caller sees it. ``latest`` for the run means the
+        newest one that can be read.
 
         Raises:
-            ValueError: If the name is refused or there is no such run.
+            NotFoundInScopeError: when there is no such run.
+            ValueError: when the name is refused or the record is damaged.
         """
-        self._folder(f"{ensemble_name}/{artifact_id}")
-        execution_file = self._record_path(ensemble_name, artifact_id)
+        name = ensemble_name.rstrip("/")
+        run, record = self._saved_record(name, artifact_id)
+        return _seen(name, run, record)
 
-        if not execution_file.is_file():
-            raise ValueError(f"Artifact not found: {ensemble_name}/{artifact_id}")
+    def _saved_record(self, name: str, run: str) -> tuple[str, dict[str, Any]]:
+        """A run's id in its folder and its record as it was saved."""
+        if run == "latest":
+            return self._newest(name)
+        self._folder(f"{name}/{run}")
+        try:
+            record = _load(self._record_path(name, run))
+        except (FileNotFoundError, NotADirectoryError) as e:
+            raise NotFoundInScopeError(f"Artifact not found: {name}/{run}") from e
+        if record is None:
+            raise ValueError(f"The record of {name}/{run} is damaged")
+        return run, record
 
-        result: dict[str, Any] = json.loads(execution_file.read_text())
-        return result
+    def _newest(self, ensemble_name: str) -> tuple[str, dict[str, Any]]:
+        name, run_ids = self._runs(ensemble_name)
+        for run in run_ids:
+            try:
+                record = _load(self._record_path(name, run))
+            except FileNotFoundError:
+                continue
+            if record is not None:
+                return run, record
+        if not run_ids:
+            raise NotFoundInScopeError(f"No saved runs of '{name}'")
+        raise ValueError(f"Every saved record of '{name}' is damaged")
 
     def artifacts_dir(self) -> Path:
         """The artifacts directory, through the state rule (#196)."""
@@ -133,15 +237,12 @@ class ArtifactHandler:
         if not artifact_id:
             raise ValueError("artifact_id is required")
 
-        parts = artifact_id.split("/")
-        if len(parts) != 2:
-            raise ValueError(f"Invalid artifact_id format: {artifact_id}")
+        _, artifact = self._saved_record(*split_id(artifact_id))
 
-        ensemble_name, aid = parts
-        artifact = await self.read_artifact(ensemble_name, aid)
-
-        results = artifact.get("results", {})
-        success_count = sum(1 for r in results.values() if r.get("status") == "success")
+        results = _mapping(artifact.get("results"))
+        success_count = sum(
+            1 for r in results.values() if _mapping(r).get("status") == "success"
+        )
 
         return {
             "analysis": {

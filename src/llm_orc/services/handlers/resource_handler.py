@@ -253,7 +253,8 @@ class ResourceHandler:
         Returns:
             Aggregated metrics.
         """
-        artifacts = await self._artifacts.read_artifacts(ensemble_name)
+        rows = await self._artifacts.read_artifacts(ensemble_name)
+        artifacts = [row for row in rows if row.get("status") != "unreadable"]
 
         if not artifacts:
             return {

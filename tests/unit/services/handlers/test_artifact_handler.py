@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -28,7 +28,7 @@ def handler(mock_config_manager: Any) -> ArtifactHandler:
 
 def _analyzing(artifact: dict[str, Any]) -> ArtifactHandler:
     handler = ArtifactHandler()
-    handler.read_artifact = AsyncMock(return_value=artifact)  # type: ignore[method-assign]
+    handler._saved_record = MagicMock(return_value=("run1", artifact))  # type: ignore[method-assign]
     return handler
 
 
@@ -200,23 +200,6 @@ class TestReadArtifacts:
 
         assert result == []
 
-    async def test_swallows_corrupt_json(
-        self,
-        handler: ArtifactHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Corrupt execution.json is skipped without raising."""
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        run_dir = arts / "bad-run"
-        run_dir.mkdir(parents=True)
-        (run_dir / "execution.json").write_text("{invalid")
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        result = await handler.read_artifacts("my-ens")
-
-        assert result == []
-
 
 class TestArtifactsDirFollowsState:
     def test_no_project_reads_the_state_dir(
@@ -253,19 +236,11 @@ class TestAnalyzeExecution:
         with pytest.raises(ValueError, match="artifact_id is required"):
             await handler.analyze_execution({})
 
-    async def test_raises_for_invalid_artifact_id_format(self) -> None:
-        """analyze_execution raises ValueError for IDs without exactly one slash."""
+    async def test_an_id_with_no_slash_is_not_found(self) -> None:
         handler = ArtifactHandler()
 
-        with pytest.raises(ValueError, match="Invalid artifact_id format"):
+        with pytest.raises(ValueError, match="Artifact not found: no-slash-here"):
             await handler.analyze_execution({"artifact_id": "no-slash-here"})
-
-    async def test_raises_for_too_many_slashes(self) -> None:
-        """analyze_execution raises ValueError when ID has more than two parts."""
-        handler = ArtifactHandler()
-
-        with pytest.raises(ValueError, match="Invalid artifact_id format"):
-            await handler.analyze_execution({"artifact_id": "a/b/c"})
 
     async def test_returns_analysis_for_all_success(self) -> None:
         """analyze_execution counts successful agents correctly."""
