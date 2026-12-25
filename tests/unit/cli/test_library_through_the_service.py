@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from click.shell_completion import ShellComplete
 from click.testing import CliRunner, Result
+from mcp.server.fastmcp.exceptions import ToolError
 
 import llm_orc
 from llm_orc.cli import cli
@@ -56,11 +57,15 @@ agents:
     model_profile: lantern-fixture
 """
 
-# What to type after `<category>/`, for each category of the fixture library.
+# What to type after `<category>/`, and the description shown with it, for
+# each category of the fixture library.
 _TYPED = {
-    "code-analysis": ["lantern-review"],
-    "examples": ["lantern-detective/ensemble", "lantern-simple/ensemble"],
-    "lantern-craft": ["wick-trim"],
+    "code-analysis": {"lantern-review": "A review in a category"},
+    "examples": {
+        "lantern-detective/ensemble": "A nested story a run refuses",
+        "lantern-simple/ensemble": "A nested ensemble whose name is not its file name",
+    },
+    "lantern-craft": {"wick-trim": "An ensemble in a category of its own"},
 }
 
 _SIMPLE_SOURCE = "ensembles/examples/lantern-simple/ensemble.yaml"
@@ -136,8 +141,23 @@ def _library(*args: str, answer: str | None = None) -> Result:
     return CliRunner().invoke(cli, ["library", *args], input=answer)
 
 
-def _tool(name: str, **arguments: Any) -> dict[str, Any]:
-    return asyncio.run(MCPServer().call_tool(name, arguments))
+def _tool(
+    name: str, server: MCPServer | None = None, **arguments: Any
+) -> dict[str, Any]:
+    """Call the registered MCP tool, as an agent does."""
+    server = server or MCPServer()
+    _, result = asyncio.run(server._mcp.call_tool(name, arguments))
+    assert isinstance(result, dict)
+    return result
+
+
+def _tool_refusal(name: str, **arguments: Any) -> str:
+    """The message of a tool call that is refused, and did not crash."""
+    with pytest.raises(ToolError) as refused:
+        _tool(name, **arguments)
+    cause = refused.value.__cause__
+    assert isinstance(cause, ValueError), repr(cause)
+    return str(refused.value)
 
 
 # --- the terminal and MCP agree ------------------------------------------
@@ -147,7 +167,8 @@ def _tool(name: str, **arguments: Any) -> dict[str, Any]:
 def test_the_terminal_and_mcp_list_the_same_ensembles_in_a_category(
     library: Path, category: str
 ) -> None:
-    rows = _tool("library_browse", type="ensembles", category=category)["ensembles"]
+    browsed = _tool("library_browse", browse_type="ensembles", category=category)
+    rows = browsed["ensembles"]
     shown = _library("browse", category)
 
     assert sorted(str(row.get("source")) for row in rows) == [
@@ -155,15 +176,16 @@ def test_the_terminal_and_mcp_list_the_same_ensembles_in_a_category(
     ]
     assert shown.exit_code == 0, shown.output
     for other, names in _TYPED.items():
-        for typed in names:
+        for typed, description in names.items():
             assert (typed in shown.output) is (other == category), typed
+            assert (description in shown.output) is (other == category), typed
 
 
 def test_mcp_category_filters_scripts_and_search_finds_a_refused_file(
     library: Path,
 ) -> None:
     found = _tool("library_search", query="lantern-detective")
-    filtered = _tool("library_browse", type="all", category="lantern-science")
+    filtered = _tool("library_browse", browse_type="all", category="lantern-science")
 
     assert [row["name"] for row in found["results"]["ensembles"]] == [
         "lantern-detective"
@@ -174,14 +196,31 @@ def test_mcp_category_filters_scripts_and_search_finds_a_refused_file(
 
 def test_categories_are_the_ones_the_library_has(library: Path) -> None:
     listed = _library("categories")
+    bare = _library("browse")
     unknown = _library("browse", "no-such-category")
 
     assert listed.exit_code == 0, listed.output
+    assert bare.exit_code == 0, bare.output
     for category in _TYPED:
         assert category in listed.output
+        assert category in bare.output
     assert "research-analysis" not in listed.output
     assert unknown.exit_code == 0, unknown.output
     assert "lantern-craft" in unknown.output
+
+
+def test_a_nested_category_works_from_both_doors(library: Path) -> None:
+    _write(library / "ensembles" / "lantern-craft" / "primitive" / "spark.yaml", _TRIM)
+
+    browsed = _tool("library_browse", category="lantern-craft/primitive")
+    shown = _library("browse", "lantern-craft/primitive")
+
+    assert [row["source"] for row in browsed["ensembles"]] == [
+        "ensembles/lantern-craft/primitive/spark.yaml"
+    ]
+    assert shown.exit_code == 0, shown.output
+    assert "spark" in shown.output
+    assert "wick-trim" not in shown.output
 
 
 # --- names a person can type ---------------------------------------------
@@ -193,13 +232,16 @@ def test_a_name_browse_prints_can_be_typed_into_show_and_copy(
     listed = _library("browse", "examples")
     assert "lantern-simple/ensemble" in listed.output
 
+    categories = _library("categories")
     shown = _library("show", "examples/lantern-simple/ensemble")
     copied = _library("copy", "examples/lantern-simple/ensemble")
 
+    assert categories.exit_code == 0, categories.output
     assert shown.exit_code == 0, shown.output
     assert "teller" in shown.output
     assert copied.exit_code == 0, copied.output
     assert _files(project / ".llm-orc" / "ensembles") == ["lantern-simple.yaml"]
+    assert not _global_dir().exists()
 
 
 def test_tab_completion_offers_the_names_browse_takes(library: Path) -> None:
@@ -230,13 +272,17 @@ def test_show_reads_an_ensemble_whose_depends_on_holds_mappings(
 def test_copy_from_a_project_subfolder_lands_in_the_project(
     library: Path, project: Path, door: str
 ) -> None:
+    copied = project / ".llm-orc" / "ensembles"
+
     if door == "terminal":
         result = _library("copy", "examples/lantern-simple/ensemble")
         assert result.exit_code == 0, result.output
+        assert str(copied / "lantern-simple.yaml") in result.output
     else:
         _tool("library_copy", source=_SIMPLE_SOURCE)
+        _tool("library_copy", source="scripts/specialized/lantern-science/probe.py")
+        assert _files(project / ".llm-orc" / "scripts") == ["probe.py"]
 
-    copied = project / ".llm-orc" / "ensembles"
     assert _files(copied) == ["lantern-simple.yaml"]
     assert (copied / "lantern-simple.yaml").read_text() == _SIMPLE
     assert not (project / "sub" / ".llm-orc").exists()
@@ -253,8 +299,7 @@ def test_a_project_made_by_copy_in_a_bare_folder_is_the_one_mcp_copies_into(
 
     assert result.exit_code == 0, result.output
     assert _files(bare / ".llm-orc") == ["ensembles/lantern-simple.yaml"]
-    with pytest.raises(ValueError, match="lantern-simple.yaml"):
-        _tool("library_copy", source=_SIMPLE_SOURCE)
+    assert "lantern-simple.yaml" in _tool_refusal("library_copy", source=_SIMPLE_SOURCE)
     assert _files(bare / ".llm-orc") == ["ensembles/lantern-simple.yaml"]
 
 
@@ -266,18 +311,18 @@ def test_copy_global_writes_the_ensemble_and_nothing_else(library: Path) -> None
 
 
 @pytest.mark.parametrize(("answer", "kept"), [("n\n", True), ("y\n", False)])
+@pytest.mark.parametrize("flags", [[], ["--global"]], ids=["project", "global"])
 def test_copy_asks_before_overwriting_the_project_file(
-    library: Path, project: Path, answer: str, kept: bool
+    library: Path, project: Path, flags: list[str], answer: str, kept: bool
 ) -> None:
-    mine = _write(
-        project / ".llm-orc" / "ensembles" / "lantern-simple.yaml", "name: mine\n"
-    )
+    target = _global_dir() if flags else project / ".llm-orc"
+    mine = _write(target / "ensembles" / "lantern-simple.yaml", "name: mine\n")
 
-    result = _library("copy", "examples/lantern-simple/ensemble", answer=answer)
+    result = _library("copy", "examples/lantern-simple/ensemble", *flags, answer=answer)
 
     assert result.exit_code == 0, result.output
     assert mine.read_text() == ("name: mine\n" if kept else _SIMPLE)
-    assert _files(project / ".llm-orc") == ["ensembles/lantern-simple.yaml"]
+    assert _files(target) == ["ensembles/lantern-simple.yaml"]
     assert not (project / "sub" / ".llm-orc").exists()
 
 
@@ -292,8 +337,7 @@ def test_a_name_that_leads_out_of_the_library_ensembles_is_refused(
 
     assert result.exit_code == 1, result.output
     assert _files(project) == []
-    with pytest.raises(ValueError, match=r"\S"):
-        _tool("library_copy", source="ensembles/../profiles/lantern-fixture.yaml")
+    _tool_refusal("library_copy", source="ensembles/../profiles/lantern-fixture.yaml")
     assert _files(project) == []
 
 
@@ -311,8 +355,23 @@ def test_a_file_that_is_not_a_mapping_is_listed_but_not_shown_or_copied(
     for refused in (shown, copied):
         assert refused.exit_code == 1
         assert isinstance(refused.exception, SystemExit), repr(refused.exception)
-    with pytest.raises(ValueError, match=r"\S"):
-        _tool("library_copy", source="ensembles/scraps/loose-list.yaml")
+    _tool_refusal("library_copy", source="ensembles/scraps/loose-list.yaml")
+    assert _files(project) == []
+
+
+def test_an_ensemble_named_out_of_the_target_folder_is_not_copied(
+    library: Path, project: Path
+) -> None:
+    _write(
+        library / "ensembles" / "scraps" / "stray.yaml",
+        _TRIM.replace("name: wick-trim", "name: ../../escaped"),
+    )
+
+    copied = _library("copy", "scraps/stray")
+
+    assert copied.exit_code == 1, copied.output
+    assert isinstance(copied.exception, SystemExit), repr(copied.exception)
+    _tool_refusal("library_copy", source="ensembles/scraps/stray.yaml")
     assert _files(project) == []
 
 
@@ -336,8 +395,9 @@ def test_every_door_finds_the_checkout_in_the_project_root(
     listed = _library("browse", "lantern-craft")
     shown = _library("show", "lantern-craft/wick-trim")
     copied = _library("copy", "lantern-craft/wick-trim")
-    info = _tool("library_info")
-    found = _tool("library_search", query="wick-trim")
+    server = MCPServer()
+    info = _tool("library_info", server)
+    found = _tool("library_search", server, query="wick-trim")
 
     for result in (categories, listed, shown, copied):
         assert result.exit_code == 0, result.output
@@ -348,6 +408,33 @@ def test_every_door_finds_the_checkout_in_the_project_root(
     assert Path(info["path"]).resolve() == checkout.resolve()
     assert info["exists"] is True
     assert [row["name"] for row in found["results"]["ensembles"]] == ["wick-trim"]
+
+    # The same server, moved to another project, reads that project's library.
+    other = tmp_path / "other"
+    (other / ".llm-orc").mkdir(parents=True)
+    theirs = other / "llm-orchestra-library"
+    _write(
+        theirs / "ensembles" / "elsewhere" / "far-lamp.yaml",
+        _TRIM.replace("name: wick-trim", "name: far-lamp"),
+    )
+    _tool("set_project", server, path=str(other))
+    moved = _tool("library_info", server)
+    browsed = _tool("library_browse", server)["ensembles"]
+    found = _tool("library_search", server, query="far-lamp")
+    _tool("library_copy", server, source="ensembles/elsewhere/far-lamp.yaml")
+
+    assert Path(moved["path"]).resolve() == theirs.resolve()
+    assert [row["name"] for row in browsed] == ["far-lamp"]
+    assert [row["name"] for row in found["results"]["ensembles"]] == ["far-lamp"]
+    assert _files(other / ".llm-orc") == ["ensembles/far-lamp.yaml"]
+
+    # A folder the caller names is the library, with no ensembles in it.
+    named = tmp_path / "named"
+    _write(named / "scripts" / "own" / "only.py", "print('{}')\n")
+    monkeypatch.setenv("LLM_ORC_LIBRARY_PATH", str(named))
+
+    assert Path(_tool("library_info")["path"]).resolve() == named.resolve()
+    assert _tool("library_browse", browse_type="ensembles") == {"ensembles": []}
 
 
 @pytest.fixture
@@ -392,11 +479,12 @@ def test_the_remote_source_setting_asks_nothing_of_the_network(
 
 _NO_LIBRARY_MCP = """\
 import asyncio
+from mcp.server.fastmcp.exceptions import ToolError
 from llm_orc.mcp.server import MCPServer
 
 async def main():
-    server = MCPServer()
-    print((await server.call_tool("library_info", {}))["exists"])
+    server = MCPServer()._mcp
+    print((await server.call_tool("library_info", {}))[1]["exists"])
     for name, arguments in (
         ("library_browse", {}),
         ("library_search", {"query": "a"}),
@@ -405,8 +493,9 @@ async def main():
         try:
             await server.call_tool(name, arguments)
             print(name, "answered")
-        except ValueError:
-            print(name, "refused")
+        except ToolError as error:
+            crashed = not isinstance(error.__cause__, ValueError)
+            print(name, "crashed" if crashed else "refused")
 
 asyncio.run(main())
 """
@@ -415,7 +504,8 @@ asyncio.run(main())
 def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
     """A source checkout may hold a library beside llm-orc's own source (CI
     fills the submodule), so llm-orc runs here from a copy of its source that
-    has nothing beside it."""
+    has nothing beside it, until the end. It runs below the project, where a
+    checkout in the current directory does not count."""
     source = tmp_path / "install" / "src"
     shutil.copytree(
         Path(llm_orc.__file__).parent,
@@ -425,11 +515,13 @@ def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
     root = tmp_path / "proj"
     (root / ".llm-orc").mkdir(parents=True)
     (root / "llm-orchestra-library" / "ensembles").mkdir(parents=True)
+    _make_library(root / "sub" / "llm-orchestra-library")
+    before = _files(root)
 
     def run(script: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-c", script, *args],
-            cwd=root,
+            cwd=root / "sub",
             env={**os.environ, "PYTHONPATH": str(source), **env},
             capture_output=True,
             text=True,
@@ -457,7 +549,7 @@ def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
         assert result.returncode == 1, f"{command}: {said}"
         assert "LLM_ORC_LIBRARY_PATH" in said, f"{command}: {said}"
         assert "Traceback" not in said
-    assert _files(root) == []
+    assert _files(root) == before
 
     tools = run(_NO_LIBRARY_MCP)
     assert tools.stdout.splitlines() == [
@@ -466,6 +558,12 @@ def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
         "library_search refused",
         "library_copy refused",
     ], tools.stderr
+
+    _make_library(source.parent / "llm-orchestra-library")
+    beside = run(terminal, "library", "browse", "lantern-craft")
+
+    assert beside.returncode == 0, beside.stderr
+    assert "wick-trim" in beside.stdout
 
 
 # --- the CLI's library package is gone -----------------------------------
