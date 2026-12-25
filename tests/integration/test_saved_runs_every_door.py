@@ -291,7 +291,7 @@ def _cut_short(record: Path) -> None:
     record.write_text(text[: len(text) // 2])
 
 
-# AC-1
+# Names, ids and damaged runs
 
 
 def test_every_listed_name_and_run_opens_in_all_three(
@@ -456,7 +456,7 @@ def test_a_damaged_run_is_listed_as_unreadable_and_asking_says_so(
     )
 
 
-# AC-2
+# What the terminal shows of a run
 
 
 def _assert_says_when(output: str, record: dict[str, Any]) -> None:
@@ -559,7 +559,7 @@ def test_show_picks_the_named_run_and_else_the_newest_left(
     assert "older-input" in left.output
 
 
-# AC-3
+# What is not there, and names that lead out
 
 
 @pytest.mark.parametrize(
@@ -622,7 +622,7 @@ def test_a_nested_name_that_leads_out_of_the_artifacts_folder_is_a_400(
     assert response.status_code == 400, response.text
 
 
-# AC-4
+# Tools and routes from one table
 
 
 @pytest.mark.parametrize(
@@ -782,7 +782,7 @@ def test_each_artifact_route_answers_what_its_tool_answers(
         assert _get(client) == switched
 
 
-# AC-5
+# The terminal asks the service
 
 
 def test_the_terminal_prints_the_services_answers_and_writes_nothing(

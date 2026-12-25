@@ -32,7 +32,7 @@ class _EnsembleName(_Text):
 
 # Names hold slashes. A GET path that ends in a slash and a run's timestamp is
 # a run; any other is an ensemble. The ensemble's is not empty, so that
-# ``/api/artifacts/`` is still no ensemble.
+# ``/api/artifacts/`` names no ensemble.
 register_url_convertor("run_id", _RunId())
 register_url_convertor("ensemble_name", _EnsembleName())
 

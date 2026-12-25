@@ -184,7 +184,7 @@ llm-orc artifacts show grp/nested/20261225-152232-075
 llm-orc artifacts show grp/nested --execution 20261225-152232-075
 ```
 
-Both take `--format json`, and `show` then prints what `GET /api/artifacts/{artifact_id}` answers: the saved record, plus `id`, `artifact_id`, `timestamp` (ISO, with its zone), `duration` and `agents`. A run whose record is damaged is listed as `unreadable`, and asking for it says so.
+Both take `--format json`, and `show` then prints what `GET /api/artifacts/{artifact_id}` answers: the saved record, plus `id`, `artifact_id`, `timestamp` (ISO, with its zone), `duration` and `agents`. A run whose record is damaged is `unreadable` in the lists of runs that REST, the tools and the web page give, and asking for it says so.
 
 ### MCP Server
 

@@ -21,7 +21,7 @@ SCOPES: tuple[str, ...] = ("project", "global")
 
 
 class NotFoundInScopeError(ValueError):
-    """No file of that name exists in any layer. A ``ValueError`` so callers
+    """Nothing of the name a caller gave exists. A ``ValueError`` so callers
     that catch the base type keep working; REST maps it to 404."""
 
 
