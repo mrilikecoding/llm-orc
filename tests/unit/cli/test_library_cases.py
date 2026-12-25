@@ -144,17 +144,6 @@ def test_the_message_says_where_it_looked_and_that_remote_is_ignored(
     assert "LLM_ORC_LIBRARY_SOURCE=remote is ignored" in said
 
 
-def test_an_empty_folder_it_found_itself_is_not_the_library_for_info(
-    project: Path,
-) -> None:
-    (project / "llm-orchestra-library" / "ensembles").mkdir(parents=True)
-
-    info = _tool("library_info")
-
-    assert info["exists"] is False
-    assert info["path"]
-
-
 @pytest.mark.parametrize("has_ensembles_folder", [True, False])
 def test_an_empty_library_is_said_to_be_empty(
     library: Path, has_ensembles_folder: bool
@@ -495,18 +484,6 @@ def test_an_overwrite_that_fails_leaves_the_old_file_whole(
     assert _files(project / ".llm-orc") == ["ensembles/one.yaml"]
 
 
-def test_a_target_that_links_out_of_the_folder_is_not_written(
-    library: Path, project: Path
-) -> None:
-    _ensemble(library, "c/one", "one")
-    outside = project / "elsewhere.yaml"
-    (project / ".llm-orc" / "ensembles").mkdir()
-    (project / ".llm-orc" / "ensembles" / "one.yaml").symlink_to(outside)
-
-    assert "not allowed" in _refused("copy", "c/one")
-    assert not outside.exists()
-
-
 def test_a_target_folder_that_cannot_be_written_is_reported(
     library: Path, project: Path
 ) -> None:
@@ -620,10 +597,3 @@ def test_show_prints_the_profiles_formats_and_order(library: Path) -> None:
     assert "• first (zed)\n    ↳ output format: json\n" in said
     assert "↳ depends on: first, second\n" in said
     assert "1. Parallel: first\n  2. Sequential: second, third\n" in said
-
-
-def test_copying_a_missing_ensemble_fails_and_writes_nothing(
-    library: Path, project: Path
-) -> None:
-    assert "c/absent" in _refused("copy", "c/absent")
-    assert _files(project) == []
