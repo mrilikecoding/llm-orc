@@ -19,12 +19,6 @@ from llm_orc.cli_completion import (
     complete_library_ensemble_paths,
     complete_providers,
 )
-from llm_orc.cli_library.library import (
-    browse_library,
-    copy_ensemble,
-    list_categories,
-    show_ensemble_info,
-)
 from llm_orc.cli_modules.commands.auth_commands import (
     add_auth_provider,
     auth_setup,
@@ -39,6 +33,12 @@ from llm_orc.cli_modules.commands.config_commands import (
     init_local_config,
     reset_global_config,
     reset_local_config,
+)
+from llm_orc.cli_modules.commands.library_commands import (
+    browse_library,
+    copy_ensemble,
+    list_categories,
+    show_ensemble_info,
 )
 from llm_orc.cli_modules.commands.validation_commands import (
     validate_all_ensembles,

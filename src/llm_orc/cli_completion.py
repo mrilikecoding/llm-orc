@@ -1,7 +1,10 @@
 """Tab completion support for llm-orc CLI."""
 
+import asyncio
+
 import click
 
+from llm_orc.cli_modules.commands.library_commands import library_service
 from llm_orc.cli_modules.utils.config_utils import (
     get_available_providers,
     resolve_ensembles_dir,
@@ -94,36 +97,17 @@ def complete_library_ensemble_paths(
         List of matching library ensemble paths
     """
     try:
-        # Import here to avoid circular imports
-        from llm_orc.cli_library.library import get_library_categories
-
-        # Get available categories
-        categories = get_library_categories()
-
-        # If incomplete doesn't contain '/', suggest categories
+        listing = asyncio.run(library_service().library_categories({}))
+        categories = listing["categories"]
         if "/" not in incomplete:
-            matches = [f"{cat}/" for cat in categories if cat.startswith(incomplete)]
-            return sorted(matches)
-
-        # If incomplete contains '/', try to complete ensemble names within category
-        try:
-            category, partial_ensemble = incomplete.split("/", 1)
-            if category in categories:
-                # Fetch actual ensembles from GitHub API
-                from llm_orc.cli_library.library import get_category_ensembles
-
-                ensembles = get_category_ensembles(category)
-                matches = [
-                    f"{category}/{ensemble['name']}"
-                    for ensemble in ensembles
-                    if ensemble["name"].startswith(partial_ensemble)
-                ]
-                return sorted(matches)
-        except ValueError:
-            # Invalid format, return empty
-            return []
-
-        return []
+            offered = [f"{category['name']}/" for category in categories]
+        else:
+            offered = [
+                f"{category['name']}/{typed}"
+                for category in categories
+                for typed in category["ensembles"]
+            ]
+        return [path for path in offered if path.startswith(incomplete)]
 
     except Exception:
         # Return empty list on any error to avoid breaking completion
