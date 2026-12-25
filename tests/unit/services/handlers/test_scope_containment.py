@@ -487,8 +487,8 @@ class TestPromotionNamesStayInTheTier:
 
 
 class TestLibraryCopyStaysInTheLibraryAndTheTier:
-    """``library_copy`` reads from the library and writes into the local
-    ensembles or scripts directory, and nowhere else."""
+    """``library_copy`` reads from the library and writes into the ensembles or
+    scripts directory of the project or the global config, and nowhere else."""
 
     @pytest.fixture
     def library(self, tmp_path: Path) -> Path:

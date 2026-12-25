@@ -5,7 +5,7 @@
 **Authors**: Nathan Green
 **Related ADRs**: [ADR-001](001-pydantic-script-agent-interfaces.md), [ADR-007](007-progressive-ensemble-validation-suite.md)
 
-2026-12-25: `LLM_ORC_LIBRARY_SOURCE` is no longer read; [Library Source Configuration](../cli-reference.md#library-source-configuration) says how the library is found.
+2026-12-25: `LLM_ORC_LIBRARY_SOURCE` has no effect on where the library is found; [Library Source Configuration](../cli-reference.md#library-source-configuration) says how it is found.
 
 ## BDD Mapping Hints
 

@@ -42,17 +42,14 @@ model_profiles:
             patch("llm_orc.core.config.config_manager.Path.exists") as mock_exists,
             patch("builtins.open", mock_open()) as mock_file,
         ):
-            # Setup mock paths
             mock_home.return_value = Path("/home/test")
             mock_exists.return_value = False  # Config doesn't exist yet
 
             # Create config manager (triggers _setup_default_config)
             ConfigurationManager(template_provider=mock_provider)
 
-            # Verify template was fetched via the provider
             mock_provider.get_template_content.assert_called_with("global-config.yaml")
 
-            # Verify file was written
             mock_file.assert_called()
 
     def test_init_local_config_uses_library_template(self) -> None:
@@ -85,16 +82,13 @@ description: Example ensemble
             patch("llm_orc.core.config.config_manager.Path.exists") as mock_exists,
             patch("builtins.open", mock_open()),
         ):
-            # Setup mock paths
             mock_home.return_value = Path("/home/test")
             mock_cwd.return_value = Path("/project")
             mock_exists.return_value = False
 
-            # Create config manager and initialize local config
             config_manager = ConfigurationManager(template_provider=mock_provider)
             config_manager.init_local_config("test-project")
 
-            # Verify templates were fetched via the provider (global + local + ensemble)
             assert mock_provider.get_template_content.call_count == 3
             mock_provider.get_template_content.assert_any_call("global-config.yaml")
             mock_provider.get_template_content.assert_any_call("local-config.yaml")
@@ -114,14 +108,12 @@ description: Example ensemble
             "Template not found"
         )
 
-        # Create config manager with a provider that raises FileNotFoundError
         config_manager = ConfigurationManager(template_provider=mock_provider)
 
         with (
             patch("builtins.open", mock_open(read_data="fallback_content")),
             patch("llm_orc.core.config.config_manager.Path.exists", return_value=True),
         ):
-            # Should fallback to local template
             result = config_manager._get_template_config_content("test.yaml")
 
             assert result == "fallback_content"

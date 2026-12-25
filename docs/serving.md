@@ -268,7 +268,9 @@ Configuration is read from four tiers, highest precedence first:
 | global | `$XDG_CONFIG_HOME/llm-orc/`, default `~/.config/llm-orc/` | CRUD with `scope: global`, operator `*.local.yaml` overrides |
 | packaged | `llm_orc/serving_project/` in the wheel; this repo's `.llm-orc/` in a checkout | nothing (read-only; `brew upgrade` changes it) |
 
-Ensembles and scripts merge all four (first match wins). Model profiles,
+Ensembles and scripts merge all four (first match wins). Library scripts
+are the exception to the table: they are looked for only in an
+`llm-orchestra-library/` checkout, not at `LLM_ORC_LIBRARY_PATH`. Model profiles,
 for runs, `list_profiles`, `/api/profiles` and `llm-orc://profiles`,
 merge packaged → global → project and leave the library out;
 `validate_ensemble` and promotion still read it. The serving ensemble,

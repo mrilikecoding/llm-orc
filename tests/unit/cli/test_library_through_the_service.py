@@ -566,7 +566,7 @@ def test_with_no_library_every_door_says_so(tmp_path: Path) -> None:
     assert "wick-trim" in beside.stdout
 
 
-# --- the CLI's library package is gone -----------------------------------
+# --- nothing below the CLI imports it -----------------------------------
 
 
 def test_the_cli_library_package_is_gone() -> None:

@@ -40,7 +40,6 @@ class LibraryHandler:
         config_manager: ConfigurationManager,
         library_dir: Path | None = None,
     ) -> None:
-        """Initialize with config manager and optional library dir."""
         self._config_manager = config_manager
         self._library_dir = library_dir
 
@@ -49,7 +48,8 @@ class LibraryHandler:
         self._config_manager = ctx.config_manager
 
     def get_library_dir(self) -> Path:
-        """Where promotion writes. Reading asks :meth:`_find` instead."""
+        """Where promotion writes, and the path ``info`` gives with no library.
+        Reading asks :meth:`_find`."""
         if self._library_dir is not None:
             return self._library_dir
 

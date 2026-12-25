@@ -367,10 +367,8 @@ class TestCLI:
                 mock_storage.list_providers.return_value = ["anthropic-api"]
                 mock_storage_class.return_value = mock_storage
 
-                # Test the function
                 providers = get_available_providers(mock_config_manager)
 
-                # Should only include authenticated provider
                 assert "anthropic-api" in providers
                 assert "llama-server" not in providers
                 assert len(providers) == 1

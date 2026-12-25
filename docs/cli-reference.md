@@ -279,9 +279,10 @@ Reads merge project, library and global (for profiles, `list_profiles`, `/api/pr
 mcp__llm-orc__get_provider_status
 # → Shows the llama-server router with qwen3-8b, qwen3-14b models
 
-# 2. Find an ensemble
-mcp__llm-orc__library_search query="code review"
-# → Returns results including path "ensembles/code-analysis/security-review.yaml"
+# 2. Find an ensemble (search matches a stretch of the name or description,
+#    so "code review" finds nothing where "security" does)
+mcp__llm-orc__library_search query="security"
+# → Returns a result whose source is "ensembles/code-analysis/security-review.yaml"
 
 # 3. Check if it can run locally
 mcp__llm-orc__check_ensemble_runnable ensemble_name="security-review"
@@ -289,7 +290,7 @@ mcp__llm-orc__check_ensemble_runnable ensemble_name="security-review"
 
 # 4. Copy and adapt (source path is relative to library root)
 mcp__llm-orc__library_copy source="ensembles/code-analysis/security-review"
-mcp__llm-orc__update_ensemble ensemble_name="security-review" changes={"agents": [...]}
+mcp__llm-orc__update_ensemble ensemble_name="security-review" changes={"add_agents": [{"name": "summary", "model_profile": "default", "depends_on": ["security-architect"]}]} dry_run=false
 
 # 5. Run it
 mcp__llm-orc__invoke ensemble_name="security-review" input_data="Review this code..."
@@ -344,14 +345,14 @@ llm-orc reads the library from your machine. It takes the first of:
 
 The last two count only when their `ensembles/` holds something, so the empty folder a clone without `--recurse-submodules` leaves is skipped. First-start setup runs before a project is known, so for the second it looks in the current directory.
 
-This rule is for the `llm-orc library` commands, the MCP library tools and first-start setup. Runs and lists resolve the library as described under [Library Path Configuration](#library-path-configuration).
+This rule is for the `llm-orc library` commands, the MCP library tools and first-start setup. Runs and `llm-orc list-ensembles` find the library another way, described under [Library Path Configuration](#library-path-configuration).
 
 ```bash
 export LLM_ORC_LIBRARY_PATH=/path/to/llm-orchestra-library
 llm-orc library browse code-analysis
 ```
 
-With no library, all four commands say where they looked and exit 1. To get one, clone [llm-orchestra-library](https://github.com/mrilikecoding/llm-orchestra-library) and set `LLM_ORC_LIBRARY_PATH` to it. `LLM_ORC_LIBRARY_SOURCE` is no longer read: `remote` used to fetch from GitHub, and the no-library message now says it is ignored.
+With no library, all four commands say where they looked and exit 1. To get one, clone [llm-orchestra-library](https://github.com/mrilikecoding/llm-orchestra-library) and set `LLM_ORC_LIBRARY_PATH` to it. `LLM_ORC_LIBRARY_SOURCE` has no effect on where the library is found. With no library, the message says `remote` is ignored.
 
 ### Contributing to the Library
 
@@ -735,7 +736,7 @@ Preflight reports a listed file that is missing as `missing_script`, and
 
 Primitive scripts are resolvable at run time from the installed `llm_orc.primitives` package — a script agent referencing `primitives/...` resolves against the package regardless of `llm-orchestra-library/` or any environment variable (`ScriptResolver`'s "Priority 1.5: Installed package primitives"). But `llm-orc scripts list` does NOT enumerate them: it only scans `.llm-orc/scripts/primitives/` and `llm-orchestra-library/scripts/primitives/` (`PrimitiveRegistry.discover_primitives`), so a fresh `llm-orc init` with no environment variables set and neither directory populated reports "No scripts found." even though the built-in primitives are usable by script agents. `llm-orc init` does not copy anything from `llm-orchestra-library/`.
 
-Runs, `llm-orc list-ensembles`, model profiles and promotion resolve the library through `ConfigurationManager`, not by the rule under [Library Source Configuration](#library-source-configuration): `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory when there is no project.
+Ensemble lookup (runs and `llm-orc list-ensembles`), `validate_ensemble` and promotion do not use the rule under [Library Source Configuration](#library-source-configuration). They use `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory with no project. Library scripts are looked for only in an `llm-orchestra-library/` checkout, not at `LLM_ORC_LIBRARY_PATH`. Runs do not read library model profiles.
 
 ```bash
 export LLM_ORC_LIBRARY_PATH="/path/to/your/custom-library"
