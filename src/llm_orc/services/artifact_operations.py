@@ -2,7 +2,11 @@
 
 from pydantic import BaseModel, Field
 
+from llm_orc.core.execution.artifact_manager import RUN_TIMESTAMP
 from llm_orc.services.operations import Operation
+
+# A run's id, told from an ensemble's name by the timestamp it ends in.
+RUN_ID = rf".+/{RUN_TIMESTAMP}/?"
 
 _ENSEMBLE = 'An ensemble\'s name with its folders, such as "grp/nested"'
 _RUN_ID = (

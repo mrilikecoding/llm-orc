@@ -473,6 +473,11 @@ class OrchestraService:
     async def open_artifact(self, artifact_id: str) -> dict[str, Any]:
         return await self._artifact_handler.open_artifact(artifact_id)
 
+    async def show_artifact(
+        self, name_or_id: str, execution: str | None = None
+    ) -> dict[str, Any]:
+        return await self._artifact_handler.show_artifact(name_or_id, execution)
+
     # === Scripts ===
 
     async def list_scripts(self, arguments: dict[str, Any]) -> dict[str, Any]:

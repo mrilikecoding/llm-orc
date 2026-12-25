@@ -13,8 +13,6 @@ from llm_orc.schemas.script_agent import ScriptAgentOutput
 RECORD_FILENAME = "execution.json"
 # A run's folder as ``save_execution_results`` names it, a regular expression.
 RUN_TIMESTAMP = r"\d{8}-\d{6}-\d{3}"
-# A run's id, told from an ensemble's name by the timestamp it ends in.
-RUN_ID = rf".+/{RUN_TIMESTAMP}/?"
 
 
 class ArtifactManager:

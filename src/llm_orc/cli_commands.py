@@ -3,7 +3,6 @@
 import asyncio
 import datetime
 import json
-import re
 import sys
 import threading
 import time
@@ -989,16 +988,9 @@ def artifacts_show_command(
 ) -> None:
     """Show one run: a run's id, the run named by ``--execution``, or else the
     ensemble's newest."""
-    from llm_orc.core.execution.artifact_manager import RUN_ID
-
-    if execution_timestamp:
-        artifact_id = f"{ensemble_name.rstrip('/')}/{execution_timestamp}"
-    elif re.fullmatch(RUN_ID, ensemble_name):
-        artifact_id = ensemble_name
-    else:
-        artifact_id = f"{ensemble_name}/latest"
-
-    run = _ask_artifacts(lambda service: service.open_artifact(artifact_id))
+    run = _ask_artifacts(
+        lambda service: service.show_artifact(ensemble_name, execution_timestamp)
+    )
 
     if format_type == "json":
         _format_json_output(run)
