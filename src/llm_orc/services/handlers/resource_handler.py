@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleLoader
@@ -113,7 +114,8 @@ class ResourceHandler:
             raise ValueError(f"Invalid URI scheme: {uri}")
 
         path = uri[len("llm-orc://") :]
-        parts = path.split("/")
+        # a name's folders arrive as %2F, so the segments stay whole
+        parts = [unquote(part) for part in path.split("/")]
 
         if parts[0] == "ensembles":
             return await self.read_ensembles()

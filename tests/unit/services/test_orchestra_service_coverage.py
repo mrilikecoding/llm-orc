@@ -287,22 +287,3 @@ class TestEnsembleCrudDelegates:
             result = await service.analyze_execution(args)
 
         assert result == expected
-
-
-# ---------------------------------------------------------------------------
-# Line 326 — list_artifact_ensembles delegate
-# ---------------------------------------------------------------------------
-
-
-class TestArtifactManagerDelegate:
-    """list_artifact_ensembles delegates to artifact_manager.list_ensembles."""
-
-    def test_list_artifact_ensembles_delegates(self, service: OrchestraService) -> None:
-        """list_artifact_ensembles returns artifact_manager.list_ensembles result."""
-        expected: list[Any] = ["ens-a", "ens-b"]
-        with patch.object(
-            service.artifact_manager, "list_ensembles", return_value=expected
-        ):
-            result = service.list_artifact_ensembles()
-
-        assert result == expected

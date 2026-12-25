@@ -464,8 +464,14 @@ class OrchestraService:
     async def cleanup_artifacts(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._artifact_handler.cleanup_artifacts(arguments)
 
-    def list_artifact_ensembles(self) -> list[Any]:
-        return self.artifact_manager.list_ensembles()
+    async def list_artifacts(self) -> dict[str, Any]:
+        return await self._artifact_handler.list_artifacts()
+
+    async def list_artifact_runs(self, ensemble_name: str) -> dict[str, Any]:
+        return await self._artifact_handler.list_artifact_runs(ensemble_name)
+
+    async def open_artifact(self, artifact_id: str) -> dict[str, Any]:
+        return await self._artifact_handler.open_artifact(artifact_id)
 
     # === Scripts ===
 

@@ -118,8 +118,7 @@ class HelpHandler:
                 "set_project - Set active project directory for all operations"
             ),
             "core_execution": (
-                "invoke, list_ensembles, validate_ensemble, "
-                "update_ensemble, analyze_execution"
+                "invoke, list_ensembles, validate_ensemble, update_ensemble"
             ),
             "provider_discovery": (
                 "get_provider_status (check available models; verify=true asks "
@@ -138,7 +137,10 @@ class HelpHandler:
                 "list_scripts, get_script, test_script, create_script, delete_script"
             ),
             "library": ("library_browse, library_copy, library_search, library_info"),
-            "artifacts": "delete_artifact, cleanup_artifacts",
+            "artifacts": (
+                "list_artifacts, list_artifact_runs, read_artifact, "
+                "analyze_execution, delete_artifact, cleanup_artifacts"
+            ),
         }
 
     def _get_remotes_help(self) -> dict[str, Any]:

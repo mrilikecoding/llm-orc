@@ -137,6 +137,30 @@ class ArtifactHandler:
         self._project_path = ctx.project_path
         self._config_manager = ctx.config_manager
 
+    async def list_artifacts(self) -> dict[str, Any]:
+        """The ensembles with saved runs."""
+        return {"ensembles": self.manager().list_ensembles()}
+
+    async def list_artifact_runs(self, ensemble_name: str) -> dict[str, Any]:
+        """One ensemble's runs, newest first.
+
+        Raises:
+            NotFoundInScopeError: when it has none.
+            ValueError: when the name is refused.
+        """
+        if not ensemble_name:
+            raise ValueError("ensemble_name is required")
+        rows = await self.read_artifacts(ensemble_name)
+        if not rows:
+            raise NotFoundInScopeError(f"No saved runs of '{ensemble_name}'")
+        return {"runs": rows}
+
+    async def open_artifact(self, artifact_id: str) -> dict[str, Any]:
+        """``read_artifact`` by a run's whole id."""
+        if not artifact_id:
+            raise ValueError("artifact_id is required")
+        return await self.read_artifact(*split_id(artifact_id))
+
     async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
         """The rows of one ensemble's runs, newest first; none is an empty
         list. A damaged record's row says ``unreadable``."""
