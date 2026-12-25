@@ -2,7 +2,6 @@
 
 import datetime
 import json
-import re
 import shutil
 import time
 from collections.abc import Callable, Iterator
@@ -13,7 +12,6 @@ from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
 from llm_orc.core.execution.artifact_manager import RECORD_FILENAME, ArtifactManager
 from llm_orc.mcp.project_context import ProjectContext
-from llm_orc.services.artifact_operations import RUN_ID
 from llm_orc.services.handlers.scope import NotFoundInScopeError, resolve_unlinked
 
 
@@ -161,15 +159,15 @@ class ArtifactHandler:
     async def show_artifact(
         self, name_or_id: str, execution: str | None = None
     ) -> dict[str, Any]:
-        """The run ``execution`` of an ensemble, or the run a run's id names,
-        or else the ensemble's newest."""
+        """The run ``execution`` of an ensemble, or else the run saved under
+        exactly what was typed, or else the newest of the ensemble so named."""
+        name = name_or_id.rstrip("/")
         if execution:
-            artifact_id = f"{name_or_id.rstrip('/')}/{execution}"
-        elif re.fullmatch(RUN_ID, name_or_id):
-            artifact_id = name_or_id
-        else:
-            artifact_id = f"{name_or_id}/latest"
-        return await self.open_artifact(artifact_id)
+            return await self.open_artifact(f"{name}/{execution}")
+        self._folder(name)
+        if (self.artifacts_dir() / name / RECORD_FILENAME).is_file():
+            return await self.open_artifact(name)
+        return await self.open_artifact(f"{name}/latest")
 
     async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
         """The rows of one ensemble's runs, newest first; none is an empty
