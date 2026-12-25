@@ -170,7 +170,7 @@ Script agents use JSON I/O for seamless integration with LLM agents, enabling po
 
 ### Saved Runs
 
-A run is saved, except a run of an ensemble sent inline with the request, as `--remote` sends it, unless you keep its closure there with `--persist`. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp, such as `grp/nested/20261225-152232-075`.
+A run that finishes is saved, except a run of an ensemble sent inline with the request, as `--remote` sends it, unless you keep its closure there with `--persist`. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp, such as `grp/nested/20261225-152232-075`.
 
 ```bash
 # Ensembles that have saved runs, by their names with folders
