@@ -1,15 +1,24 @@
 import { signal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
-import { api, Artifact, ArtifactDetail as ArtifactDetailType } from '../api/client'
+import {
+  api,
+  ApiError,
+  Artifact,
+  ArtifactDetail as ArtifactDetailType,
+  ArtifactRun,
+} from '../api/client'
 import { SlidePanel } from '../components/SlidePanel'
 
 const artifacts = signal<Artifact[]>([])
 const loading = signal(true)
 const error = signal<string | null>(null)
 const selectedArtifact = signal<Artifact | null>(null)
-const artifactExecutions = signal<ArtifactDetailType[]>([])
-const loadingExecutions = signal(false)
-const selectedExecution = signal<ArtifactDetailType | null>(null)
+const runs = signal<ArtifactRun[]>([])
+const loadingRuns = signal(false)
+const runsError = signal<string | null>(null)
+const pickedRun = signal<string | null>(null)
+const execution = signal<ArtifactDetailType | null>(null)
+const executionError = signal<string | null>(null)
 
 async function loadArtifacts() {
   loading.value = true
@@ -23,35 +32,55 @@ async function loadArtifacts() {
   }
 }
 
-async function selectArtifact(artifact: Artifact) {
-  selectedArtifact.value = artifact
-  selectedExecution.value = null
-  loadingExecutions.value = true
+function reason(e: unknown): string {
+  if (e instanceof ApiError && e.reason) return e.reason
+  return e instanceof Error ? e.message : 'Failed to load'
+}
+
+async function pickRun(artifactId: string) {
+  pickedRun.value = artifactId
+  execution.value = null
+  executionError.value = null
   try {
-    artifactExecutions.value = await api.artifacts.getForEnsemble(artifact.name)
-    if (artifactExecutions.value.length > 0) {
-      selectedExecution.value = artifactExecutions.value[0]
-    }
-  } catch {
-    artifactExecutions.value = []
-  } finally {
-    loadingExecutions.value = false
+    const read = await api.artifacts.get(artifactId)
+    if (pickedRun.value === artifactId) execution.value = read
+  } catch (e) {
+    if (pickedRun.value === artifactId) executionError.value = reason(e)
   }
 }
 
-function formatDuration(ms: number): string {
-  if (ms < 1000) return `${ms}ms`
-  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
-  return `${(ms / 60000).toFixed(1)}m`
+async function selectArtifact(artifact: Artifact) {
+  selectedArtifact.value = artifact
+  runs.value = []
+  runsError.value = null
+  pickedRun.value = null
+  execution.value = null
+  executionError.value = null
+  loadingRuns.value = true
+  try {
+    const listed = await api.artifacts.runs(artifact.name)
+    if (selectedArtifact.value !== artifact) return
+    runs.value = listed
+    if (listed.length > 0) pickRun(listed[0].artifact_id)
+  } catch (e) {
+    if (selectedArtifact.value === artifact) runsError.value = reason(e)
+  } finally {
+    if (selectedArtifact.value === artifact) loadingRuns.value = false
+  }
+}
+
+function formatDuration(duration: string | number | null): string {
+  if (duration === null) return '-'
+  return typeof duration === 'number' ? `${duration.toFixed(1)}s` : duration
+}
+
+function printable(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
 
 function formatTimestamp(ts: string): string {
-  try {
-    const date = new Date(ts)
-    return date.toLocaleString()
-  } catch {
-    return ts
-  }
+  return new Date(ts).toLocaleString()
 }
 
 function ArtifactCard({ artifact }: { artifact: Artifact }) {
@@ -75,14 +104,25 @@ function ArtifactCard({ artifact }: { artifact: Artifact }) {
   )
 }
 
+const AGENT_BADGES: Record<string, string> = {
+  success: 'badge-success',
+  failed: 'badge-error',
+}
+
+function outcome(status: string | undefined): string {
+  if (status === 'completed') return 'Pass'
+  if (status === 'completed_with_errors') return 'Fail'
+  return status ?? '-'
+}
+
 function ExecutionMetrics({ execution }: { execution: ArtifactDetailType }) {
-  const successCount = execution.agents.filter((a) => a.status === 'completed').length
+  const successCount = execution.agents.filter((a) => a.status === 'success').length
   const totalAgents = execution.agents.length
 
   return (
     <div className="metrics-grid">
       <div className="metric">
-        <div className="value">{formatDuration(execution.total_duration_ms)}</div>
+        <div className="value">{formatDuration(execution.duration)}</div>
         <div className="label">Duration</div>
       </div>
       <div className="metric">
@@ -90,8 +130,8 @@ function ExecutionMetrics({ execution }: { execution: ArtifactDetailType }) {
         <div className="label">Succeeded</div>
       </div>
       <div className="metric">
-        <div className="value" style={{ color: execution.status === 'success' ? '#3fb950' : '#f85149' }}>
-          {execution.status === 'success' ? 'Pass' : 'Fail'}
+        <div className="value" style={{ color: execution.status === 'completed' ? '#3fb950' : '#f85149' }}>
+          {outcome(execution.status)}
         </div>
         <div className="label">Status</div>
       </div>
@@ -109,12 +149,12 @@ function AgentResults({ execution }: { execution: ArtifactDetailType }) {
             <summary>
               <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <strong>{agent.name}</strong>
-                <span className={`badge ${agent.status === 'completed' ? 'badge-success' : 'badge-error'}`}>
+                <span className={`badge ${AGENT_BADGES[agent.status ?? ''] ?? 'badge-primary'}`}>
                   {agent.status}
                 </span>
               </span>
             </summary>
-            <pre><code>{agent.result || agent.error || 'No output'}</code></pre>
+            <pre><code>{[printable(agent.error), printable(agent.result)].filter(Boolean).join('\n') || 'No output'}</code></pre>
           </details>
         ))}
       </div>
@@ -123,7 +163,7 @@ function AgentResults({ execution }: { execution: ArtifactDetailType }) {
 }
 
 function SynthesisResult({ execution }: { execution: ArtifactDetailType }) {
-  const text = execution.deliverable ?? execution.synthesis
+  const text = printable(execution.deliverable ?? execution.synthesis)
   if (!text) return null
 
   return (
@@ -133,6 +173,45 @@ function SynthesisResult({ execution }: { execution: ArtifactDetailType }) {
         <pre style={{ whiteSpace: 'pre-wrap' }}><code>{text}</code></pre>
       </article>
     </div>
+  )
+}
+
+function RunPicker() {
+  return (
+    <div style={{ marginBottom: '1rem' }}>
+      <p className="muted-label">Select Execution</p>
+      <div role="group">
+        {runs.value.map((run, idx) => (
+          <button
+            key={run.artifact_id}
+            className={pickedRun.value === run.artifact_id ? '' : 'outline secondary'}
+            onClick={() => pickRun(run.artifact_id)}
+            title={run.status}
+            style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}
+          >
+            #{runs.value.length - idx}{' '}
+            <span className={`status-dot ${run.status === 'completed' ? 'success' : 'error'}`} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function PickedRun() {
+  if (executionError.value) {
+    return <p style={{ color: '#f85149' }}>{executionError.value}</p>
+  }
+  const read = execution.value
+  if (!read) return <p aria-busy="true">Loading execution...</p>
+
+  return (
+    <>
+      <p><small>{read.timestamp ? formatTimestamp(read.timestamp) : read.artifact_id}</small></p>
+      <ExecutionMetrics execution={read} />
+      <AgentResults execution={read} />
+      <SynthesisResult execution={read} />
+    </>
   )
 }
 
@@ -147,37 +226,16 @@ function ArtifactDetailPanel() {
       subtitle={`${artifact?.executions_count || 0} execution${artifact?.executions_count !== 1 ? 's' : ''}`}
       width="xl"
     >
-      {loadingExecutions.value ? (
+      {loadingRuns.value ? (
         <p aria-busy="true">Loading executions...</p>
-      ) : artifactExecutions.value.length === 0 ? (
+      ) : runsError.value ? (
+        <p style={{ color: '#f85149' }}>{runsError.value}</p>
+      ) : runs.value.length === 0 ? (
         <p>No executions found</p>
       ) : (
         <>
-          <div style={{ marginBottom: '1rem' }}>
-            <p className="muted-label">Select Execution</p>
-            <div role="group">
-              {artifactExecutions.value.map((exec, idx) => (
-                <button
-                  key={exec.timestamp}
-                  className={selectedExecution.value?.timestamp === exec.timestamp ? '' : 'outline secondary'}
-                  onClick={() => (selectedExecution.value = exec)}
-                  style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}
-                >
-                  #{artifactExecutions.value.length - idx}{' '}
-                  <span className={`status-dot ${exec.status === 'success' ? 'success' : 'error'}`} />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {selectedExecution.value && (
-            <>
-              <p><small>{formatTimestamp(selectedExecution.value.timestamp)}</small></p>
-              <ExecutionMetrics execution={selectedExecution.value} />
-              <AgentResults execution={selectedExecution.value} />
-              <SynthesisResult execution={selectedExecution.value} />
-            </>
-          )}
+          <RunPicker />
+          <PickedRun />
         </>
       )}
     </SlidePanel>
