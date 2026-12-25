@@ -3,14 +3,19 @@
 Every run is made by running a script-only ensemble, through ``llm-orc
 invoke`` or the MCP ``invoke`` tool. Every answer comes from the CLI, the
 served app or its /mcp route. Files on disk are only read, to say which runs
-exist, except where a test cuts a record short to damage it.
+exist, except where a test cuts a record short to damage it or sets a run
+folder's time back to age it.
 """
 
 from __future__ import annotations
 
 import datetime
 import json
+import os
 import re
+import shutil
+import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -34,6 +39,30 @@ print(json.dumps({{"data": "{_LONG} " + sys.stdin.read()}}))
 
 _BROKEN = """import sys
 sys.exit("broken on purpose")
+"""
+
+_ITEMS = """print('["alpha-item", "beta-item"]')
+"""
+
+_MARK = """import json, sys
+print(json.dumps({"data": "fanned<" + sys.stdin.read() + ">"}))
+"""
+
+# One agent that fans out over a list, and one skipped for a failed dependency.
+_FAN = """name: fan
+description: saved runs
+agents:
+  - name: items
+    script: items.py
+  - name: fanned
+    script: mark.py
+    depends_on: [items]
+    fan_out: true
+  - name: broke
+    script: broken.py
+  - name: gated
+    script: echo.py
+    depends_on: [broke]
 """
 
 _NO_SUCH_RUN = "20200101-000000-000"
@@ -86,6 +115,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
     scripts.mkdir(parents=True)
     (scripts / "echo.py").write_text(_ECHO)
     (scripts / "broken.py").write_text(_BROKEN)
+    (scripts / "items.py").write_text(_ITEMS)
+    (scripts / "mark.py").write_text(_MARK)
     for file, name in _ENSEMBLES.items():
         target = root / ".llm-orc" / "ensembles" / f"{file}.yaml"
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -95,12 +126,23 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
             f"  - name: first\n    script: echo.py\n"
             f"{second if name == 'mixed' else ''}"
         )
+    (root / ".llm-orc" / "ensembles" / "fan.yaml").write_text(_FAN)
     monkeypatch.chdir(root)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:1")
     monkeypatch.setenv("LLM_ORC_LIBRARY_PATH", str(tmp_path / "library"))
     monkeypatch.setattr(web_api, "_orchestra_service", None)
     return _Project(root)
+
+
+@pytest.fixture
+def local_zone() -> Iterator[None]:
+    """A zone well off UTC, so a UTC time cannot pass for the local one."""
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setenv("TZ", "Asia/Kolkata")
+        time.tzset()
+        yield
+    time.tzset()
 
 
 def _cli(*arguments: str) -> Result:
@@ -139,12 +181,12 @@ def _call_with_notifications(
     return next(dict(m["result"]) for m in messages if "result" in m)
 
 
-def _invoke_streamed(project: _Project, ensemble: str) -> list[str]:
+def _invoke_streamed(project: _Project, ensemble: str, data: str = "hi") -> list[str]:
     """One run by the MCP ``invoke`` tool; answers the ids it saved."""
     before = set(project.records())
     with _client() as client:
         result = _call_with_notifications(
-            client, "invoke", {"ensemble_name": ensemble, "input_data": "hi"}
+            client, "invoke", {"ensemble_name": ensemble, "input_data": data}
         )
     assert result.get("isError") is not True, result
     new = sorted(set(project.records()) - before)
@@ -185,6 +227,65 @@ def _timestamps(rows: list[Any]) -> list[str]:
     return [str(row["id"]).rsplit("/", 1)[-1] for row in rows]
 
 
+def _record(project: _Project, run: str) -> dict[str, Any]:
+    return dict(json.loads(project.records()[run].read_text()))
+
+
+def _started(record: dict[str, Any]) -> datetime.datetime:
+    """When a saved run started, in the local zone."""
+    if "metadata" in record:
+        started = record["metadata"]["started_at"]
+        return datetime.datetime.fromtimestamp(started).astimezone()
+    return datetime.datetime.fromisoformat(record["timestamp"]).astimezone()
+
+
+def _assert_is_start(text: Any, record: dict[str, Any]) -> None:
+    """An ISO time that is the run's start; without a zone it reads as local."""
+    assert isinstance(text, str), text
+    moment = datetime.datetime.fromisoformat(text).astimezone()
+    assert abs((moment - _started(record)).total_seconds()) < 5, text
+
+
+def _age(project: _Project, run: str, days: int) -> None:
+    then = time.time() - days * 24 * 60 * 60
+    os.utime(project.records()[run].parent, (then, then))
+
+
+def _assert_opens_that_run(
+    client: TestClient, mcp: _Mcp, run: str, inputs: dict[str, str]
+) -> None:
+    """All three doors answer with this run's input and no other run's."""
+    others = set(inputs.values()) - {inputs[run]}
+    shown = _cli("artifacts", "show", run)
+    assert shown.exit_code == 0, f"{run}: {shown.output}"
+    answers = [
+        shown.output,
+        json.dumps(_get(client, run)["agents"]),
+        json.dumps(_answer(mcp, "read_artifact", {"artifact_id": run})["agents"]),
+    ]
+    for answer in answers:
+        assert inputs[run] in answer, run
+        assert not any(other in answer for other in others), run
+
+
+def _assert_keeps_the_record(answer: dict[str, Any], record: dict[str, Any]) -> None:
+    """Nothing saved is taken away, and each agent is as it was saved."""
+    filled = {"id", "artifact_id", "timestamp", "duration", "agents"}
+    for key in set(record) - filled:
+        assert answer.get(key) == record[key], key
+    agents = {agent["name"]: agent for agent in answer["agents"]}
+    assert set(agents) == set(record["results"])
+    for name, saved in record["results"].items():
+        assert agents[name]["status"] == saved["status"], name
+        if saved["status"] == "failed":
+            assert agents[name]["error"] == saved["error"], name
+        else:
+            assert agents[name]["result"] == saved["response"], name
+    zoned = datetime.datetime.fromisoformat(answer["timestamp"])
+    assert zoned.tzinfo is not None, answer["timestamp"]
+    _assert_is_start(answer["timestamp"], record)
+
+
 def _cut_short(record: Path) -> None:
     text = record.read_text()
     record.write_text(text[: len(text) // 2])
@@ -193,40 +294,94 @@ def _cut_short(record: Path) -> None:
 # AC-1
 
 
-def test_every_listed_name_and_run_opens_in_all_three(project: _Project) -> None:
-    for ensemble in ("top", "grp/nested", "grp/nested", "grp/deep/below"):
-        _invoke(project, ensemble)
-    for ensemble in ("other-name", "grp/top", "mixed"):
-        _invoke(project, ensemble)
-    _invoke_streamed(project, "grp/nested")
+def test_every_listed_name_and_run_opens_in_all_three(
+    project: _Project, local_zone: None
+) -> None:
+    ensembles = ["top", "grp/nested", "grp/nested", "grp/deep/below"]
+    ensembles += ["other-name", "grp/top", "mixed"]
+    inputs = {
+        _invoke(project, ensemble, f"input-{number:02d}"): f"input-{number:02d}"
+        for number, ensemble in enumerate(ensembles)
+    }
+    for run in _invoke_streamed(project, "grp/nested", "input-streamed"):
+        inputs[run] = "input-streamed"
     runs = set(project.records())
     terminal = _names(json.loads(_cli("artifacts", "list", "--format", "json").output))
+    plain = _cli("artifacts", "list")
+
+    assert plain.exit_code == 0, plain.output
+    for name in _NAMES:
+        alone = rf"(?<![\w/-]){re.escape(name)}(?![\w/-])"
+        assert re.search(alone, plain.output), f"{name}: {plain.output}"
 
     with _client() as client:
         mcp = _Mcp(client)
-        rest = _names(_get(client))
+        ensemble_rows = _get(client)
+        rest = _names(ensemble_rows)
         agents = _names(_rows(_answer(mcp, "list_artifacts", {})))
 
         assert rest == agents == terminal == sorted(_NAMES)
+        for row in ensemble_rows:
+            stamps = sorted(r.rsplit("/", 1)[1] for r in project.runs(row["name"]))
+            assert row["executions_count"] == len(stamps), row
+            assert row["latest_execution"] == stamps[-1], row
         for name in terminal:
             expected = sorted(r.rsplit("/", 1)[1] for r in project.runs(name))
             listed = _get(client, name)
             offered = _rows(_answer(mcp, "list_artifact_runs", {"ensemble_name": name}))
             assert sorted(_timestamps(listed)) == expected, name
             assert sorted(_timestamps(offered)) == expected, name
-            assert _cli("artifacts", "show", name).exit_code == 0, name
+            for rows in (listed, offered):
+                ids = sorted(row["artifact_id"] for row in rows)
+                assert ids == project.runs(name), name
+                for row in rows:
+                    record = _record(project, row["artifact_id"])
+                    _assert_is_start(row["timestamp"], record)
+                    if "metadata" in record:
+                        saved = record["metadata"].get("duration")
+                        assert row["duration"] == saved, row
+                    _assert_opens_that_run(client, mcp, row["artifact_id"], inputs)
+            newest = _cli("artifacts", "show", name)
+            assert newest.exit_code == 0, f"{name}: {newest.output}"
+            assert inputs[project.runs(name)[-1]] in newest.output, name
 
         for run in sorted(runs):
             name, stamp = run.rsplit("/", 1)
             shown = _cli("artifacts", "show", name, "--execution", stamp)
             assert shown.exit_code == 0, f"{run}: {shown.output}"
-            assert _get(client, run)["agents"], run
-            assert _answer(mcp, "read_artifact", {"artifact_id": run})["agents"], run
+            assert inputs[run] in shown.output, run
+            _assert_opens_that_run(client, mcp, run, inputs)
+            assert _get(client, run)["artifact_id"] == run
+
+        [mixed] = project.runs("mixed")
+        record = _record(project, mixed)
+        _assert_keeps_the_record(_get(client, mixed), record)
+        _assert_keeps_the_record(
+            _answer(mcp, "read_artifact", {"artifact_id": mixed}), record
+        )
+        analysis = _answer(mcp, "analyze_execution", {"artifact_id": mixed})
+        assert analysis["analysis"] == {
+            "total_agents": 2,
+            "successful_agents": 1,
+            "failed_agents": 1,
+        }
+
+        nested = project.runs("grp/nested")
+        stamps = sorted(run.rsplit("/", 1)[1] for run in nested)
+        rows = mcp.read_resource("llm-orc://artifacts/grp%2Fnested")
+        assert sorted(_timestamps(rows)) == stamps
+        record_read = mcp.read_resource(f"llm-orc://artifact/grp%2Fnested/{stamps[0]}")
+        assert inputs[nested[0]] in json.dumps(record_read["agents"])
+        metrics = mcp.read_resource("llm-orc://metrics/grp%2Fnested")
+        assert metrics["total_executions"] == len(nested)
 
 
 def test_the_runs_a_cleanup_dry_run_names_open(project: _Project) -> None:
-    for ensemble in ("top", "grp/nested", "grp/nested", "grp/deep/below"):
-        _invoke(project, ensemble)
+    ensembles = ("top", "grp/nested", "grp/nested", "grp/deep/below")
+    inputs = {
+        _invoke(project, ensemble, f"input-{number:02d}"): f"input-{number:02d}"
+        for number, ensemble in enumerate(ensembles)
+    }
     runs = sorted(project.records())
 
     with _client() as client:
@@ -241,12 +396,20 @@ def test_the_runs_a_cleanup_dry_run_names_open(project: _Project) -> None:
         assert sorted(everything["would_delete"]) == runs
         assert sorted(one["would_delete"]) == project.runs("grp/nested")
         for run in everything["would_delete"]:
-            name, stamp = run.rsplit("/", 1)
-            assert _get(client, run)["agents"], run
-            assert _answer(mcp, "read_artifact", {"artifact_id": run})["agents"], run
-            assert _cli("artifacts", "show", name, "--execution", stamp).exit_code == 0
+            _assert_opens_that_run(client, mcp, run, inputs)
+        assert sorted(project.records()) == runs
 
-    assert sorted(project.records()) == runs
+        fresh = _answer(mcp, "cleanup_artifacts", {"dry_run": False})
+        assert fresh["deleted"] == []
+        assert sorted(project.records()) == runs
+
+        old, recent = project.runs("grp/nested")
+        _age(project, old, days=40)
+        _age(project, recent, days=20)
+        aged = _answer(mcp, "cleanup_artifacts", {"dry_run": False})
+
+    assert aged["deleted"] == [old]
+    assert sorted(project.records()) == [run for run in runs if run != old]
 
 
 def test_a_damaged_run_is_listed_as_unreadable_and_asking_says_so(
@@ -286,6 +449,8 @@ def test_a_damaged_run_is_listed_as_unreadable_and_asking_says_so(
     never_run = _cli("artifacts", "show", "idle")
     assert damaged.exit_code != 0
     assert "grp/nested" in damaged.output
+    assert never_run.exit_code != 0, never_run.output
+    assert "idle" in never_run.output
     assert damaged.output.replace("grp/nested", "") != never_run.output.replace(
         "idle", ""
     )
@@ -295,22 +460,25 @@ def test_a_damaged_run_is_listed_as_unreadable_and_asking_says_so(
 
 
 def _assert_says_when(output: str, record: dict[str, Any]) -> None:
-    """The output holds the run's date and time, local or UTC."""
-    if "metadata" in record:
-        started = record["metadata"]["started_at"]
-        local = datetime.datetime.fromtimestamp(started)
-    else:
-        local = datetime.datetime.fromisoformat(record["timestamp"])
-    moments = (local, local.astimezone(datetime.UTC))
-    patterns = [f"{m:%Y-%m-%d}[T ]{m:%H:%M}" for m in moments]
+    """The local date and time with its zone, or UTC that says it is UTC."""
+    local = _started(record)
+    utc = local.astimezone(datetime.UTC)
+    offset = f"{local:%z}"
+    local_zone = rf"(?:(?:UTC|GMT)?{re.escape(offset[:3])}:?{offset[3:]}|{local:%Z}\b)"
+    utc_zone = r"(?:Z\b|\+00:?00|(?:UTC|GMT)\b(?![+-]))"
+    seconds = r"(?::\d\d(?:\.\d+)?)?\s*\(?"
+    patterns = [
+        rf"{moment:%Y-%m-%d}[T ]{moment:%H:%M}{seconds}{zone}"
+        for moment, zone in ((local, local_zone), (utc, utc_zone))
+    ]
     assert any(re.search(p, output) for p in patterns), output
 
 
 def test_show_prints_when_status_and_each_agents_whole_result_and_error(
-    project: _Project,
+    project: _Project, local_zone: None
 ) -> None:
     run = _invoke(project, "mixed", "marker-input")
-    record = json.loads(project.records()[run].read_text())
+    record = _record(project, run)
     error = record["results"]["second"]["error"]
 
     result = _cli("artifacts", "show", "mixed")
@@ -325,12 +493,31 @@ def test_show_prints_when_status_and_each_agents_whole_result_and_error(
     assert re.search(r"first\b.*?\bsuccess\b", rest, re.DOTALL), result.output
     assert re.search(r"second\b.*?\bfailed\b", rest, re.DOTALL), result.output
 
+    _invoke(project, "top")
+    clean = _cli("artifacts", "show", "top")
+    assert clean.exit_code == 0, clean.output
+    assert re.search(r"\bcompleted\b", clean.output), clean.output
+    assert "completed_with_errors" not in clean.output
 
-def test_show_prints_the_runs_the_streamed_path_saves(project: _Project) -> None:
+    fan = _record(project, _invoke(project, "fan"))
+    assert fan["results"]["gated"]["status"] == "skipped", fan["results"]
+    assert len(fan["results"]["fanned"]["response"]) == 2, fan["results"]
+    shown = _cli("artifacts", "show", "fan")
+    assert shown.exit_code == 0, f"{shown.output}{shown.exception!r}"
+    assert re.search(r"gated\b.*?\bskipped\b", shown.output, re.DOTALL), shown.output
+    assert shown.output.count("fanned<") >= 2, shown.output
+    for item in ("alpha-item", "beta-item"):
+        # once from the agent that listed it, once from the one fanned over it
+        assert shown.output.count(item) >= 2, shown.output
+
+
+def test_show_prints_the_runs_the_streamed_path_saves(
+    project: _Project, local_zone: None
+) -> None:
     saved = _invoke_streamed(project, "mixed")
 
     for run in saved:
-        record = json.loads(project.records()[run].read_text())
+        record = _record(project, run)
         result = _cli(
             "artifacts", "show", "mixed", "--execution", run.rsplit("/", 1)[1]
         )
@@ -545,10 +732,15 @@ def test_each_artifact_route_offers_what_its_tool_offers(project: _Project) -> N
 
 
 def test_each_artifact_route_answers_what_its_tool_answers(
-    project: _Project,
+    project: _Project, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first = _invoke(project, "grp/nested")
-    second = _invoke(project, "grp/nested")
+    other = _Project(tmp_path / "other")
+    shutil.copytree(project.root / ".llm-orc", other.root / ".llm-orc")
+    with monkeypatch.context() as patched:
+        patched.chdir(other.root)
+        elsewhere = _invoke(other, "top", "input-elsewhere")
+    first = _invoke(project, "grp/nested", "input-first")
+    second = _invoke(project, "grp/nested", "input-second")
 
     with _client() as client:
         mcp = _Mcp(client)
@@ -557,20 +749,37 @@ def test_each_artifact_route_answers_what_its_tool_answers(
         assert _rows(offered) == _get(client, "grp/nested")
         read = _answer(mcp, "read_artifact", {"artifact_id": first})
         assert read == _get(client, first)
+        assert "input-first" in json.dumps(read["agents"])
         analyzed = client.post(f"/api/artifacts/{first}/analyze")
         assert analyzed.status_code == 200, analyzed.text
         assert _answer(mcp, "analyze_execution", {"artifact_id": first}) == (
             analyzed.json()
         )
+        unconfirmed = mcp.call("delete_artifact", {"artifact_id": second})
+        assert unconfirmed.get("isError") is True, unconfirmed
+        assert sorted(project.records()) == [first, second]
         over_rest = client.delete(f"/api/artifacts/{first}")
         over_mcp = _answer(
             mcp, "delete_artifact", {"artifact_id": second, "confirm": True}
         )
 
-    assert over_rest.status_code == 200, over_rest.text
-    assert over_rest.json() == {"deleted": True, "artifact_id": first}
-    assert over_mcp == {"deleted": True, "artifact_id": second}
-    assert not project.records()
+        assert over_rest.status_code == 200, over_rest.text
+        assert over_rest.json() == {"deleted": True, "artifact_id": first}
+        assert over_mcp == {"deleted": True, "artifact_id": second}
+        assert not project.records()
+        assert _get(client) == []
+        assert _rows(_answer(mcp, "list_artifacts", {})) == []
+        assert json.loads(_cli("artifacts", "list", "--format", "json").output) == []
+
+        _answer(mcp, "set_project", {"path": str(other.root)})
+        switched = _rows(_answer(mcp, "list_artifacts", {}))
+        runs = _answer(mcp, "list_artifact_runs", {"ensemble_name": "top"})
+        opened = _answer(mcp, "read_artifact", {"artifact_id": elsewhere})
+
+        assert _names(switched) == ["top"]
+        assert [row["artifact_id"] for row in _rows(runs)] == [elsewhere]
+        assert "input-elsewhere" in json.dumps(opened["agents"])
+        assert _get(client) == switched
 
 
 # AC-5
