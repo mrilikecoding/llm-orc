@@ -278,21 +278,6 @@ class ArtifactHandler:
             },
         }
 
-    def get_artifacts_dir(self) -> Path:
-        """Get artifacts directory path.
-
-        Returns:
-            Path to artifacts directory.
-        """
-        assert self._config_manager is not None
-        global_config_path = Path(self._config_manager.global_config_dir)
-        if global_config_path.name == "artifacts" and global_config_path.exists():
-            return global_config_path
-
-        return (
-            resolve_state_dir(self._config_manager.local_config_dir) / ARTIFACTS_DIRNAME
-        )
-
     async def delete_artifact(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Delete an artifact."""
         artifact_id = arguments.get("artifact_id")
