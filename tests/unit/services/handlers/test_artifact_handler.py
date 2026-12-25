@@ -32,9 +32,6 @@ def _analyzing(artifact: dict[str, Any]) -> ArtifactHandler:
     return handler
 
 
-# ---------------------------------------------------------------------------
-
-
 class TestReadArtifact:
     """read_artifact reads execution.json or raises."""
 
@@ -118,7 +115,7 @@ class TestArtifactsDir:
 
 
 # -------------------------------------------------------------------
-# read_artifacts — lines 158-187
+# read_artifacts
 # -------------------------------------------------------------------
 
 
@@ -227,7 +224,7 @@ class TestArtifactsDirFollowsState:
 
 
 class TestAnalyzeExecution:
-    """Tests for analyze_execution (lines 182-197)."""
+    """Tests for analyze_execution."""
 
     async def test_raises_when_artifact_id_missing(self) -> None:
         """analyze_execution raises ValueError when artifact_id is absent."""

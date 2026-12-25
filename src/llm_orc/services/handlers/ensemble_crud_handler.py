@@ -254,7 +254,7 @@ def _agent_to_dict(agent: Any) -> dict[str, Any]:
 
 
 class EnsembleCrudHandler:
-    """Handles ensemble create, delete, update, and analysis operations."""
+    """Handles ensemble create, delete and update operations."""
 
     def __init__(
         self,

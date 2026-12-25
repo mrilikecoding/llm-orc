@@ -1,4 +1,4 @@
-"""Artifact management handler for MCP server."""
+"""Saved runs: listing, reading, analysis, delete and cleanup."""
 
 import datetime
 import json
@@ -223,7 +223,7 @@ class ArtifactHandler:
         raise ValueError(f"Every saved record of '{name}' is damaged")
 
     def artifacts_dir(self) -> Path:
-        """The artifacts directory, through the state rule (#196)."""
+        """The artifacts directory, through the state rule."""
         local: Path | None
         if self._config_manager is not None:
             local = self._config_manager.local_config_dir
