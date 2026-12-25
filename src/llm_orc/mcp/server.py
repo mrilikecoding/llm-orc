@@ -499,7 +499,10 @@ class MCPServer:
 
             Args:
                 browse_type: Type to browse (ensembles, scripts, all)
-                category: Optional category filter
+                category: Optional filter. For ensembles, a folder under
+                    ensembles/, nested ones included (validation/primitive).
+                    For scripts, the name of the folder the script is in,
+                    which its row shows as category.
             """
             result = await self._service.library_browse(
                 {"type": browse_type, "category": category}
@@ -515,7 +518,10 @@ class MCPServer:
             """Copy from library to local project.
 
             Args:
-                source: Library path to copy from
+                source: Library path to copy from: what library_browse and
+                    library_search give an ensemble in source. A script's
+                    rows have no source; give its path inside the library,
+                    such as scripts/<folders>/<name>.py
                 destination: Optional file name, relative to the local
                     ensembles or scripts directory
                 overwrite: Whether to overwrite existing files
