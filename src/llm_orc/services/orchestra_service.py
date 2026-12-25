@@ -506,6 +506,12 @@ class OrchestraService:
     async def library_info(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._library_handler.info(arguments)
 
+    async def library_categories(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        return await self._library_handler.categories(arguments)
+
+    async def library_show(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        return await self._library_handler.show(arguments)
+
     # === Provider discovery ===
 
     async def get_provider_status(self, arguments: dict[str, Any]) -> dict[str, Any]:
