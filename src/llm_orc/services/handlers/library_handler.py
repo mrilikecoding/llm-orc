@@ -323,10 +323,7 @@ def _resolve_source(
     path = inside(filename)
     if not filename.endswith(".yaml") and (ensemble_only or not path.is_file()):
         path = inside(f"{filename}.yaml")
-    found = path.is_file()
-    if ensemble_only:
-        found = under_ensembles and _is_ensemble_file(path)
-    if not found:
+    if not path.is_file() or (ensemble_only and not under_ensembles):
         raise ValueError(f"Source not found in library: {source}")
     if not path.resolve().is_relative_to(scope_dir.resolve()):
         raise ValueError(
