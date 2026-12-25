@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 from pathlib import Path
@@ -10,6 +11,11 @@ import pytest
 from click.testing import CliRunner, Result
 
 from llm_orc.cli import cli
+from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.core.execution.effects import EffectContext
+from llm_orc.core.execution.executor_factory import ExecutorFactory
+from llm_orc.services.orchestra_service import OrchestraService
+from tests.unit.core.execution.effect_helpers import effect_ensemble, load
 from tests.unit.services.handlers.saved_runs import FIRST, SECOND, save
 
 
@@ -91,6 +97,28 @@ def test_show_takes_latest_for_a_run(artifacts: Path) -> None:
 
     assert shown.exit_code == 0, shown.output
     assert json.loads(shown.output)["artifact_id"] == f"top/{SECOND}"
+
+
+def test_a_suspended_run_lists_opens_and_prints_as_suspended(
+    artifacts: Path,
+) -> None:
+    """A script-only run waiting on a client's command, saved by the executor."""
+    executor = ExecutorFactory.create_root_executor()
+    executor.attach_effect_context(
+        EffectContext(ledger={}, turn_salt="turn-1", nonce="0123456789ab")
+    )
+    asyncio.run(executor.execute(load(effect_ensemble()), "go"))
+    service = OrchestraService(config_manager=ConfigurationManager(provision=False))
+
+    [row] = asyncio.run(service.list_artifact_runs("effect-test"))["runs"]
+    opened = asyncio.run(service.open_artifact(row["artifact_id"]))
+    shown = _cli("show", row["artifact_id"])
+
+    assert row["status"] == "suspended"
+    assert opened["status"] == "suspended"
+    assert shown.exit_code == 0, shown.output
+    assert "Status: suspended" in shown.output.splitlines()
+    assert "  run: suspended" in shown.output.splitlines()
 
 
 @pytest.mark.parametrize("name", ["missing", "./top", "", "top/latest"])
