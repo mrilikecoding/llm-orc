@@ -1,8 +1,8 @@
 """Outcome pins for the caller contract (fail-closed-composition, Doctrine
-11): drive the REAL `llm-orc invoke` CLI command end to end — a real
+11): drive the REAL `llm-orc invoke` CLI command end to end (a real
 executor running real script agents, through Click's own command
-dispatch — for a clean run, a failed-terminal run, a when:-skip-only
-run, and a run with a ``validation:`` block that is read back. No mocked
+dispatch) for a clean run, a failed-terminal run, a when:-skip-only run,
+and a run with a ``validation:`` block that is read back. No mocked
 executor or service: these pin what a shell script actually sees (exit
 code, parsed stdout), not an internal call shape.
 """
