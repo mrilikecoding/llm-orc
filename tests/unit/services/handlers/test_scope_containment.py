@@ -275,7 +275,7 @@ class TestArtifactNamesStayInArtifacts:
         return artifacts, victim
 
     def _handler(self, tmp_path: Path) -> ArtifactHandler:
-        return ArtifactHandler(project_path=tmp_path, config_manager=_config(tmp_path))
+        return ArtifactHandler(config_manager=_config(tmp_path))
 
     async def test_delete_refuses_an_ensemble_part_above_the_artifacts_dir(
         self, tmp_path: Path, state: tuple[Path, Path]
@@ -851,7 +851,7 @@ class TestArtifactLinksAreNotFollowed:
         return artifacts, outside
 
     def _handler(self, tmp_path: Path) -> ArtifactHandler:
-        return ArtifactHandler(project_path=tmp_path, config_manager=_config(tmp_path))
+        return ArtifactHandler(config_manager=_config(tmp_path))
 
     @pytest.mark.parametrize("dry_run", [True, False])
     async def test_named_cleanup_through_a_linked_ensemble_dir_is_refused(

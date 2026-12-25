@@ -26,7 +26,7 @@ def handler(mock_config_manager: Any) -> ArtifactHandler:
 
 
 def _analyzing(artifact: dict[str, Any]) -> ArtifactHandler:
-    handler = ArtifactHandler()
+    handler = ArtifactHandler(config_manager=MagicMock())
     handler._saved_record = MagicMock(return_value=("run1", artifact))  # type: ignore[method-assign]
     return handler
 
@@ -184,13 +184,13 @@ class TestAnalyzeExecution:
 
     async def test_raises_when_artifact_id_missing(self) -> None:
         """analyze_execution raises ValueError when artifact_id is absent."""
-        handler = ArtifactHandler()
+        handler = ArtifactHandler(config_manager=MagicMock())
 
         with pytest.raises(ValueError, match="artifact_id is required"):
             await handler.analyze_execution({})
 
     async def test_an_id_with_no_slash_is_not_found(self) -> None:
-        handler = ArtifactHandler()
+        handler = ArtifactHandler(config_manager=MagicMock())
 
         with pytest.raises(ValueError, match="Artifact not found: no-slash-here"):
             await handler.analyze_execution({"artifact_id": "no-slash-here"})

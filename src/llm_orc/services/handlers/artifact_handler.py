@@ -119,18 +119,11 @@ def _row(name: str, run: str, record: dict[str, Any] | None) -> dict[str, Any]:
 class ArtifactHandler:
     """Manages execution artifact operations."""
 
-    def __init__(
-        self,
-        project_path: Path | None = None,
-        config_manager: ConfigurationManager | None = None,
-    ) -> None:
-        """Initialize with optional project path and configuration manager."""
-        self._project_path = project_path
+    def __init__(self, config_manager: ConfigurationManager) -> None:
         self._config_manager = config_manager
 
     def set_project_context(self, ctx: ProjectContext) -> None:
         """Update handler to use new project context."""
-        self._project_path = ctx.project_path
         self._config_manager = ctx.config_manager
 
     async def list_artifacts(self) -> dict[str, Any]:
@@ -225,16 +218,7 @@ class ArtifactHandler:
 
     def artifacts_dir(self) -> Path:
         """The artifacts directory, through the state rule."""
-        local: Path | None
-        if self._config_manager is not None:
-            local = self._config_manager.local_config_dir
-        elif (
-            self._project_path is not None
-            and (self._project_path / ".llm-orc").is_dir()
-        ):
-            local = self._project_path / ".llm-orc"
-        else:
-            local = None
+        local = self._config_manager.local_config_dir
         return resolve_state_dir(local) / ARTIFACTS_DIRNAME
 
     def manager(self) -> ArtifactManager:

@@ -622,7 +622,7 @@ class TestDetermineSourceUsesTiers:
         handler = ResourceHandler(
             ConfigurationManager(project_dir=tmp_path / "noproj", provision=False),
             EnsembleLoader(),
-            ArtifactHandler(),
+            ArtifactHandler(config_manager=MagicMock()),
         )
         source = handler.determine_source(packaged_serving_project / "ensembles")
         assert source == "packaged"
@@ -633,7 +633,7 @@ class TestDetermineSourceUsesTiers:
         handler = ResourceHandler(
             ConfigurationManager(project_dir=tmp_path / "noproj", provision=False),
             EnsembleLoader(),
-            ArtifactHandler(),
+            ArtifactHandler(config_manager=MagicMock()),
         )
         entries = await handler.read_ensembles()
         sources = {e["name"]: e["source"] for e in entries}
