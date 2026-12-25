@@ -545,55 +545,6 @@ class TestArtifactManagerMirroredDirectoryStructure:
         assert "legacy-ensemble" in ensemble_names
         assert "research/ai-safety/research-ensemble" in ensemble_names
 
-    def test_get_latest_results_with_relative_path(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test that get_latest_results works with mirrored directory structure."""
-        ensemble_name = "data-processor"
-        relative_path = "testing/integration"
-        results = {"output": "processed data", "status": "success"}
-
-        artifact_manager.save_execution_results(
-            ensemble_name=ensemble_name,
-            results=results,
-            timestamp="20240115-103000-123",
-            relative_path=relative_path,
-        )
-
-        # Should be able to retrieve latest results using relative path
-        latest_results = artifact_manager.get_latest_results(
-            ensemble_name, relative_path=relative_path
-        )
-
-        assert latest_results is not None
-        assert latest_results["output"] == "processed data"
-        assert latest_results["status"] == "success"
-
-    def test_get_execution_results_with_relative_path(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test that get_execution_results works with mirrored directory structure."""
-        ensemble_name = "validator"
-        relative_path = "research/validation"
-        timestamp = "20240115-103000-123"
-        results = {"validation": "passed", "score": 95}
-
-        artifact_manager.save_execution_results(
-            ensemble_name=ensemble_name,
-            results=results,
-            timestamp=timestamp,
-            relative_path=relative_path,
-        )
-
-        # Should be able to retrieve specific execution results
-        execution_results = artifact_manager.get_execution_results(
-            ensemble_name, timestamp, relative_path=relative_path
-        )
-
-        assert execution_results is not None
-        assert execution_results["validation"] == "passed"
-        assert execution_results["score"] == 95
-
     def test_nested_relative_paths_create_deep_directory_structure(
         self, artifact_manager: ArtifactManager, temp_dir: Path
     ) -> None:
@@ -644,17 +595,6 @@ class TestArtifactManagerMirroredDirectoryStructure:
         )
 
         assert result_dir.exists()
-
-        # Legacy methods should still work
-        latest_results = artifact_manager.get_latest_results(ensemble_name)
-        assert latest_results is not None
-        assert latest_results["compatibility"] == "maintained"
-
-        execution_results = artifact_manager.get_execution_results(
-            ensemble_name, timestamp
-        )
-        assert execution_results is not None
-        assert execution_results["compatibility"] == "maintained"
 
 
 class TestArtifactManagerListEnsembles:
@@ -882,22 +822,6 @@ class TestArtifactManagerEndToEndIntegration:
             prefix = f"{relative_path}/" if relative_path else ""
             assert f"{prefix}{ensemble_name}" in found_names
 
-        # Test get_latest_results works for both mirrored and legacy
-        for ensemble_name, relative_path, expected_data in ensembles:
-            latest = artifact_manager.get_latest_results(
-                ensemble_name, relative_path=relative_path
-            )
-            assert latest is not None
-            assert latest["task"] == expected_data["task"]
-
-        # Test get_execution_results works for specific timestamps
-        for ensemble_name, relative_path, expected_data in ensembles:
-            execution = artifact_manager.get_execution_results(
-                ensemble_name, "20240115-103001-123", relative_path=relative_path
-            )
-            assert execution is not None
-            assert execution["task"] == expected_data["task"]
-
 
 class TestArtifactManagerEdgeCases:
     """Test edge cases and error paths for ArtifactManager."""
@@ -912,114 +836,6 @@ class TestArtifactManagerEdgeCases:
 
         result = artifact_manager._format_duration(999)
         assert result == "999ms"
-
-    def test_get_latest_results_no_symlink(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_latest_results when latest symlink doesn't exist."""
-        # Create ensemble dir without latest symlink
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        ensemble_dir.mkdir(parents=True)
-
-        result = artifact_manager.get_latest_results("test_ensemble")
-        assert result is None
-
-    def test_get_latest_results_no_execution_json(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_latest_results when execution.json doesn't exist."""
-        # Create ensemble dir with symlink but no execution.json
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        ensemble_dir.mkdir(parents=True)
-
-        # Create target directory
-        target_dir = ensemble_dir / "20240101-120000-000"
-        target_dir.mkdir()
-
-        # Create symlink
-        latest_link = ensemble_dir / "latest"
-        latest_link.symlink_to(target_dir)
-
-        result = artifact_manager.get_latest_results("test_ensemble")
-        assert result is None
-
-    def test_get_latest_results_invalid_json(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_latest_results with invalid JSON."""
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        ensemble_dir.mkdir(parents=True)
-
-        target_dir = ensemble_dir / "20240101-120000-000"
-        target_dir.mkdir()
-
-        # Create invalid JSON file
-        execution_json = target_dir / "execution.json"
-        execution_json.write_text("not valid json {")
-
-        latest_link = ensemble_dir / "latest"
-        latest_link.symlink_to(target_dir)
-
-        result = artifact_manager.get_latest_results("test_ensemble")
-        assert result is None
-
-    def test_get_latest_results_non_dict_json(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_latest_results with JSON that isn't a dict."""
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        ensemble_dir.mkdir(parents=True)
-
-        target_dir = ensemble_dir / "20240101-120000-000"
-        target_dir.mkdir()
-
-        # Create JSON that's a list, not a dict
-        execution_json = target_dir / "execution.json"
-        execution_json.write_text(json.dumps(["not", "a", "dict"]))
-
-        latest_link = ensemble_dir / "latest"
-        latest_link.symlink_to(target_dir)
-
-        result = artifact_manager.get_latest_results("test_ensemble")
-        assert result is None
-
-    def test_get_execution_results_no_directory(
-        self, artifact_manager: ArtifactManager
-    ) -> None:
-        """Test get_execution_results when execution directory doesn't exist."""
-        result = artifact_manager.get_execution_results(
-            "nonexistent", "20240101-120000-000"
-        )
-        assert result is None
-
-    def test_get_execution_results_no_execution_json(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_execution_results when execution.json doesn't exist."""
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        execution_dir = ensemble_dir / "20240101-120000-000"
-        execution_dir.mkdir(parents=True)
-
-        result = artifact_manager.get_execution_results(
-            "test_ensemble", "20240101-120000-000"
-        )
-        assert result is None
-
-    def test_get_execution_results_invalid_json(
-        self, artifact_manager: ArtifactManager, temp_dir: Path
-    ) -> None:
-        """Test get_execution_results with invalid JSON."""
-        ensemble_dir = temp_dir / ".llm-orc" / "artifacts" / "test_ensemble"
-        execution_dir = ensemble_dir / "20240101-120000-000"
-        execution_dir.mkdir(parents=True)
-
-        execution_json = execution_dir / "execution.json"
-        execution_json.write_text("invalid json")
-
-        result = artifact_manager.get_execution_results(
-            "test_ensemble", "20240101-120000-000"
-        )
-        assert result is None
 
     def test_validate_script_output_success_none(
         self, artifact_manager: ArtifactManager

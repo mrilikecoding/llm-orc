@@ -13,6 +13,8 @@ from llm_orc.schemas.script_agent import ScriptAgentOutput
 RECORD_FILENAME = "execution.json"
 # A run's folder as ``save_execution_results`` names it, a regular expression.
 RUN_TIMESTAMP = r"\d{8}-\d{6}-\d{3}"
+# A run's id, told from an ensemble's name by the timestamp it ends in.
+RUN_ID = rf".+/{RUN_TIMESTAMP}/?"
 
 
 class ArtifactManager:
@@ -310,82 +312,6 @@ class ArtifactManager:
             and folder.is_dir()
             and self.folder_contents(run_id) == ([], [])
         )
-
-    def get_latest_results(
-        self, ensemble_name: str, relative_path: str | None = None
-    ) -> dict[str, Any] | None:
-        """Get the latest execution results for an ensemble.
-
-        Args:
-            ensemble_name: Name of the ensemble
-            relative_path: Optional relative path for mirrored directory structure
-
-        Returns:
-            Latest execution results or None if not found
-        """
-        artifacts_dir = self.artifacts_dir
-
-        # Use mirrored directory structure if relative_path is provided
-        if relative_path:
-            ensemble_dir = artifacts_dir / relative_path / ensemble_name
-        else:
-            ensemble_dir = artifacts_dir / ensemble_name
-
-        latest_link = ensemble_dir / "latest"
-
-        if not latest_link.exists():
-            return None
-
-        # Read the execution.json file
-        execution_json = latest_link / "execution.json"
-        if not execution_json.exists():
-            return None
-
-        try:
-            with execution_json.open("r") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-                return None
-        except (OSError, json.JSONDecodeError):
-            return None
-
-    def get_execution_results(
-        self, ensemble_name: str, timestamp: str, relative_path: str | None = None
-    ) -> dict[str, Any] | None:
-        """Get specific execution results by timestamp.
-
-        Args:
-            ensemble_name: Name of the ensemble
-            timestamp: Execution timestamp
-            relative_path: Optional relative path for mirrored directory structure
-
-        Returns:
-            Execution results or None if not found
-        """
-        artifacts_dir = self.artifacts_dir
-
-        # Use mirrored directory structure if relative_path is provided
-        if relative_path:
-            execution_dir = artifacts_dir / relative_path / ensemble_name / timestamp
-        else:
-            execution_dir = artifacts_dir / ensemble_name / timestamp
-
-        if not execution_dir.exists():
-            return None
-
-        execution_json = execution_dir / "execution.json"
-        if not execution_json.exists():
-            return None
-
-        try:
-            with execution_json.open("r") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-                return None
-        except (OSError, json.JSONDecodeError):
-            return None
 
     def validate_script_output(
         self, script_output: ScriptAgentOutput

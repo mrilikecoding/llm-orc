@@ -6,7 +6,7 @@ The routes for the artifact operations.
 from fastapi import APIRouter
 from starlette.convertors import Convertor, register_url_convertor
 
-from llm_orc.core.execution.artifact_manager import RUN_TIMESTAMP
+from llm_orc.core.execution.artifact_manager import RUN_ID
 from llm_orc.services.artifact_operations import ARTIFACT_OPERATIONS
 from llm_orc.web.api import get_orchestra_service
 from llm_orc.web.api.operation_routes import Route, add_operation_routes
@@ -23,7 +23,7 @@ class _Text(Convertor[str]):
 
 
 class _RunId(_Text):
-    regex = rf".+/{RUN_TIMESTAMP}/?"
+    regex = RUN_ID
 
 
 class _EnsembleName(_Text):
