@@ -3,6 +3,8 @@
 Status: review round 2 rework complete. Issues: #172, #176. Prior commit:
 `aeac3265` (first author's attempt, superseded by round 1).
 
+2026-12-25: the library source rule now lives in `core/config/library_source.py`, the remote source is gone, and the #172 tests named below are in `tests/unit/core/config/test_library_source.py`.
+
 ## The two invariants
 
 **#176 (accept gate, `accept_executor.py` + `accept_executor_runner.py`).**

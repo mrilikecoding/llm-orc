@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Reading the library from GitHub. `LLM_ORC_LIBRARY_SOURCE=remote` is
+  ignored by the library commands and by first-start setup, which used it
+  to fetch the global config and profile templates. Clone the library and
+  set `LLM_ORC_LIBRARY_PATH`. `requests` is no longer a direct dependency.
+
 ### Changed
 - The profile MCP tools and the `/api/profiles` routes are built from one
   table, so a profile setting is declared once.
@@ -21,8 +27,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `update_profile`, which refuses the call's own fields and writes any
   other key as given.
 - `update_profile` checks the type of the settings it knows in `changes`.
+- The `llm-orc library` commands and the MCP library tools use one code
+  path and find the library by one rule: see "Library Source
+  Configuration" in docs/cli-reference.md. A checkout is looked for in
+  the project's root, so one in a folder below it is no longer found, and
+  with a `~/.llm-orc` that covers every folder under home without a
+  project of its own. A wrong `LLM_ORC_LIBRARY_PATH` falls through for
+  the tools too, and an empty folder they find by themselves no longer
+  counts.
+- With no library, the four commands say where they looked and exit 1,
+  and `library_browse`, `library_copy` and `library_search` refuse.
+- `library categories` lists the categories the library has, and
+  `library browse` of an unknown one names them.
+- `library browse` and tab completion give what to type after the
+  category, such as `neon-shadows-detective/ensemble`.
+- `library copy` writes to the project you are in, not to a new
+  `.llm-orc` in a subfolder, and prints the path. `--global` no longer
+  sets up the rest of the global config.
+- Names that lead out of the library's `ensembles/`, or out of the target
+  folder, are refused. An error prints once.
+- `library_browse` honors `category`, its ensemble rows carry `source`,
+  and it lists every ensemble file, so `library_search` finds them too.
+- `library_copy` names an ensemble's file after its `name:` unless
+  `destination` is given, and refuses an ensemble file that is not a
+  mapping.
 
 ### Fixed
+- `library show` no longer crashes when `depends_on` holds mappings.
 - REST create and update take `temperature` and `max_tokens`, which were
   dropped.
 - Over REST a profile call the service refuses answers 404 when the name

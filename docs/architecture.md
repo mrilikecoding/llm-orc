@@ -152,9 +152,8 @@ Fan-out is woven into the existing phase-based execution pipeline in `EnsembleEx
   - Network science: Topology generation and analysis
   - Research: Statistical tests and experimental design
 - **Library Management**: Dynamic source configuration
-  - Local submodule support for development
-  - Remote GitHub fallback for production
-  - Automatic script copying during initialization
+  - Read from this machine only: [Library Source Configuration](cli-reference.md#library-source-configuration) says where
+  - `core/config/library_source.py` finds the folder for the library commands, the MCP library tools and first-start setup; `LibraryHandler` lists, shows and copies from it
 
 ### Configuration System
 
@@ -189,7 +188,7 @@ Fan-out is woven into the existing phase-based execution pipeline in `EnsembleEx
 ### Application Service Layer
 
 #### OrchestraService (`llm_orc/services/orchestra_service.py`)
-Shared application service composing all handlers. Both the MCP server and web API delegate to this service for ensemble management, execution, and configuration. Owns all handler instances, `ConfigurationManager`, `EnsembleLoader`, and `ArtifactManager`.
+Shared application service composing all handlers. The MCP server, the web API and the CLI commands that need it (`invoke` and `library` among them) delegate to this service for ensemble management, execution, and configuration. Owns all handler instances, `ConfigurationManager`, `EnsembleLoader`, and `ArtifactManager`.
 
 #### ProjectContext (`llm_orc/mcp/project_context.py`)
 Frozen dataclass grouping `project_path` and `ConfigurationManager` into a single immutable value object. When `set_project` is called, a new `ProjectContext` is created and propagated atomically to all handlers.
