@@ -259,7 +259,7 @@ These tools and the `/api/artifacts` routes are built from one table (`services/
 - `list_artifacts` - The ensembles that have saved runs
 - `list_artifact_runs` - One ensemble's saved runs, newest first
 - `read_artifact` - One saved run
-- `analyze_execution` - Count a saved run's successful and failed agents
+- `analyze_execution` - Count a saved run's agents that succeeded and that did not
 - `delete_artifact` - Delete one saved run
 - `cleanup_artifacts` - Delete old runs (supports dry-run)
 

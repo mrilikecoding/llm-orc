@@ -170,7 +170,7 @@ Script agents use JSON I/O for seamless integration with LLM agents, enabling po
 
 ### Saved Runs
 
-Every run is saved. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp, such as `grp/nested/20261225-152232-075`.
+A run is saved, except a run of an ensemble sent inline with the request, as `--remote` sends it, unless you keep its closure there with `--persist`. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp, such as `grp/nested/20261225-152232-075`.
 
 ```bash
 # Ensembles that have saved runs, by their names with folders
@@ -286,8 +286,8 @@ Reads merge project, library and global (for profiles, `list_profiles`, `/api/pr
 | `list_artifacts` | The ensembles that have saved runs |
 | `list_artifact_runs` | One ensemble's saved runs (`ensemble_name`), newest first |
 | `read_artifact` | One saved run (`artifact_id`); `latest` in the timestamp's place means the newest |
-| `analyze_execution` | Count a saved run's successful and failed agents (`artifact_id`) |
-| `delete_artifact` | Delete one saved run (`artifact_id`, requires confirmation) |
+| `analyze_execution` | Count a saved run's agents that succeeded and that did not (`artifact_id`) |
+| `delete_artifact` | Delete one saved run (`artifact_id`, requires `confirm: true`) |
 | `cleanup_artifacts` | Delete runs older than `older_than_days` (30), of one ensemble or all; a dry run unless `dry_run` is false |
 
 A run's id is its ensemble's name with its folders, a slash, and the run's timestamp. These tools refuse an argument they do not declare. The `/api/artifacts` routes are built from the same table: a GET path that ends in a slash and a run's timestamp is a run, any other is an ensemble, and a run or an ensemble that is not there answers 404.

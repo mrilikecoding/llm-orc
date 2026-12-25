@@ -48,8 +48,9 @@ def _id_time(run: str) -> datetime.datetime:
 
 
 def _started(record: dict[str, Any], run: str) -> str | None:
-    """When the run started, as ISO with its zone. A time saved without one
-    is local, and so is the one in the run's id."""
+    """When the run started, as ISO with its zone; for a record that holds
+    only ``timestamp``, the time it was saved. A time saved without a zone is
+    local, and so is the one in the run's id."""
     metadata = _mapping(record.get("metadata"))
     sources: tuple[tuple[Callable[[Any], datetime.datetime], Any], ...] = (
         (datetime.datetime.fromtimestamp, metadata.get("started_at")),

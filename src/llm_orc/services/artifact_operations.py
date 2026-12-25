@@ -61,7 +61,7 @@ ARTIFACT_OPERATIONS = (
     ),
     Operation(
         "analyze_execution",
-        "Count a saved run's successful and failed agents.",
+        "Count a saved run's agents that succeeded and that did not.",
         ReadArtifactInput,
         lambda service, arguments: service.analyze_execution(arguments),
     ),
