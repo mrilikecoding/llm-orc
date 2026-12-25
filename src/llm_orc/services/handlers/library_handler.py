@@ -211,25 +211,16 @@ class LibraryHandler:
     async def info(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Get library information."""
         library = self._find()
-        library_dir = library or self.get_library_dir()
+        ensembles = _ensemble_files(library) if library else []
+        scripts = _script_rows(library) if library else []
 
-        result: dict[str, Any] = {
-            "path": str(library_dir),
+        return {
+            "path": str(library or self.get_library_dir()),
             "exists": library is not None and library.exists(),
-            "ensembles_count": 0,
-            "scripts_count": 0,
-            "categories": [],
+            "ensembles_count": len(ensembles),
+            "scripts_count": len(scripts),
+            "categories": sorted({script["category"] for script in scripts}),
         }
-
-        if library is None:
-            return result
-
-        scripts = _script_rows(library)
-        result["ensembles_count"] = len(_ensemble_files(library))
-        result["scripts_count"] = len(scripts)
-        result["categories"] = sorted({script["category"] for script in scripts})
-
-        return result
 
 
 def typed_after(category: str, source: str) -> str:
