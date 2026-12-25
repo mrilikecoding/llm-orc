@@ -929,7 +929,6 @@ class MCPServer:
             "invoke": svc.invoke,
             "validate_ensemble": svc.validate_ensemble,
             "update_ensemble": svc.update_ensemble,
-            "analyze_execution": svc.analyze_execution,
             # Ensemble CRUD
             "list_ensembles": self._list_ensembles_tool,
             "create_ensemble": svc.create_ensemble,
