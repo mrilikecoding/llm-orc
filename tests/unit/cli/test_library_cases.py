@@ -320,6 +320,41 @@ def test_an_absolute_path_into_the_library_is_still_an_ensemble(
     assert _files(project / ".llm-orc") == ["ensembles/given-name.yaml"]
 
 
+@pytest.mark.parametrize(
+    ("at", "content"),
+    [
+        ("c/data.json", '{"name": "renamed", "inputs": []}\n'),
+        ("c/README.md", "# c\n\n- not a mapping\n"),
+    ],
+    ids=["data", "readme"],
+)
+def test_a_file_under_ensembles_that_is_not_yaml_is_not_an_ensemble(
+    library: Path, project: Path, at: str, content: str
+) -> None:
+    _write(library / "ensembles" / at, content)
+
+    for command in ("show", "copy"):
+        assert f"not found in library: ensembles/{at}" in _refused(command, at)
+    assert _files(project) == []
+    _tool("library_copy", source=f"ensembles/{at}")
+
+    name = Path(at).name
+    assert _files(project / ".llm-orc") == [f"ensembles/{name}"]
+    assert (project / ".llm-orc" / "ensembles" / name).read_text() == content
+
+
+def test_the_terminal_takes_the_yaml_file_beside_one_of_the_bare_name(
+    library: Path, project: Path
+) -> None:
+    _ensemble(library, "c/one", "one")
+    _write(library / "ensembles" / "c" / "one", "notes\n")
+
+    assert "Ensemble: one\n" in _said("show", "c/one")
+    _said("copy", "c/one")
+
+    assert _files(project / ".llm-orc") == ["ensembles/one.yaml"]
+
+
 # --- copying -------------------------------------------------------------
 
 
