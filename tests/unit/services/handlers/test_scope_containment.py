@@ -385,9 +385,7 @@ class TestPromotionNamesStayInTheTier:
         handler = PromotionHandler(
             config_manager=config,
             profile_handler=MagicMock(),
-            library_handler=LibraryHandler(
-                config, MagicMock(), library_dir=tmp_path / "lib"
-            ),
+            library_handler=LibraryHandler(config, library_dir=tmp_path / "lib"),
             provider_handler=provider,
             find_ensemble=lambda name: EnsembleConfig(
                 name=name, description="d", agents=[]
@@ -500,7 +498,7 @@ class TestLibraryCopyStaysInTheLibraryAndTheTier:
         return lib
 
     def _handler(self, project: Path, library: Path) -> LibraryHandler:
-        return LibraryHandler(_config(project), MagicMock(), library_dir=library)
+        return LibraryHandler(_config(project), library_dir=library)
 
     async def test_source_above_the_library_is_refused(
         self, project: Path, library: Path
@@ -625,7 +623,7 @@ class TestWritesDoNotFollowALinkOutside:
         (library / "ensembles" / "outside.yaml").write_text(_ENSEMBLE)
         outside = project / "elsewhere.yaml"
         (project / ".llm-orc" / "ensembles" / "outside.yaml").symlink_to(outside)
-        handler = LibraryHandler(_config(project), MagicMock(), library_dir=library)
+        handler = LibraryHandler(_config(project), library_dir=library)
 
         with pytest.raises(ValueError, match="not allowed"):
             await handler.copy({"source": "ensembles/outside.yaml", "overwrite": True})

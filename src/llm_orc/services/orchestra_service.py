@@ -92,9 +92,7 @@ class OrchestraService:
         self._profile_handler = ProfileHandler(self.config_manager)
         self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._script_handler = ScriptHandler(config_manager=self.config_manager)
-        self._library_handler = LibraryHandler(
-            self.config_manager, self.ensemble_loader
-        )
+        self._library_handler = LibraryHandler(self.config_manager)
         self._provider_handler = ProviderHandler(
             self._profile_handler,
             self.find_ensemble_by_name,

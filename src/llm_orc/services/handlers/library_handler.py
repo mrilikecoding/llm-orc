@@ -9,7 +9,6 @@ from typing import Any
 import yaml
 
 from llm_orc.core.config.config_manager import ConfigurationManager
-from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.core.config.library_source import find_library, no_library_message
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import check_write_target, resolve_in_dir
@@ -39,12 +38,10 @@ class LibraryHandler:
     def __init__(
         self,
         config_manager: ConfigurationManager,
-        ensemble_loader: EnsembleLoader,
         library_dir: Path | None = None,
     ) -> None:
-        """Initialize with config manager, ensemble loader, and optional library dir."""
+        """Initialize with config manager and optional library dir."""
         self._config_manager = config_manager
-        self._ensemble_loader = ensemble_loader
         self._library_dir = library_dir
 
     def set_project_context(self, ctx: ProjectContext) -> None:
