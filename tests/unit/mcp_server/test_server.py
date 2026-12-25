@@ -684,8 +684,6 @@ class TestMCPServerArtifactTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """An id with no slash names no run."""
-        server._artifact_handler._project_path = tmp_path
-
         with pytest.raises(ValueError, match="Artifact not found: invalid"):
             await server.call_tool(
                 "delete_artifact", {"artifact_id": "invalid", "confirm": True}
@@ -696,8 +694,6 @@ class TestMCPServerArtifactTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """Delete artifact fails if not found."""
-        server._artifact_handler._project_path = tmp_path
-
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(
                 "delete_artifact",
@@ -713,7 +709,6 @@ class TestMCPServerArtifactTools:
         artifacts_dir = base / "test-ensemble" / "20231201_120000"
         artifacts_dir.mkdir(parents=True)
         (artifacts_dir / "execution.json").write_text("{}")
-        server._artifact_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "delete_artifact",
@@ -738,7 +733,6 @@ class TestMCPServerArtifactTools:
         # Set old modification time
         old_time = time.time() - (60 * 24 * 60 * 60)  # 60 days ago
         os.utime(artifacts_dir, (old_time, old_time))
-        server._artifact_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "cleanup_artifacts", {"older_than_days": 30, "dry_run": True}
@@ -762,7 +756,6 @@ class TestMCPServerArtifactTools:
         (artifacts_dir / "execution.json").write_text("{}")
         old_time = time.time() - (60 * 24 * 60 * 60)
         os.utime(artifacts_dir, (old_time, old_time))
-        server._artifact_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "cleanup_artifacts", {"older_than_days": 30, "dry_run": False}
@@ -789,8 +782,6 @@ class TestMCPServerArtifactTools:
             artifact_dir.mkdir(parents=True)
             (artifact_dir / "execution.json").write_text("{}")
             os.utime(artifact_dir, (old_time, old_time))
-
-        server._artifact_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "cleanup_artifacts",

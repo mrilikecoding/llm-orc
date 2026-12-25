@@ -185,10 +185,6 @@ class MCPServer:
         return self._service._script_handler
 
     @property
-    def _artifact_handler(self) -> Any:
-        return self._service._artifact_handler
-
-    @property
     def _provider_handler(self) -> Any:
         return self._service._provider_handler
 
