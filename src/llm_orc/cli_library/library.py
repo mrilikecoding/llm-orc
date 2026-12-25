@@ -4,47 +4,22 @@ from pathlib import Path
 from typing import Any
 
 import click
-import requests
 import yaml
 
 from llm_orc.core.config.config_manager import ConfigurationManager
-from llm_orc.core.config.library_source import (
-    get_library_source_config as _get_library_source_config,
-)
+from llm_orc.core.config.library_source import find_library
 
 
 def get_library_categories() -> list[str]:
     """Get list of available library categories by scanning the library directory."""
-    source_type, source_path = _get_library_source_config()
-
-    if source_type == "local" and source_path:
-        # Scan local library directory for actual categories
-        ensembles_dir = Path(source_path) / "ensembles"
-        if not ensembles_dir.exists():
-            return []
-
-        # Get all subdirectories as categories
-        categories = [
-            d.name
-            for d in ensembles_dir.iterdir()
-            if d.is_dir() and not d.name.startswith(".")
-        ]
-        return sorted(categories)
-    if source_type == "remote":
-        # Hardcoded list for remote (can't easily scan remote directories)
-        categories = [
-            "code-analysis",
-            "idea-exploration",
-            "research-analysis",
-            "decision-support",
-            "problem-decomposition",
-            "learning-facilitation",
-        ]
-        return categories
-    # No library resolved anywhere (#172 F4): nothing to serve, and never
-    # the caller's cwd — an empty local path is never treated as a
-    # directory to scan.
-    return []
+    library = find_library(Path.cwd())
+    if library is None or not (library / "ensembles").is_dir():
+        return []
+    return sorted(
+        d.name
+        for d in (library / "ensembles").iterdir()
+        if d.is_dir() and not d.name.startswith(".")
+    )
 
 
 def get_library_categories_with_descriptions() -> list[tuple[str, str]]:
@@ -61,15 +36,11 @@ def get_library_categories_with_descriptions() -> list[tuple[str, str]]:
 
 
 def get_category_ensembles(category: str) -> list[dict[str, Any]]:
-    """Get ensembles for a specific category from local or remote source."""
-    source_type, source_path = _get_library_source_config()
-
-    if source_type == "local" and source_path:
-        return _get_local_category_ensembles(category, Path(source_path))
-    if source_type == "remote":
-        return _get_remote_category_ensembles(category)
-    # No library resolved anywhere (#172 F4): nothing to serve.
-    return []
+    """Get ensembles for a specific category."""
+    library = find_library(Path.cwd())
+    if library is None:
+        return []
+    return _get_local_category_ensembles(category, library)
 
 
 def _get_local_category_ensembles(
@@ -109,63 +80,12 @@ def _get_local_category_ensembles(
     return ensembles
 
 
-def _get_remote_category_ensembles(category: str) -> list[dict[str, Any]]:
-    """Get ensembles from remote GitHub repository."""
-    base_api_url = (
-        "https://api.github.com/repos/mrilikecoding/llm-orchestra-library/contents"
-    )
-
-    try:
-        # Fetch directory contents from GitHub API
-        response = requests.get(f"{base_api_url}/ensembles/{category}", timeout=10)
-        response.raise_for_status()
-
-        files = response.json()
-        ensembles = []
-
-        for file_info in files:
-            # Only process .yaml files (skip README.md and other files)
-            if file_info.get("type") == "file" and file_info.get("name", "").endswith(
-                ".yaml"
-            ):
-                ensemble_name = file_info["name"].replace(".yaml", "")
-                ensemble_path = f"{category}/{file_info['name']}"
-
-                # Try to fetch ensemble content to get description
-                try:
-                    content = fetch_ensemble_content(ensemble_path)
-                    ensemble_data = yaml.safe_load(content)
-                    description = ensemble_data.get(
-                        "description", "No description available"
-                    )
-                except (requests.RequestException, yaml.YAMLError):
-                    description = "No description available"
-
-                ensembles.append(
-                    {
-                        "name": ensemble_name,
-                        "description": description,
-                        "path": ensemble_path,
-                    }
-                )
-
-        return ensembles
-
-    except requests.RequestException:
-        # Fallback to empty list if GitHub API is unavailable
-        return []
-
-
 def fetch_ensemble_content(ensemble_path: str) -> str:
-    """Fetch ensemble content from local or remote source."""
-    source_type, source_path = _get_library_source_config()
-
-    if source_type == "local" and source_path:
-        return _fetch_local_ensemble_content(ensemble_path, Path(source_path))
-    if source_type == "remote":
-        return _fetch_remote_ensemble_content(ensemble_path)
-    # No library resolved anywhere (#172 F4): nothing to fetch.
-    raise FileNotFoundError(f"Ensemble not found: {ensemble_path}")
+    """Fetch ensemble content from the library."""
+    library = find_library(Path.cwd())
+    if library is None:
+        raise FileNotFoundError(f"Ensemble not found: {ensemble_path}")
+    return _fetch_local_ensemble_content(ensemble_path, library)
 
 
 def _fetch_local_ensemble_content(ensemble_path: str, library_path: Path) -> str:
@@ -180,26 +100,6 @@ def _fetch_local_ensemble_content(ensemble_path: str, library_path: Path) -> str
         with open(full_path, encoding="utf-8") as f:
             return f.read()
     except OSError as e:
-        raise FileNotFoundError(f"Ensemble not found: {ensemble_path}") from e
-
-
-def _fetch_remote_ensemble_content(ensemble_path: str) -> str:
-    """Fetch ensemble content from remote GitHub repository."""
-    base_url = (
-        "https://raw.githubusercontent.com/mrilikecoding/llm-orchestra-library/main"
-    )
-
-    # Handle .yaml extension
-    if not ensemble_path.endswith(".yaml"):
-        ensemble_path += ".yaml"
-
-    url = f"{base_url}/ensembles/{ensemble_path}"
-
-    try:
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        return response.text
-    except requests.RequestException as e:
         raise FileNotFoundError(f"Ensemble not found: {ensemble_path}") from e
 
 
