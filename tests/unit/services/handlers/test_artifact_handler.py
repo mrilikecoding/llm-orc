@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -129,10 +129,9 @@ class TestReadArtifacts:
         mock_config_manager: Any,
     ) -> None:
         """Returns [] when the ensemble artifacts dir doesn't exist."""
-        mock_config_manager.global_config_dir = str(tmp_path)
-        patch_target = "llm_orc.services.handlers.artifact_handler.Path.cwd"
-        with patch(patch_target, return_value=tmp_path):
-            result = await handler.read_artifacts("no-such")
+        mock_config_manager.global_config_dir = str(tmp_path / "global")
+        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
+        result = await handler.read_artifacts("no-such")
 
         assert result == []
 
@@ -157,9 +156,7 @@ class TestReadArtifacts:
         }
         (run_dir / "execution.json").write_text(json.dumps(execution))
         mock_config_manager.global_config_dir = str(tmp_path / "global")
-        patch_target = "llm_orc.services.handlers.artifact_handler.Path.cwd"
-        with patch(patch_target, return_value=tmp_path):
-            result = await handler.read_artifacts("my-ens")
+        result = await handler.read_artifacts("my-ens")
 
         assert len(result) == 1
         assert result[0]["id"] == "20240101_120000"
