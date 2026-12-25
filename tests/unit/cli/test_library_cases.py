@@ -531,3 +531,9 @@ def test_show_and_copy_open_one_ensemble(many: list[str], opened: Counter[str]) 
     _run("copy", "a/e3", answer="y\n")
 
     assert opened == {"ensembles/a/e3.yaml": 2}
+
+
+def test_setup_opens_no_library_ensemble(many: list[str], opened: Counter[str]) -> None:
+    MCPServer()
+
+    assert opened == {}
