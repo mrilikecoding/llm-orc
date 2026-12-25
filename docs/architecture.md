@@ -210,18 +210,17 @@ LLM Orchestra implements a Model Context Protocol (MCP) server using the FastMCP
 - `llm-orc://ensembles` - List all available ensembles with metadata
 - `llm-orc://ensemble/{name}` - Get complete ensemble configuration
 - `llm-orc://profiles` - List the model profiles a run can use, each with the `path` of the file that defines it
-- `llm-orc://artifacts/{ensemble}` - List execution artifacts for an ensemble
-- `llm-orc://artifact/{ensemble}/{id}` - Get individual artifact details
+- `llm-orc://artifacts/{ensemble}` - List one ensemble's saved runs
+- `llm-orc://artifact/{ensemble}/{id}` - One saved run (a name's folders are written with `%2F`)
 - `llm-orc://metrics/{ensemble}` - Get aggregated metrics (success rate, avg cost, duration)
 
-**Tools** (25 total, organized by category):
+**Tools** (34 total, organized by category):
 
 *Core Execution:*
 - `invoke` - Execute ensemble with streaming progress, saves artifacts automatically
 - `list_ensembles` - List all ensembles from local/library/global sources
 - `validate_ensemble` - Validate config, profiles, and dependencies
 - `update_ensemble` - Modify ensemble config (supports dry-run and backup; `scope` selects which copy)
-- `analyze_execution` - Analyze execution artifact data
 
 *Provider Discovery:*
 - `get_provider_status` - Show available providers and the models the local router serves
@@ -254,8 +253,15 @@ These four tools and the `/api/profiles` routes are built from one table (`servi
 - `library_info` - Get library metadata and statistics
 
 *Artifact Management:*
-- `delete_artifact` - Delete individual execution artifact
-- `cleanup_artifacts` - Delete old artifacts (supports dry-run)
+
+These tools and the `/api/artifacts` routes are built from one table (`services/artifact_operations.py`), and `llm-orc artifacts list` and `show` ask the same service. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp.
+
+- `list_artifacts` - The ensembles that have saved runs
+- `list_artifact_runs` - One ensemble's saved runs, newest first
+- `read_artifact` - One saved run
+- `analyze_execution` - Count a saved run's successful and failed agents
+- `delete_artifact` - Delete one saved run
+- `cleanup_artifacts` - Delete old runs (supports dry-run)
 
 *Help:*
 - `get_help` - Get comprehensive documentation (directory structure, schemas, workflows)

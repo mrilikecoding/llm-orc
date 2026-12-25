@@ -8,12 +8,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Removed
+- `llm-orc artifacts show` no longer opens a name that leads out of the
+  artifacts folder, starts with `./` or goes through a link, and `list`
+  no longer shows linked folders or run folders with no record.
+- `delete_artifact` with the name of an ensemble in a folder is not found.
+  It deleted all of that ensemble's runs.
+- `GET /api/artifacts/{ensemble}/latest` is refused (400), like any link.
+  The list of runs has the newest first.
 - Reading the library from GitHub. `LLM_ORC_LIBRARY_SOURCE=remote` is
   ignored by the library commands and by first-start setup, which used it
   to fetch the global config and profile templates. Clone the library and
   set `LLM_ORC_LIBRARY_PATH`. `requests` is no longer a direct dependency.
 
 ### Changed
+- A run's id is its ensemble's name with its folders, a slash, and the
+  run's timestamp. `llm-orc artifacts list`, `GET /api/artifacts` and the
+  tools give names with folders (`grp/nested`, not `nested`), and every
+  one of them opens.
+- `llm-orc artifacts show` prints when the run happened (local time, with
+  its zone), its status, duration, and each agent with its whole result or
+  error. It takes a run's id as well as a name.
+- A run read over REST, the tools, the resources or `--format json` gains
+  `id`, `artifact_id`, `timestamp`, `duration` and `agents`. In a list of
+  runs the newest comes first and `timestamp` is an ISO time.
+- The artifact MCP tools and the `/api/artifacts` routes are built from one
+  table. An argument, query key or body they do not declare is refused
+  (422 on REST).
+- Over REST a run or an ensemble that is not there answers 404 with the
+  name, and a bad name or a damaged record 400.
+- `cleanup_artifacts` lists and deletes runs in folders one by one, by
+  their id. Given a name it covers that ensemble's own runs only.
+- A name with slashes is written with `%2F` in the artifact and metrics
+  resources.
+- New MCP tools: `list_artifacts`, `list_artifact_runs`, `read_artifact`.
 - The profile MCP tools and the `/api/profiles` routes are built from one
   table, so a profile setting is declared once.
 - Both of them, and `llm-orc://profiles`, list the profiles a run can
@@ -54,6 +81,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mapping.
 
 ### Fixed
+- `POST /api/artifacts/{id}/analyze`, `delete_artifact` and
+  `analyze_execution` work on runs of ensembles in folders.
+- After the newest run is deleted, `artifacts show` gives the one before.
+- A run with a damaged record is listed as `unreadable`, and asking for it
+  says so. It was dropped from the list.
+- Clicking an ensemble on the web page shows its runs.
 - `library show` no longer crashes when `depends_on` holds mappings.
 - REST create and update take `temperature` and `max_tokens`, which were
   dropped.
