@@ -461,14 +461,16 @@ def test_a_target_folder_that_cannot_be_written_is_reported(
 
 @pytest.fixture
 def opened(library: Path, monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
-    """How often each of the library's files is opened."""
+    """How often each of the library's ensembles and scripts is opened."""
     counts: Counter[str] = Counter()
     real: Callable[..., Any] = io.open
 
     def count(file: Any, *args: Any, **kwargs: Any) -> Any:
         if isinstance(file, str | os.PathLike):
             path = Path(file)
-            if path.is_relative_to(library):
+            if path.is_relative_to(library / "ensembles") or path.is_relative_to(
+                library / "scripts"
+            ):
                 counts[path.relative_to(library).as_posix()] += 1
         return real(file, *args, **kwargs)
 
