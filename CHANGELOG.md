@@ -47,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Names that lead out of the library's `ensembles/`, or out of the target
   folder, are refused. An error prints once.
 - `library_browse` honors `category`, its ensemble rows carry `source`,
-  and it lists every ensemble file, so `library_search` finds them too.
+  and it lists every `.yaml` file under `ensembles/`, including ones a run
+  would refuse, so `library_search` finds them too.
 - `library_copy` names an ensemble's file after its `name:` unless
   `destination` is given, and refuses an ensemble file that is not a
   mapping.
