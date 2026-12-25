@@ -6,11 +6,11 @@ import json
 import sys
 import threading
 import time
-from collections.abc import Callable, Coroutine, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 import click
 import yaml
@@ -50,9 +50,6 @@ from llm_orc.services.remote_run import (
     preflight_remote,
     run_remote,
 )
-
-if TYPE_CHECKING:
-    from llm_orc.services.orchestra_service import OrchestraService
 
 WAIT_TICK_S = 1.0
 
@@ -911,23 +908,11 @@ def scripts_test_command(script_name: str, parameters_json: str | None) -> None:
         raise SystemExit(1)
 
 
-def _ask_artifacts(
-    request: Callable[["OrchestraService"], Coroutine[Any, Any, dict[str, Any]]],
-) -> dict[str, Any]:
-    """The service's answer about saved runs, its refusal as the command's."""
-    from llm_orc.core.config.config_manager import ConfigurationManager
-    from llm_orc.services.orchestra_service import OrchestraService
-
-    service = OrchestraService(config_manager=ConfigurationManager(provision=False))
-    try:
-        return asyncio.run(request(service))
-    except (ValueError, OSError) as error:
-        raise click.ClickException(str(error)) from error
-
-
 def artifacts_list_command(format_type: str) -> None:
     """List execution artifacts."""
-    ensembles = _ask_artifacts(lambda service: service.list_artifacts())["ensembles"]
+    from llm_orc.cli_modules.utils.service_utils import ask, looking_service
+
+    ensembles = ask(looking_service().list_artifacts())["ensembles"]
 
     if format_type == "json":
         _format_json_output(ensembles)
@@ -988,9 +973,9 @@ def artifacts_show_command(
 ) -> None:
     """Show one run: a run's id, the run named by ``--execution``, or else the
     ensemble's newest."""
-    run = _ask_artifacts(
-        lambda service: service.show_artifact(ensemble_name, execution_timestamp)
-    )
+    from llm_orc.cli_modules.utils.service_utils import ask, looking_service
+
+    run = ask(looking_service().show_artifact(ensemble_name, execution_timestamp))
 
     if format_type == "json":
         _format_json_output(run)

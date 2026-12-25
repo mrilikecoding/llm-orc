@@ -1,13 +1,12 @@
 """The ``llm-orc library`` commands: each asks the service and prints the answer."""
 
-import asyncio
 from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 
 import click
 
-from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.cli_modules.utils.service_utils import ask, looking_service
 from llm_orc.services.handlers.library_handler import (
     LibraryFileExistsError,
     typed_after,
@@ -16,17 +15,11 @@ from llm_orc.services.orchestra_service import OrchestraService
 
 
 def library_service() -> OrchestraService:
-    """A service for looking: building it writes nothing."""
-    return OrchestraService(config_manager=ConfigurationManager(provision=False))
+    return looking_service()
 
 
 def _ask(request: Coroutine[Any, Any, dict[str, Any]]) -> dict[str, Any]:
-    try:
-        return asyncio.run(request)
-    except LibraryFileExistsError:
-        raise
-    except (ValueError, OSError) as error:
-        raise click.ClickException(str(error)) from error
+    return ask(request, passing=(LibraryFileExistsError,))
 
 
 def _say_if_empty(listing: dict[str, Any]) -> bool:
