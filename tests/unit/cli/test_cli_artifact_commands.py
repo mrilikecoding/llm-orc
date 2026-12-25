@@ -89,6 +89,36 @@ def test_show_leaves_out_what_the_record_does_not_hold(artifacts: Path) -> None:
     assert shown.output.splitlines() == ["Ensemble: top", "Run: top/abc123"]
 
 
+def test_show_opens_an_ensemble_named_like_a_run(artifacts: Path) -> None:
+    save(artifacts, f"grp/{FIRST}/{SECOND}")
+
+    shown = _cli("show", f"grp/{FIRST}/")
+
+    assert shown.exit_code == 0, shown.output
+    assert f"Run: grp/{FIRST}/{SECOND}" in shown.output.splitlines()
+
+
+def test_show_of_a_damaged_runs_id_says_it_is_damaged(artifacts: Path) -> None:
+    save(artifacts, f"top/{FIRST}", "{")
+    save(artifacts, f"top/{SECOND}")
+
+    shown = _cli("show", f"top/{FIRST}")
+
+    assert shown.exit_code == 1, shown.output
+    assert f"The record of top/{FIRST} is damaged" in shown.output
+
+
+@pytest.mark.parametrize("run", [SECOND, "half"])
+def test_show_names_the_id_it_does_not_find(artifacts: Path, run: str) -> None:
+    save(artifacts, f"top/{FIRST}")
+    save(artifacts, "top/half", False)
+
+    shown = _cli("show", f"top/{run}")
+
+    assert shown.exit_code == 1, shown.output
+    assert f"top/{run}" in shown.output
+
+
 def test_show_takes_latest_for_a_run(artifacts: Path) -> None:
     save(artifacts, f"top/{FIRST}")
     save(artifacts, f"top/{SECOND}")
