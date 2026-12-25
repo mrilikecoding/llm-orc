@@ -14,29 +14,18 @@ from llm_orc.cli import cli
 
 
 @pytest.fixture(autouse=True)
-def mock_expensive_dependencies(request: Any) -> Generator[None, None, None]:
+def mock_expensive_dependencies() -> Generator[None, None, None]:
     """Mock expensive dependencies for CLI library tests."""
-    # Skip mocking for tests that specifically test the setup methods
-    skip_tests = [
-        "test_setup_default_config_uses_library_template",
-        "test_init_local_config_uses_library_template",
-    ]
-
-    if request.node.name in skip_tests:
-        # Don't mock for these specific tests
-        yield
-    else:
-        # Apply surgical mocking for other tests
+    with patch(
+        "llm_orc.core.config.config_manager.ConfigurationManager._setup_default_config"
+    ):
         with patch(
-            "llm_orc.core.config.config_manager.ConfigurationManager._setup_default_config"
+            "llm_orc.core.config.config_manager.ConfigurationManager._setup_default_ensembles"
         ):
             with patch(
-                "llm_orc.core.config.config_manager.ConfigurationManager._setup_default_ensembles"
+                "llm_orc.core.config.config_manager.ConfigurationManager._copy_profile_templates"
             ):
-                with patch(
-                    "llm_orc.core.config.config_manager.ConfigurationManager._copy_profile_templates"
-                ):
-                    yield
+                yield
 
 
 class TestLibraryBrowseCommand:
@@ -348,11 +337,11 @@ class TestLibraryTemplateFetching:
 
     def test_get_template_content_fetches_from_github(self) -> None:
         """Should fetch template content from GitHub API."""
-        from llm_orc.cli_library.library import get_template_content
+        from llm_orc.core.config.template_provider import get_template_content
 
         with (
             patch(
-                "llm_orc.cli_library.library._get_library_source_config"
+                "llm_orc.core.config.template_provider.get_library_source_config"
             ) as mock_source_config,
             patch("requests.get") as mock_get,
         ):
@@ -378,7 +367,7 @@ project:
 
     def test_get_template_content_handles_missing_template(self) -> None:
         """Should handle missing templates gracefully."""
-        from llm_orc.cli_library.library import get_template_content
+        from llm_orc.core.config.template_provider import get_template_content
 
         with patch("requests.get") as mock_get:
             # Mock 404 response
@@ -386,114 +375,6 @@ project:
 
             with pytest.raises(FileNotFoundError, match="Template not found"):
                 get_template_content("nonexistent-template.yaml")
-
-
-class TestConfigurationManagerTemplateIntegration:
-    """Test configuration manager integration with library templates."""
-
-    def test_setup_default_config_uses_library_template(self) -> None:
-        """Should use library template for default config setup."""
-        from unittest.mock import MagicMock, patch
-
-        from llm_orc.core.config.config_manager import ConfigurationManager
-
-        mock_provider = MagicMock()
-        mock_provider.get_template_content.return_value = """
-model_profiles:
-  default:
-    model: claude-3-5-sonnet-20241022
-    provider: anthropic
-"""
-
-        with (
-            patch("llm_orc.core.config.config_manager.Path.home") as mock_home,
-            patch("llm_orc.core.config.config_manager.Path.mkdir"),
-            patch("llm_orc.core.config.config_manager.Path.exists") as mock_exists,
-            patch("builtins.open", mock_open()) as mock_file,
-        ):
-            # Setup mock paths
-            mock_home.return_value = Path("/home/test")
-            mock_exists.return_value = False  # Config doesn't exist yet
-
-            # Create config manager (triggers _setup_default_config)
-            ConfigurationManager(template_provider=mock_provider)
-
-            # Verify template was fetched via the provider
-            mock_provider.get_template_content.assert_called_with("global-config.yaml")
-
-            # Verify file was written
-            mock_file.assert_called()
-
-    def test_init_local_config_uses_library_template(self) -> None:
-        """Should use library template for local config initialization."""
-        from unittest.mock import MagicMock, patch
-
-        from llm_orc.core.config.config_manager import ConfigurationManager
-
-        mock_provider = MagicMock()
-        mock_provider.get_template_content.side_effect = [
-            """# Global config template
-model_profiles:
-  default:
-    model: claude-3-5-sonnet-20241022
-    provider: anthropic
-""",
-            """# Local project configuration for {project_name}
-project:
-  name: "{project_name}"
-""",
-            """name: example-local-ensemble
-description: Example ensemble
-""",
-        ]
-
-        with (
-            patch("llm_orc.core.config.config_manager.Path.home") as mock_home,
-            patch("llm_orc.core.config.config_manager.Path.cwd") as mock_cwd,
-            patch("llm_orc.core.config.config_manager.Path.mkdir"),
-            patch("llm_orc.core.config.config_manager.Path.exists") as mock_exists,
-            patch("builtins.open", mock_open()),
-        ):
-            # Setup mock paths
-            mock_home.return_value = Path("/home/test")
-            mock_cwd.return_value = Path("/project")
-            mock_exists.return_value = False
-
-            # Create config manager and initialize local config
-            config_manager = ConfigurationManager(template_provider=mock_provider)
-            config_manager.init_local_config("test-project")
-
-            # Verify templates were fetched via the provider (global + local + ensemble)
-            assert mock_provider.get_template_content.call_count == 3
-            mock_provider.get_template_content.assert_any_call("global-config.yaml")
-            mock_provider.get_template_content.assert_any_call("local-config.yaml")
-            mock_provider.get_template_content.assert_any_call(
-                "example-local-ensemble.yaml"
-            )
-
-    def test_template_content_fallback_mechanism(self) -> None:
-        """Should have fallback mechanism when provider cannot find the template."""
-        from unittest.mock import MagicMock, patch
-
-        from llm_orc.core.config.config_manager import ConfigurationManager
-
-        mock_provider = MagicMock()
-        mock_provider.get_template_content.side_effect = FileNotFoundError(
-            "Template not found"
-        )
-
-        # Create config manager with a provider that raises FileNotFoundError
-        config_manager = ConfigurationManager(template_provider=mock_provider)
-
-        with (
-            patch("builtins.open", mock_open(read_data="fallback_content")),
-            patch("llm_orc.core.config.config_manager.Path.exists", return_value=True),
-        ):
-            # Should fallback to local template
-            result = config_manager._get_template_config_content("test.yaml")
-
-            assert result == "fallback_content"
-            mock_provider.get_template_content.assert_called_with("test.yaml")
 
 
 class TestLibraryIntegration:
@@ -1024,11 +905,11 @@ class TestLibraryEdgeCases:
 
     def test_get_template_content_adds_yaml_extension(self) -> None:
         """Should add .yaml extension to template name when not present."""
-        from llm_orc.cli_library.library import get_template_content
+        from llm_orc.core.config.template_provider import get_template_content
 
         with (
             patch(
-                "llm_orc.cli_library.library._get_library_source_config"
+                "llm_orc.core.config.template_provider.get_library_source_config"
             ) as mock_source_config,
             patch("requests.get") as mock_get,
         ):
@@ -1220,14 +1101,14 @@ class TestLibrarySourceResolution:
     def test_an_empty_library_directory_is_not_a_source(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from llm_orc.cli_library.library import _get_library_source_config
+        from llm_orc.core.config.library_source import get_library_source_config
 
         (tmp_path / "llm-orchestra-library").mkdir()
         monkeypatch.chdir(tmp_path)
         monkeypatch.delenv("LLM_ORC_LIBRARY_PATH", raising=False)
         monkeypatch.delenv("LLM_ORC_LIBRARY_SOURCE", raising=False)
 
-        _source_type, source_path = _get_library_source_config()
+        _source_type, source_path = get_library_source_config()
 
         assert source_path != str(tmp_path / "llm-orchestra-library")
 
@@ -1235,7 +1116,7 @@ class TestLibrarySourceResolution:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The over-refusal direction: a real library still resolves."""
-        from llm_orc.cli_library.library import _get_library_source_config
+        from llm_orc.core.config.library_source import get_library_source_config
 
         library = tmp_path / "llm-orchestra-library"
         (library / "ensembles" / "a-category").mkdir(parents=True)
@@ -1243,7 +1124,7 @@ class TestLibrarySourceResolution:
         monkeypatch.delenv("LLM_ORC_LIBRARY_PATH", raising=False)
         monkeypatch.delenv("LLM_ORC_LIBRARY_SOURCE", raising=False)
 
-        source_type, source_path = _get_library_source_config()
+        source_type, source_path = get_library_source_config()
 
         assert source_type == "local"
         assert source_path == str(library)
@@ -1253,7 +1134,7 @@ class TestLibrarySourceResolution:
         `ensembles` (not a directory) was accepted as a populated library —
         and browse later died with `NotADirectoryError` trying to iterate
         it. `.is_dir()` refuses it cleanly instead."""
-        from llm_orc.cli_library.library import _is_library
+        from llm_orc.core.config.library_source import _is_library
 
         library = tmp_path / "llm-orchestra-library"
         library.mkdir()
@@ -1275,11 +1156,12 @@ class TestLibrarySourceResolution:
         empty in a bare `git worktree add`.
         """
         import llm_orc.cli_library.library as library
+        from llm_orc.core.config import library_source
 
         packaged = tmp_path / "packaged"
         (packaged / "ensembles" / "one").mkdir(parents=True)
         (packaged / "ensembles" / "two").mkdir(parents=True)
-        monkeypatch.setattr(library, "_packaged_library_path", lambda: packaged)
+        monkeypatch.setattr(library_source, "_packaged_library_path", lambda: packaged)
 
         project = tmp_path / "project"
         project.mkdir()
@@ -1287,7 +1169,7 @@ class TestLibrarySourceResolution:
         monkeypatch.delenv("LLM_ORC_LIBRARY_PATH", raising=False)
         monkeypatch.delenv("LLM_ORC_LIBRARY_SOURCE", raising=False)
 
-        source_type, source_path = library._get_library_source_config()
+        source_type, source_path = library_source.get_library_source_config()
 
         assert source_type == "local"
         assert source_path == str(packaged)
@@ -1303,11 +1185,11 @@ class TestLibrarySourceResolution:
         `LLM_ORC_LIBRARY_SOURCE=local` explicitly (the committed pin
         deleted this env var and never drove the commit's own namesake
         scenario)."""
-        import llm_orc.cli_library.library as library
+        from llm_orc.core.config import library_source
 
         packaged = tmp_path / "packaged"
         (packaged / "ensembles" / "a-category").mkdir(parents=True)
-        monkeypatch.setattr(library, "_packaged_library_path", lambda: packaged)
+        monkeypatch.setattr(library_source, "_packaged_library_path", lambda: packaged)
 
         project = tmp_path / "project"
         (project / "llm-orchestra-library").mkdir(parents=True)  # empty submodule
@@ -1315,7 +1197,7 @@ class TestLibrarySourceResolution:
         monkeypatch.delenv("LLM_ORC_LIBRARY_PATH", raising=False)
         monkeypatch.setenv("LLM_ORC_LIBRARY_SOURCE", "local")
 
-        source_type, source_path = library._get_library_source_config()
+        source_type, source_path = library_source.get_library_source_config()
 
         assert source_type == "local"
         assert source_path == str(packaged)
@@ -1331,9 +1213,12 @@ class TestLibrarySourceResolution:
         the exact scenario: empty submodule dir + a cwd `ensembles/` with
         content + no env vars — the cwd ensembles must not appear."""
         import llm_orc.cli_library.library as library
+        from llm_orc.core.config import library_source
 
         monkeypatch.setattr(
-            library, "_packaged_library_path", lambda: tmp_path / "no-such-package"
+            library_source,
+            "_packaged_library_path",
+            lambda: tmp_path / "no-such-package",
         )
         (tmp_path / "llm-orchestra-library").mkdir()  # empty submodule
         (tmp_path / "ensembles" / "mine").mkdir(parents=True)
@@ -1357,6 +1242,7 @@ class TestLibrarySourceResolution:
         content: it serves its profiles/templates and honestly lists
         zero ensemble categories."""
         import llm_orc.cli_library.library as library
+        from llm_orc.core.config import library_source
 
         env_library = tmp_path / "profiles-only"
         (env_library / "profiles").mkdir(parents=True)
@@ -1364,7 +1250,7 @@ class TestLibrarySourceResolution:
         monkeypatch.setenv("LLM_ORC_LIBRARY_PATH", str(env_library))
         monkeypatch.delenv("LLM_ORC_LIBRARY_SOURCE", raising=False)
 
-        source_type, source_path = library._get_library_source_config()
+        source_type, source_path = library_source.get_library_source_config()
 
         assert source_type == "local"
         assert source_path == str(env_library)
@@ -1378,7 +1264,7 @@ class TestLibrarySourceResolution:
         the normal post-`git worktree add` state. Issue #172's own
         invariant is that an empty directory is never a source, with no
         carve-out for "empty but present"."""
-        from llm_orc.cli_library.library import _is_library
+        from llm_orc.core.config.library_source import _is_library
 
         library = tmp_path / "llm-orchestra-library"
         (library / "ensembles").mkdir(parents=True)
@@ -1392,11 +1278,11 @@ class TestLibrarySourceResolution:
         `ensembles/` (present, zero entries) must not shadow a populated
         packaged copy — this gate applies to the IMPLICIT candidates
         (cwd, packaged); the env path stays existence-gated per N-4."""
-        import llm_orc.cli_library.library as library
+        from llm_orc.core.config import library_source
 
         packaged = tmp_path / "packaged"
         (packaged / "ensembles" / "a-category").mkdir(parents=True)
-        monkeypatch.setattr(library, "_packaged_library_path", lambda: packaged)
+        monkeypatch.setattr(library_source, "_packaged_library_path", lambda: packaged)
 
         project = tmp_path / "project"
         (project / "llm-orchestra-library" / "ensembles").mkdir(parents=True)
@@ -1404,7 +1290,7 @@ class TestLibrarySourceResolution:
         monkeypatch.delenv("LLM_ORC_LIBRARY_PATH", raising=False)
         monkeypatch.delenv("LLM_ORC_LIBRARY_SOURCE", raising=False)
 
-        source_type, source_path = library._get_library_source_config()
+        source_type, source_path = library_source.get_library_source_config()
 
         assert source_type == "local"
         assert source_path == str(packaged)

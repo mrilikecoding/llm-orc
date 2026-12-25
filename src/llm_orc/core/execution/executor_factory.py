@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from llm_orc.cli_library.template_provider import LibraryTemplateProvider
 from llm_orc.core.auth.authentication import CredentialStorage
 from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.core.config.template_provider import LibraryTemplateProvider
 from llm_orc.core.models.model_factory import ModelFactory
 
 if TYPE_CHECKING:
