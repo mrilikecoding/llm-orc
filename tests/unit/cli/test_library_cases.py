@@ -259,6 +259,24 @@ def test_the_known_categories_are_described_and_the_others_are_not(
     assert "  examples" in lines
 
 
+def test_a_tab_press_offers_categories_before_the_slash_and_else_nothing(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("code/one", "craft/two", "loose"):
+        _ensemble(library, name)
+
+    def offered(incomplete: str) -> list[str]:
+        completion = ShellComplete(cli, {}, "llm-orc", "_LLM_ORC_COMPLETE")
+        items = completion.get_completions(["library", "show"], incomplete)
+        return [item.value for item in items]
+
+    assert offered("") == ["code/", "craft/"]
+    assert offered("cr") == ["craft/"]
+    assert offered("nope/") == []
+    monkeypatch.delenv("LLM_ORC_LIBRARY_PATH")
+    assert offered("") == []
+
+
 # --- showing -------------------------------------------------------------
 
 
@@ -284,11 +302,19 @@ def test_show_reads_every_form_of_depends_on(
     assert "2. Sequential: second" in said
 
 
-@pytest.mark.parametrize("agents", ["", "agents:\n", "agents: []\n"])
-def test_show_reads_an_ensemble_with_no_agents(library: Path, agents: str) -> None:
+@pytest.mark.parametrize(
+    ("agents", "count"),
+    [("", 0), ("agents:\n", 0), ("agents: []\n", 0), ("agents:\n  - name: a\n", 1)],
+)
+def test_show_prints_no_execution_flow_when_nothing_depends(
+    library: Path, agents: str, count: int
+) -> None:
     _write(library / "ensembles" / "c" / "one.yaml", f"name: one\n{agents}")
 
-    assert "Agents: 0" in _said("show", "c/one")
+    said = _said("show", "c/one")
+
+    assert f"Agents: {count}" in said
+    assert "Execution Flow" not in said
 
 
 def test_a_name_that_leads_out_by_a_link_or_a_path_is_refused(
@@ -388,6 +414,9 @@ def test_copy_into_each_place(
     result = _run("copy", "c/one", *flags, answer=answer)
 
     overwritten = answer in (None, "y\n")
+    asked = "Ensemble 'one' already exists. Overwrite?" in result.output
+    assert asked is (answer is not None), result.output
+    assert ("Copy cancelled." in result.output) is (answer == "n\n"), result.output
     assert result.exit_code == (1 if answer == "" else 0), result.output
     assert copy.read_text() == (source.read_text() if overwritten else "name: mine\n")
     assert _files(target) == ["ensembles/one.yaml"]
@@ -579,7 +608,8 @@ def test_show_prints_the_profiles_formats_and_order(library: Path) -> None:
         library / "ensembles" / "c" / "one.yaml",
         "name: one\ndescription: about one\nagents:\n"
         "  - name: first\n    model_profile: zed\n    output_format: json\n"
-        "  - name: second\n    depends_on: [first]\n",
+        "  - name: second\n    depends_on: [first]\n"
+        "  - name: third\n    depends_on: [first, second]\n",
     )
 
     said = _said("show", "c/one")
@@ -588,7 +618,8 @@ def test_show_prints_the_profiles_formats_and_order(library: Path) -> None:
     assert "Description: about one\n" in said
     assert "Model Profiles:\n  • default\n  • zed\n\n" in said
     assert "• first (zed)\n    ↳ output format: json\n" in said
-    assert "1. Parallel: first\n  2. Sequential: second\n" in said
+    assert "↳ depends on: first, second\n" in said
+    assert "1. Parallel: first\n  2. Sequential: second, third\n" in said
 
 
 def test_copying_a_missing_ensemble_fails_and_writes_nothing(
