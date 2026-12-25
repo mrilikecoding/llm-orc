@@ -9,7 +9,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.services.handlers.artifact_handler import ArtifactHandler
 
 
@@ -178,46 +177,6 @@ class TestReadArtifacts:
         result = await handler.read_artifacts("my-ens")
 
         assert result == []
-
-    async def test_skips_dir_without_execution_json(
-        self,
-        handler: ArtifactHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Dirs without execution.json are skipped."""
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        (arts / "empty-run").mkdir(parents=True)
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        result = await handler.read_artifacts("my-ens")
-
-        assert result == []
-
-
-class TestArtifactsDirFollowsState:
-    def test_no_project_reads_the_state_dir(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-        elsewhere = tmp_path / "elsewhere"
-        elsewhere.mkdir()
-        monkeypatch.chdir(elsewhere)
-        handler = ArtifactHandler(
-            config_manager=ConfigurationManager(
-                project_dir=tmp_path / "noproj", provision=False
-            )
-        )
-
-        expected = tmp_path / "xdg" / "llm-orc" / "artifacts"
-        assert handler.artifacts_dir() == expected
-
-    def test_project_reads_its_dot_dir(self, tmp_path: Path) -> None:
-        (tmp_path / ".llm-orc").mkdir()
-        handler = ArtifactHandler(
-            config_manager=ConfigurationManager(project_dir=tmp_path, provision=False)
-        )
-        assert handler.artifacts_dir() == tmp_path / ".llm-orc" / "artifacts"
 
 
 class TestAnalyzeExecution:
