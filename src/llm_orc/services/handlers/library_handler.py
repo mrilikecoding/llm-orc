@@ -134,28 +134,30 @@ class LibraryHandler:
         if not source:
             raise ValueError("source is required")
 
-        path, is_ensemble = _resolve_source(self._library(), source)
-        if not is_ensemble:
-            raise ValueError(f"Not a library ensemble: {source}")
+        path, _ = _resolve_source(self._library(), source, ensemble_only=True)
 
         return {"source": source, "ensemble": _as_mapping(path.read_bytes(), source)}
 
     async def copy(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Copy from the library. ``scope: "global"`` writes to the global
         config; otherwise the project, else ``new_project``'s own, else the
-        global config."""
+        global config. ``ensemble_only`` refuses a source that is not an
+        ensemble."""
         source = arguments.get("source")
         if not source:
             raise ValueError("source is required")
 
-        source_path, is_ensemble = _resolve_source(self._library(), source)
+        library = self._library()
+        source_path, under_ensembles = _resolve_source(
+            library, source, ensemble_only=arguments.get("ensemble_only", False)
+        )
         content = source_path.read_bytes()
         filename = source_path.name
-        if is_ensemble:
+        if under_ensembles and _is_ensemble_file(source_path):
             name = _as_mapping(content, source).get("name") or source_path.stem
             filename = f"{name}.yaml"
 
-        subdir = "ensembles" if is_ensemble else "scripts"
+        subdir = "ensembles" if under_ensembles else "scripts"
         target_dir = self._copy_root(arguments) / subdir
         dest_path = resolve_in_dir(
             scope_dir=target_dir,
@@ -229,11 +231,16 @@ class LibraryHandler:
         return result
 
 
+def _is_ensemble_file(path: Path) -> bool:
+    """What makes a file under ``ensembles/`` an ensemble."""
+    return path.name.endswith(".yaml") and path.is_file()
+
+
 def _ensemble_files(library: Path, category: str | None = None) -> list[Path]:
     """The library's ensemble files, sorted by name; with ``category``, those
     under that folder of ``ensembles/``."""
     root = library / "ensembles"
-    files = sorted(path for path in root.rglob("*.yaml") if path.is_file())
+    files = sorted(path for path in root.rglob("*") if _is_ensemble_file(path))
     if category:
         files = [
             path
@@ -288,16 +295,18 @@ def _search_scripts(library: Path, query: str) -> list[dict[str, Any]]:
     return results
 
 
-def _resolve_source(library: Path, source: str) -> tuple[Path, bool]:
-    """The file ``source`` names, and whether it is a library ensemble. An
-    ensemble may not lead out of ``ensembles/``, anything else not out of the
-    library."""
+def _resolve_source(
+    library: Path, source: str, *, ensemble_only: bool
+) -> tuple[Path, bool]:
+    """The file ``source`` names, and whether it is under ``ensembles/``. Such a
+    source may not lead out of that folder, any other not out of the library.
+    With ``ensemble_only`` it has to name an ensemble, ``.yaml`` or not."""
     if Path(source).is_absolute() and Path(source).is_relative_to(library):
         source = Path(source).relative_to(library).as_posix()
     parts = PurePosixPath(source).parts
-    is_ensemble = parts[:1] == ("ensembles",)
-    scope_dir = library / "ensembles" if is_ensemble else library
-    filename = PurePosixPath(*parts[1:]).as_posix() if is_ensemble else source
+    under_ensembles = parts[:1] == ("ensembles",)
+    scope_dir = library / "ensembles" if under_ensembles else library
+    filename = PurePosixPath(*parts[1:]).as_posix() if under_ensembles else source
 
     def inside(name: str) -> Path:
         return resolve_in_dir(
@@ -305,16 +314,19 @@ def _resolve_source(library: Path, source: str) -> tuple[Path, bool]:
         )
 
     path = inside(filename)
-    if not path.is_file() and not filename.endswith(".yaml"):
+    if not filename.endswith(".yaml") and (ensemble_only or not path.is_file()):
         path = inside(f"{filename}.yaml")
-    if not path.is_file():
+    found = path.is_file()
+    if ensemble_only:
+        found = under_ensembles and _is_ensemble_file(path)
+    if not found:
         raise ValueError(f"Source not found in library: {source}")
     if not path.resolve().is_relative_to(scope_dir.resolve()):
         raise ValueError(
             "Source name is not allowed: it is a link that resolves outside "
             "the 'library' scope directory"
         )
-    return path, is_ensemble
+    return path, under_ensembles
 
 
 def _as_mapping(content: bytes, source: str) -> dict[str, Any]:

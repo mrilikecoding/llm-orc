@@ -96,6 +96,7 @@ def copy_ensemble(ensemble_path: str, is_global: bool = False) -> None:
         "source": f"ensembles/{ensemble_path}",
         "scope": "global" if is_global else "project",
         "new_project": str(Path.cwd()),
+        "ensemble_only": True,
     }
     try:
         result = _ask(service.library_copy(arguments))
