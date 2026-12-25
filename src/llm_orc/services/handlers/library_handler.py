@@ -113,7 +113,8 @@ class LibraryHandler:
             if not rest:
                 uncategorized += 1
             elif category in typed:
-                typed[category].append(PurePosixPath(*rest).with_suffix("").as_posix())
+                source = path.relative_to(library).as_posix()
+                typed[category].append(typed_after(category, source))
 
         return {
             "library": str(library),
@@ -229,6 +230,12 @@ class LibraryHandler:
         result["categories"] = sorted({script["category"] for script in scripts})
 
         return result
+
+
+def typed_after(category: str, source: str) -> str:
+    """What to type after ``category/`` for the ensemble at ``source``."""
+    folder = PurePosixPath("ensembles", category)
+    return PurePosixPath(source).relative_to(folder).with_suffix("").as_posix()
 
 
 def _is_ensemble_file(path: Path) -> bool:

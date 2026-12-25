@@ -2,13 +2,16 @@
 
 import asyncio
 from collections.abc import Coroutine
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 import click
 
 from llm_orc.core.config.config_manager import ConfigurationManager
-from llm_orc.services.handlers.library_handler import LibraryFileExistsError
+from llm_orc.services.handlers.library_handler import (
+    LibraryFileExistsError,
+    typed_after,
+)
 from llm_orc.services.orchestra_service import OrchestraService
 
 
@@ -52,10 +55,8 @@ def browse_library(category: str | None = None) -> None:
 
     click.echo(f"Ensembles in {category}:")
     click.echo()
-    folder = PurePosixPath("ensembles", category)
     for ensemble in ensembles:
-        typed = PurePosixPath(ensemble["source"]).relative_to(folder)
-        click.echo(f"  {typed.with_suffix('')}")
+        click.echo(f"  {typed_after(category, ensemble['source'])}")
         click.echo(f"    {ensemble['description']}")
         click.echo()
 
