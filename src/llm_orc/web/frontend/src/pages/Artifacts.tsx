@@ -109,12 +109,6 @@ const AGENT_BADGES: Record<string, string> = {
   failed: 'badge-error',
 }
 
-function outcome(status: string | undefined): string {
-  if (status === 'completed') return 'Pass'
-  if (status === 'completed_with_errors') return 'Fail'
-  return status ?? '-'
-}
-
 function ExecutionMetrics({ execution }: { execution: ArtifactDetailType }) {
   const successCount = execution.agents.filter((a) => a.status === 'success').length
   const totalAgents = execution.agents.length
@@ -130,8 +124,8 @@ function ExecutionMetrics({ execution }: { execution: ArtifactDetailType }) {
         <div className="label">Succeeded</div>
       </div>
       <div className="metric">
-        <div className="value" style={{ color: execution.status === 'completed' ? '#3fb950' : '#f85149' }}>
-          {outcome(execution.status)}
+        <div className="value" style={execution.status === 'completed_with_errors' ? { color: '#f85149' } : undefined}>
+          {execution.status ?? '-'}
         </div>
         <div className="label">Status</div>
       </div>
@@ -190,7 +184,9 @@ function RunPicker() {
             style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}
           >
             #{runs.value.length - idx}{' '}
-            <span className={`status-dot ${run.status === 'completed' ? 'success' : 'error'}`} />
+            <span
+              className={`status-dot ${run.status === 'completed_with_errors' || run.status === 'unreadable' ? 'error' : 'neutral'}`}
+            />
           </button>
         ))}
       </div>
