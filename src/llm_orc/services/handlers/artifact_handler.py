@@ -4,7 +4,7 @@ import datetime
 import json
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +13,6 @@ from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
 from llm_orc.core.execution.artifact_manager import RECORD_FILENAME, ArtifactManager
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import NotFoundInScopeError, resolve_unlinked
-
-
-def _is_real_dir(path: Path) -> bool:
-    """A directory that is not a link: a walk never follows a link out."""
-    return path.is_dir() and not path.is_symlink()
 
 
 def split_id(artifact_id: str) -> tuple[str, str]:
@@ -318,68 +313,35 @@ class ArtifactHandler:
         return {"deleted": True, "artifact_id": artifact_id}
 
     async def cleanup_artifacts(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """Cleanup old artifacts."""
+        """Delete the runs older than a number of days, half-saved ones too:
+        one ensemble's own, or else everyone's."""
         ensemble_name = arguments.get("ensemble_name")
         older_than_days = arguments.get("older_than_days", 30)
         dry_run = arguments.get("dry_run", True)
 
-        artifacts_base = self.artifacts_dir()
         cutoff_time = time.time() - (older_than_days * 24 * 60 * 60)
 
-        ensemble_dirs = self._get_ensemble_artifact_dirs(artifacts_base, ensemble_name)
-        would_delete, deleted = self._process_old_artifacts(
-            ensemble_dirs, cutoff_time, dry_run
-        )
+        old: list[str] = []
+        for run_id in self._removable_runs(ensemble_name):
+            folder = self.artifacts_dir() / run_id
+            if folder.stat().st_mtime < cutoff_time:
+                old.append(run_id)
+                if not dry_run:
+                    shutil.rmtree(folder)
 
         if dry_run:
-            return {
-                "dry_run": True,
-                "would_delete": would_delete,
-                "count": len(would_delete),
-            }
-        return {
-            "dry_run": False,
-            "deleted": deleted,
-            "count": len(deleted),
-        }
+            return {"dry_run": True, "would_delete": old, "count": len(old)}
+        return {"dry_run": False, "deleted": old, "count": len(old)}
 
-    def _get_ensemble_artifact_dirs(
-        self,
-        artifacts_base: Path,
-        ensemble_name: str | None,
-    ) -> list[Path]:
-        """Get list of ensemble artifact directories to check."""
+    def _removable_runs(self, ensemble_name: str | None) -> Iterator[str]:
+        """The id of every run that can be deleted, in one ensemble or all."""
+        manager = self.manager()
         if ensemble_name:
-            return [self._folder(ensemble_name.rstrip("/"))]
-        if artifacts_base.exists():
-            return [d for d in artifacts_base.iterdir() if _is_real_dir(d)]
-        return []
-
-    def _process_old_artifacts(
-        self,
-        ensemble_dirs: list[Path],
-        cutoff_time: float,
-        dry_run: bool,
-    ) -> tuple[list[str], list[str]]:
-        """Process and optionally delete old artifacts."""
-        would_delete: list[str] = []
-        deleted: list[str] = []
-
-        for ensemble_dir in ensemble_dirs:
-            if not ensemble_dir.exists():
-                continue
-
-            for artifact_dir in ensemble_dir.iterdir():
-                if not _is_real_dir(artifact_dir):
-                    continue
-
-                mtime = artifact_dir.stat().st_mtime
-                if mtime < cutoff_time:
-                    artifact_id = f"{ensemble_dir.name}/{artifact_dir.name}"
-                    would_delete.append(artifact_id)
-
-                    if not dry_run:
-                        shutil.rmtree(artifact_dir)
-                        deleted.append(artifact_id)
-
-        return would_delete, deleted
+            name = ensemble_name.rstrip("/")
+            self._folder(name)
+            folders = iter([(name, *manager.folder_contents(name))])
+        else:
+            folders = manager.walk()
+        for name, runs, others in folders:
+            half_saved = [o for o in others if manager.is_run(f"{name}/{o}")]
+            yield from (f"{name}/{run}" for run in (*runs, *half_saved))

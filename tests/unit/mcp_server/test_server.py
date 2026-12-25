@@ -734,6 +734,7 @@ class TestMCPServerArtifactTools:
         base = tmp_path / ".llm-orc" / "artifacts"
         artifacts_dir = base / "test-ensemble" / "old_artifact"
         artifacts_dir.mkdir(parents=True)
+        (artifacts_dir / "execution.json").write_text("{}")
         # Set old modification time
         old_time = time.time() - (60 * 24 * 60 * 60)  # 60 days ago
         os.utime(artifacts_dir, (old_time, old_time))
@@ -758,6 +759,7 @@ class TestMCPServerArtifactTools:
         base = tmp_path / ".llm-orc" / "artifacts"
         artifacts_dir = base / "test-ensemble" / "old_artifact"
         artifacts_dir.mkdir(parents=True)
+        (artifacts_dir / "execution.json").write_text("{}")
         old_time = time.time() - (60 * 24 * 60 * 60)
         os.utime(artifacts_dir, (old_time, old_time))
         server._artifact_handler._project_path = tmp_path
@@ -785,6 +787,7 @@ class TestMCPServerArtifactTools:
         for name in ["ensemble-a", "ensemble-b"]:
             artifact_dir = artifacts_base / name / "old"
             artifact_dir.mkdir(parents=True)
+            (artifact_dir / "execution.json").write_text("{}")
             os.utime(artifact_dir, (old_time, old_time))
 
         server._artifact_handler._project_path = tmp_path
