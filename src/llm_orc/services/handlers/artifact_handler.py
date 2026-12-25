@@ -10,7 +10,11 @@ from typing import Any
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
-from llm_orc.core.execution.artifact_manager import RECORD_FILENAME, ArtifactManager
+from llm_orc.core.execution.artifact_manager import (
+    RECORD_FILENAME,
+    ArtifactManager,
+    run_id_time,
+)
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import NotFoundInScopeError, resolve_unlinked
 
@@ -43,10 +47,6 @@ def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _id_time(run: str) -> datetime.datetime:
-    return datetime.datetime.strptime(run, "%Y%m%d-%H%M%S-%f")
-
-
 def _started(record: dict[str, Any], run: str) -> str | None:
     """When the run started, as ISO with its zone; for a record that holds
     only ``timestamp``, the time it was saved. A time saved without a zone is
@@ -55,7 +55,7 @@ def _started(record: dict[str, Any], run: str) -> str | None:
     sources: tuple[tuple[Callable[[Any], datetime.datetime], Any], ...] = (
         (datetime.datetime.fromtimestamp, metadata.get("started_at")),
         (datetime.datetime.fromisoformat, record.get("timestamp")),
-        (_id_time, run),
+        (run_id_time, run),
     )
     for read, saved in sources:
         try:

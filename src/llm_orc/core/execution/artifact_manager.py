@@ -13,6 +13,11 @@ from llm_orc.schemas.script_agent import ScriptAgentOutput
 RECORD_FILENAME = "execution.json"
 # A run's folder as ``save_execution_results`` names it, a regular expression.
 RUN_TIMESTAMP = r"\d{8}-\d{6}-\d{3}"
+RUN_ID_FORMAT = "%Y%m%d-%H%M%S-%f"
+
+
+def run_id_time(run: str) -> datetime.datetime:
+    return datetime.datetime.strptime(run, RUN_ID_FORMAT)
 
 
 class ArtifactManager:
@@ -67,7 +72,7 @@ class ArtifactManager:
 
         # Generate timestamp if not provided
         if timestamp is None:
-            timestamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
+            timestamp = datetime.datetime.now().strftime(RUN_ID_FORMAT)[:-3]
 
         # Create directory structure
         artifacts_dir = self.artifacts_dir
