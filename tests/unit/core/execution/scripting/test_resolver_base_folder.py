@@ -85,3 +85,32 @@ class TestBareNames:
         self, project: Path, text: str
     ) -> None:
         assert ScriptResolver().resolve_and_classify(text) == (text, False)
+
+
+class TestOtherBases:
+    def test_a_folder_below_a_home_that_holds_llm_orc(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        home = tmp_path / "home"
+        script = _write(home / ".llm-orc" / "scripts" / "cat" / "who.py")
+        below = home / "work" / "thing"
+        below.mkdir(parents=True)
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.chdir(below)
+
+        assert ScriptResolver().resolve_script_path("cat/who.py") == str(script)
+
+    def test_a_runs_own_scripts_come_before_the_projects(self, project: Path) -> None:
+        _write(project / ".llm-orc" / "scripts" / "cat" / "who.py")
+        shipped = _write(project.parent / "run" / "scripts" / "cat" / "who.py")
+
+        resolver = ScriptResolver(run_dir=project.parent / "run")
+
+        assert resolver.resolve_script_path("cat/who.py") == str(shipped)
+
+    def test_the_dot_folder_given_as_the_project(self, project: Path) -> None:
+        """The coding endpoint's project is ``.llm-orc`` itself."""
+        script = _write(project / ".llm-orc" / "scripts" / "cat" / "who.py")
+        resolver = ScriptResolver(project_dir=project / ".llm-orc")
+
+        assert resolver.resolve_script_path("scripts/cat/who.py") == str(script)
