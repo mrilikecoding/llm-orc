@@ -34,47 +34,17 @@ logger = logging.getLogger(__name__)
 
 
 def reports_failure(response: Any) -> bool:
-    """Whether a script's own response says it did not succeed (#159).
+    """Whether a script's own response says it did not succeed: a JSON object
+    with a falsy ``success``, or with a truthy ``error``.
 
-    Everything that judges a script by its own response asks here. The
-    cache does not store a response that fails, ``AgentDispatcher`` gives
-    the agent ``status: "failed"`` in place of a ``"success"`` wrapping an
-    error string, and a script test answers ``success: false``, so the
-    page, REST, the tools and the terminal give a run's verdict.
+    Whatever judges a script by its response asks here, so that a cached
+    result, an agent's status and a script test agree. An object without
+    ``success`` does not fail for that. A script may print any JSON, a list
+    included, and only an object can report failure.
 
-    Two clauses, because one does not cover the corpus:
-
-    - ``success`` read for TRUTHINESS with a ``True`` default, so
-      ``{"success": 0}`` and ``{"success": null}`` count while a response
-      that simply omits the key does NOT (a bare
-      ``not parsed.get("success")`` would stop caching everything).
-    - a truthy ``error`` key, which is what catches the case this issue
-      was filed about: ``web_searcher`` reports every failure as
-      ``{"error": ...}`` and exits 0, so neither a ``success`` key nor an
-      exception envelope exists. NONE of the 33 scripts in
-      ``.llm-orc/scripts/agentic_serving/`` emit a boolean ``success``.
-
-    Two shape guards, and only ONE of them is doing real work. The
-    ``isinstance(response, str)`` check is redundant with ``TypeError``
-    in the except below (``json.loads`` raises it for list/None/int/bool),
-    kept for explicitness alone — mypy needs no narrowing here, since
-    ``response`` is ``Any``, and removing either guard alone changes
-    nothing. The ``isinstance(parsed, dict)`` check IS
-    load-bearing: ``execute_with_schema_json`` returns RAW stdout rather
-    than routing through ``_parse_output``, so on the ScriptAgentInput
-    dispatch shape a script printing ``[1,2,3]`` yields a str that parses
-    to a list, and ``.get`` on it raises ``AttributeError`` mid-run.
-    Do not tidy them as a pair; they are not one.
-
-    Known bounds. ADR-024's ``{"status": "error"|"timeout"|"partial"}``
-    envelopes are invisible here — the predicate never looks at
-    ``status`` — which is correct today only because every envelope
-    builder in the repo hardcodes ``"status": "success"``. And the
-    ``error`` clause assumes ``error`` means "a failure message", which
-    is convention rather than contract: a success carrying a truthy
-    non-string ``error`` (a count, a findings list, a standard-error
-    float) stops being cached, fails its agent, and fails a script test.
-    Nothing shipped does that.
+    ``status`` is not read, so ADR-024's ``{"status": "error"}`` envelope is
+    no failure here. A script that succeeds and prints a truthy ``error`` that
+    is no message (a count, a list) counts as failed.
     """
     if not isinstance(response, str):
         return False
