@@ -1,0 +1,322 @@
+"""One script by the name a run takes: opened, tested, made and deleted."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from llm_orc.core.config.config_manager import (
+    ConfigurationManager,
+    resolve_global_config_dir,
+)
+from llm_orc.services.handlers.scope import NotFoundInScopeError
+from llm_orc.services.handlers.script_handler import ScriptHandler
+
+_STDIN = "import sys\nsys.stdout.write(sys.stdin.read())\n"
+
+
+def _write(path: Path, text: str = _STDIN) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "project"
+    (root / ".llm-orc" / "scripts").mkdir(parents=True)
+    monkeypatch.chdir(root)
+    monkeypatch.delenv("LLM_ORC_TEST_PRIMITIVES_DIR", raising=False)
+    return root
+
+
+def _handler(project: Path) -> ScriptHandler:
+    return ScriptHandler(
+        project_path=project,
+        config_manager=ConfigurationManager(project_dir=project, provision=False),
+    )
+
+
+def _script(project: Path, name: str, text: str = _STDIN) -> Path:
+    return _write(project / ".llm-orc" / "scripts" / name, text)
+
+
+async def _test(project: Path, name: str, **arguments: Any) -> dict[str, Any]:
+    return await _handler(project).test_script({"name": name, **arguments})
+
+
+class TestWhatOpens:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "top.py",
+            "cat/who.py",
+            "a/b/deep.py",
+            "scripts/cat/who.py",
+            "cat/hy-phen.py",
+            "cat//who.py",
+            "test/test.py",
+        ],
+    )
+    async def test_a_name_a_run_takes(self, project: Path, name: str) -> None:
+        for file in ("top.py", "cat/who.py", "a/b/deep.py", "cat/hy_phen.py"):
+            _script(project, file)
+        _script(project, "test/test.py")
+
+        opened = await _handler(project).get_script({"name": name})
+
+        assert (opened["name"], opened["source"]) == (name, _STDIN)
+
+    async def test_a_link_opens_what_it_points_at(self, project: Path) -> None:
+        target = _write(project / "elsewhere.py")
+        (project / ".llm-orc" / "scripts" / "link.py").symlink_to(target)
+
+        opened = await _handler(project).get_script({"name": "link.py"})
+
+        assert opened["source"] == _STDIN
+
+    async def test_a_linked_folder_leading_outside_is_refused(
+        self, project: Path
+    ) -> None:
+        _write(project / "elsewhere" / "x.py")
+        (project / ".llm-orc" / "scripts" / "linked").symlink_to(project / "elsewhere")
+
+        with pytest.raises(ValueError, match="outside"):
+            await _handler(project).get_script({"name": "linked/x.py"})
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "ABSOLUTE",
+            "cat/../cat/who.py",
+            "../outside.py",
+            "__private.py",
+            "cat/__who.py",
+            "cat/who",
+            "cat/who.py/",
+            "cat/" + "a" * 4000 + ".py",
+            "",
+        ],
+        ids=lambda name: name[:20] or "empty",
+    )
+    async def test_another_form_of_name_is_refused(
+        self, project: Path, name: str
+    ) -> None:
+        script = _script(project, "cat/who.py")
+        _script(project, "__private.py")
+        _script(project, "cat/__who.py")
+        if name == "ABSOLUTE":
+            name = str(script)
+
+        with pytest.raises(ValueError, match="not allowed|required") as refused:
+            await _handler(project).test_script({"name": name})
+
+        assert not isinstance(refused.value, NotFoundInScopeError)
+
+    @pytest.mark.parametrize("name", ["nope.py", "cat/folder.py", "a\0.py"])
+    async def test_what_is_not_there_names_where_the_search_started(
+        self, project: Path, name: str
+    ) -> None:
+        (project / ".llm-orc" / "scripts" / "cat" / "folder.py").mkdir(parents=True)
+
+        with pytest.raises(NotFoundInScopeError, match=str(project)):
+            await _handler(project).get_script({"name": name})
+
+    async def test_source_that_is_not_text_is_refused_plainly(
+        self, project: Path
+    ) -> None:
+        _script(project, "bin.py").write_bytes(b"\xff\xfe\x00")
+
+        with pytest.raises(ValueError, match="not UTF-8 text"):
+            await _handler(project).get_script({"name": "bin.py"})
+
+
+class TestWhatATestSends:
+    @pytest.mark.parametrize(
+        ("given", "sent"),
+        [
+            ("", ""),
+            ("é\nline", "é\nline"),
+            ('{"a":1 ,  "b":2}', '{"a": 1, "b": 2}'),
+            ("[1,  2]", "[1, 2]"),
+            ("3.50", "3.5"),
+            ('"s"', '"s"'),
+            ("null", "null"),
+        ],
+    )
+    async def test_the_input_a_run_would_send(
+        self, project: Path, given: str, sent: str
+    ) -> None:
+        _script(project, "in.py")
+
+        answer = await _test(project, "in.py", input=given, parameters={"k": 1})
+
+        assert json.loads(answer["stdout"]) == {
+            "input": sent,
+            "parameters": {"k": 1},
+            "context": {},
+        }
+
+    async def test_a_later_agents_input_goes_as_it_is(self, project: Path) -> None:
+        _script(project, "in.py")
+        given = '{"agent_name": "a",  "input_data": "b", "dependencies": {"x": 1}}'
+
+        answer = await _test(project, "in.py", input=given)
+
+        assert answer["stdout"] == given
+
+
+class TestWhatATestAnswers:
+    @pytest.mark.parametrize(
+        ("text", "stdout", "stderr", "code"),
+        [
+            ("print('{\"a\": 1}')", '{"a": 1}\n', "", 0),
+            ("print('words')", "words\n", "", 0),
+            ("", "", "", 0),
+            ("print('half', end='')", "half", "", 0),
+            ("import sys\nprint('out')\nsys.exit('err')", "out\n", "err\n", 1),
+            ("import sys\nprint('warn', file=sys.stderr)", "", "warn\n", 0),
+        ],
+    )
+    async def test_both_streams_and_the_exit_code(
+        self, project: Path, text: str, stdout: str, stderr: str, code: int
+    ) -> None:
+        path = _script(project, "s.py", text)
+
+        assert await _test(project, "s.py", input="x" * 3) == {
+            "success": code == 0,
+            "path": str(path),
+            "stdout": stdout,
+            "stderr": stderr,
+            "return_code": code,
+        }
+
+    @pytest.mark.parametrize(
+        ("text", "given"),
+        [
+            ("import sys\nsys.stdout.buffer.write(b'\\xff')", "x"),
+            ("print(1)", "a\0b"),
+            ("print(1)", "x" * 3_000_000),
+            ("print(1)", '{"agent_name": 1, "input_data": 2}'),
+        ],
+        ids=["output-not-utf8", "nul", "too-big", "refused"],
+    )
+    async def test_what_cannot_be_started_or_read_is_the_error(
+        self, project: Path, text: str, given: str
+    ) -> None:
+        path = _script(project, "s.py", text)
+
+        answer = await _test(project, "s.py", input=given)
+
+        assert (answer["success"], answer["path"]) == (False, str(path))
+        assert answer["error"]
+
+    async def test_a_script_imports_a_file_beside_it(self, project: Path) -> None:
+        _script(project, "d/_helper.py", "WORD = 'beside'\n")
+        _script(project, "d/s.py", "import _helper\nprint(_helper.WORD)\n")
+
+        assert (await _test(project, "d/s.py"))["stdout"] == "beside\n"
+
+    async def test_a_shell_script_needs_no_exec_bit(self, project: Path) -> None:
+        _script(project, "s.sh", "echo ran\n").chmod(0o644)
+
+        assert (await _test(project, "s.sh"))["stdout"] == "ran\n"
+
+    @pytest.mark.skipif(shutil.which("node") is None, reason="no node")
+    async def test_a_node_script_runs_under_node(self, project: Path) -> None:
+        _script(project, "s.js", "console.log('ran')\n")
+
+        assert (await _test(project, "s.js"))["stdout"] == "ran\n"
+
+    async def test_a_script_too_long_is_ended_with_its_children(
+        self, project: Path
+    ) -> None:
+        limit = {"performance": {"execution": {"default_timeout": 1}}}
+        _write(project / ".llm-orc" / "config.yaml", yaml.safe_dump(limit))
+        pid_file = project / "child.pid"
+        path = _script(
+            project,
+            "s.py",
+            "import subprocess, time\n"
+            "child = subprocess.Popen(['sleep', '30'])\n"
+            f"open({str(pid_file)!r}, 'w').write(str(child.pid))\n"
+            "time.sleep(30)\n",
+        )
+
+        answer = await _test(project, "s.py")
+
+        assert answer == {
+            "success": False,
+            "path": str(path),
+            "error": "Script timed out after 1 seconds",
+        }
+        child = int(pid_file.read_text())
+        for _ in range(100):
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
+        pytest.fail("the script's child is still running")
+
+
+class TestMakingAndDeleting:
+    @pytest.mark.parametrize("name", ["top.py", "new/deeper/s.py"])
+    async def test_made_and_deleted_under_one_name(
+        self, project: Path, name: str
+    ) -> None:
+        handler = _handler(project)
+
+        made = await handler.create_script({"name": name})
+        opened = await handler.get_script({"name": name})
+        deleted = await handler.delete_script({"name": name, "confirm": True})
+
+        assert made["path"] == opened["path"]
+        assert deleted == {"deleted": True, "name": name}
+        with pytest.raises(NotFoundInScopeError):
+            await handler.get_script({"name": name})
+
+    @pytest.mark.parametrize("name", ["s", "s.sh", "a/../s.py", "__s.py"])
+    async def test_a_name_that_would_not_open_is_not_made(
+        self, project: Path, name: str
+    ) -> None:
+        with pytest.raises(ValueError, match="not allowed"):
+            await _handler(project).create_script({"name": name})
+
+        assert list((project / ".llm-orc" / "scripts").rglob("*.*")) == []
+
+    async def test_a_parent_that_is_a_file_is_refused(self, project: Path) -> None:
+        _script(project, "f")
+
+        with pytest.raises(ValueError, match="not allowed"):
+            await _handler(project).create_script({"name": "f/s.py"})
+
+    async def test_a_shell_script_can_be_deleted(self, project: Path) -> None:
+        script = _script(project, "s.sh")
+
+        await _handler(project).delete_script({"name": "s.sh", "confirm": True})
+
+        assert not script.exists()
+
+    async def test_a_folder_named_like_a_script_is_not_deleted(
+        self, project: Path
+    ) -> None:
+        (project / ".llm-orc" / "scripts" / "d.py").mkdir()
+
+        with pytest.raises(NotFoundInScopeError):
+            await _handler(project).delete_script({"name": "d.py", "confirm": True})
+
+    async def test_the_global_scope_is_left_to_itself(self, project: Path) -> None:
+        other = _write(resolve_global_config_dir() / "scripts" / "s.py")
+
+        with pytest.raises(ValueError, match="global tier"):
+            await _handler(project).delete_script({"name": "s.py", "confirm": True})
+
+        assert other.exists()
