@@ -11,6 +11,7 @@ import tempfile
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -190,6 +191,28 @@ def _bytecode_environment(
     return {"PYTHONPYCACHEPREFIX": str(prefix)}
 
 
+@dataclass(frozen=True)
+class ScriptStart:
+    """How one script file is started for one input."""
+
+    command: list[str]
+    stdin: str
+    env: dict[str, str]
+
+
+def read_input(input_data: str) -> tuple[str, bool]:
+    """The text a script is sent for ``input_data``, and whether it is a later
+    agent's input. A later agent's input goes as it is; other JSON is parsed
+    and written again."""
+    try:
+        parsed = json.loads(input_data)
+    except (json.JSONDecodeError, TypeError):
+        return input_data, False
+    if isinstance(parsed, dict) and "agent_name" in parsed and "input_data" in parsed:
+        return input_data, True
+    return json.dumps(parsed), False
+
+
 class ScriptEnvironmentManager:
     """Manages environment variable preparation for script execution."""
 
@@ -353,15 +376,9 @@ class ScriptAgent:
             else:
                 resolved_script, is_file = None, False
 
-            json_input_str = json.dumps(
-                {
-                    "input": input_data,
-                    "parameters": self.parameters,
-                    "context": context,
-                }
+            result = await self._run_script(
+                resolved_script, is_file, self._json_input(input_data, context)
             )
-
-            result = await self._run_script(resolved_script, is_file, json_input_str)
 
             parsed_result = self._parse_output(result)
             if isinstance(parsed_result, dict):
@@ -385,6 +402,53 @@ class ScriptAgent:
             )
         except Exception as e:
             return json.dumps({"success": False, "error": str(e)})
+
+    def _json_input(self, input_data: str, context: dict[str, Any]) -> str:
+        """What a script reads on stdin, unless it is sent a later agent's
+        input."""
+        return json.dumps(
+            {
+                "input": input_data,
+                "parameters": self.parameters,
+                "context": context,
+            }
+        )
+
+    def start_file(self, script_path: str, input_data: str) -> ScriptStart:
+        """How the file at ``script_path`` is started on what a run hands a
+        script agent. Raises for input a run refuses."""
+        text, agent_input = read_input(input_data)
+        if agent_input:
+            ScriptAgentInput.model_validate_json(text)
+            return self._agent_input_start(script_path, text)
+        return self._wrapped_start(script_path, self._json_input(text, {}))
+
+    def _wrapped_start(self, script_path: str, json_input: str) -> ScriptStart:
+        return ScriptStart(
+            command=self._get_interpreter(script_path) + [script_path],
+            stdin=json_input,
+            env=self._prepare_script_environment(json_input),
+        )
+
+    def _agent_input_start(self, script_path: str, input_json: str) -> ScriptStart:
+        return ScriptStart(
+            command=self._get_interpreter(script_path) + [script_path],
+            stdin=input_json,
+            env=self._env_manager.prepare_environment(input_json, direct_json=True),
+        )
+
+    async def run_file(self, start: ScriptStart) -> subprocess.CompletedProcess[str]:
+        """Run a started script file under this agent's time limit. Raises
+        ``CalledProcessError`` or ``TimeoutExpired``."""
+        return await _run_subprocess(  # nosec B603
+            start.command,
+            input=start.stdin,
+            capture_output=True,
+            text=True,
+            timeout=self.timeout,
+            env=start.env,
+            check=True,
+        )
 
     async def _run_script(
         self, resolved_script: str | None, is_file: bool, json_input_str: str
@@ -753,32 +817,8 @@ class ScriptAgent:
         return self._env_manager.prepare_environment(json_input, direct_json=False)
 
     async def _execute_script_file(self, script_path: str, json_input: str) -> str:
-        """Execute a script file with JSON input via stdin.
-
-        Args:
-            script_path: Path to the script file
-            json_input: JSON input to pass via stdin
-
-        Returns:
-            Script output (stdout)
-        """
-        # Determine interpreter based on file extension
-        interpreter = self._get_interpreter(script_path)
-
-        # Prepare environment
-        env = self._prepare_script_environment(json_input)
-
-        # Execute script with JSON input via stdin and environment variables
-        result = await _run_subprocess(  # nosec B603
-            interpreter + [script_path],
-            input=json_input,
-            capture_output=True,
-            text=True,
-            timeout=self.timeout,
-            env=env,
-            check=True,
-        )
-
+        """Execute a script file with JSON input via stdin."""
+        result = await self.run_file(self._wrapped_start(script_path, json_input))
         return result.stdout
 
     async def _execute_inline_script(self, script_content: str, json_input: str) -> str:
@@ -874,32 +914,8 @@ class ScriptAgent:
     async def _execute_script_file_with_schema_json(
         self, script_path: str, input_json: str
     ) -> str:
-        """Execute script file with ScriptAgentInput JSON directly.
-
-        Args:
-            script_path: Path to the script file
-            input_json: ScriptAgentInput JSON string
-
-        Returns:
-            Script output (stdout)
-        """
-        # Determine interpreter based on file extension
-        interpreter = self._get_interpreter(script_path)
-
-        # Prepare environment with ScriptAgentInput JSON directly
-        env = self._env_manager.prepare_environment(input_json, direct_json=True)
-
-        # Execute script with ScriptAgentInput JSON in env AND stdin
-        result = await _run_subprocess(  # nosec B603
-            interpreter + [script_path],
-            capture_output=True,
-            text=True,
-            timeout=self.timeout,
-            env=env,
-            input=input_json,
-            check=True,
-        )
-
+        """Execute a script file with ScriptAgentInput JSON as it is."""
+        result = await self.run_file(self._agent_input_start(script_path, input_json))
         return result.stdout.strip()
 
     async def _execute_inline_script_with_schema_json(

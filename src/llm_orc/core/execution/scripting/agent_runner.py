@@ -16,6 +16,7 @@ from typing import Any
 
 from llm_orc.agents.script_agent import (
     ScriptAgent,
+    read_input,
 )
 from llm_orc.core.execution.scripting.cache import ScriptCache
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
@@ -383,55 +384,17 @@ class ScriptAgentRunner:
         agent_config: AgentConfig,
         input_data: str,
     ) -> str | dict[str, Any]:
-        """Execute script with appropriate input format."""
+        """Execute script, asking the person first when the script does."""
+        if not self._requires_user_input(agent_config):
+            text, agent_input = read_input(input_data)
+            if agent_input:
+                return await script_agent.execute_with_schema_json(text)
+            return await script_agent.execute(text)
         try:
             parsed_input = json.loads(input_data)
-            return await self._execute_with_parsed_input(
-                script_agent,
-                agent_config,
-                input_data,
-                parsed_input,
-            )
         except (json.JSONDecodeError, TypeError):
-            return await self._execute_with_raw_input(
-                script_agent, agent_config, input_data
-            )
-
-    async def _execute_with_parsed_input(
-        self,
-        script_agent: ScriptAgent,
-        agent_config: AgentConfig,
-        input_data: str,
-        parsed_input: dict[str, Any],
-    ) -> str | dict[str, Any]:
-        """Execute script with parsed JSON input."""
-        if self._requires_user_input(agent_config):
-            return await self._execute_interactive(script_agent, parsed_input)
-
-        if self._is_script_agent_input(parsed_input):
-            return await script_agent.execute_with_schema_json(input_data)
-
-        return await script_agent.execute(json.dumps(parsed_input))
-
-    async def _execute_with_raw_input(
-        self,
-        script_agent: ScriptAgent,
-        agent_config: AgentConfig,
-        input_data: str,
-    ) -> str | dict[str, Any]:
-        """Execute script with raw string input."""
-        if self._requires_user_input(agent_config):
             return await self._execute_interactive(script_agent, input_data)
-
-        return await script_agent.execute(input_data)
-
-    def _is_script_agent_input(self, parsed_input: dict[str, Any]) -> bool:
-        """Check if parsed input is ScriptAgentInput."""
-        return (
-            isinstance(parsed_input, dict)
-            and "agent_name" in parsed_input
-            and "input_data" in parsed_input
-        )
+        return await self._execute_interactive(script_agent, parsed_input)
 
     def _requires_user_input(self, agent_config: AgentConfig) -> bool:
         """Check if script requires user input."""
