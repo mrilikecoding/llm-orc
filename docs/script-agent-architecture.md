@@ -228,6 +228,8 @@ All script agents communicate via JSON I/O following Pydantic schemas:
 
 ### Input Schema (ScriptAgentInput)
 
+An agent with `depends_on` gets this shape. An agent with no `depends_on` gets `input`, `parameters` and `context` instead. See [What a script receives](primitive-script-development.md#what-a-script-receives).
+
 ```python
 class ScriptAgentInput(BaseModel):
     """Base input schema for all script agents."""

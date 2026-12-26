@@ -16,50 +16,55 @@ install it into the environment llm-orc itself is installed in. A package
 that is only in a separate project virtualenv will not be importable, even
 when that virtualenv is active in your shell.
 
-### Minimal Example: User Input Primitive
+## What a script receives
+
+A script reads JSON on stdin and prints its answer on stdout. An agent with no `depends_on`, and a script run with `scripts test`, get the input text and the agent's parameters:
+
+```json
+{"input": "Ada", "parameters": {"greeting": "Hi"}, "context": {}}
+```
+
+Three environment variables are set as well. For the input above, `INPUT_DATA` and `INPUT_TEXT` are both `Ada`, and `AGENT_PARAMETERS` is `{"greeting": "Hi"}`.
+
+An agent with `depends_on` gets different JSON:
+
+```json
+{"agent_name": "second", "input_data": "Ada", "context": {}, "dependencies": {"first": {"response": "...", "status": "success"}}}
+```
+
+Its stdin has no `parameters`, so read them from `AGENT_PARAMETERS`, which every agent gets. For a later agent `INPUT_DATA` is the whole JSON and `INPUT_TEXT` is its `input_data`. To try this shape, pass the JSON to `scripts test` as `--input`: JSON with both `agent_name` and `input_data` is sent as it is.
+
+A script reports failure by exiting with a code other than 0, or by printing a JSON object with `"success": false` or a non-empty `error`. The run marks that agent failed.
+
+A script may run for `performance.execution.default_timeout` seconds, 60 unless you change it, in `.llm-orc/config.yaml` or the global `config.yaml`. An agent's own `timeout_seconds` overrides it in a run. `scripts test` uses the configured default.
+
+### Minimal Example
+
+Save this as `.llm-orc/scripts/greet.py`:
 
 ```python
 #!/usr/bin/env python3
-"""Simple user input collection primitive."""
+"""Greet whoever the input names."""
+
 import json
+import os
 import sys
-from typing import Optional
-from pydantic import BaseModel, Field
 
-class UserInputInput(BaseModel):
-    """Input schema for user input script."""
-    prompt: str = Field(..., description="Prompt text shown to user")
-    multiline: bool = Field(default=False, description="Allow multiline input")
+given = json.load(sys.stdin)
+parameters = json.loads(os.environ.get("AGENT_PARAMETERS", "{}"))
 
-class UserInputOutput(BaseModel):
-    """Output schema for user input script."""
-    success: bool
-    user_input: Optional[str] = None
-    error: Optional[str] = None
+name = given.get("input", given.get("input_data", "")) or "there"
+greeting = parameters.get("greeting", "Hello")
 
-def main():
-    # Read input from stdin
-    input_data = json.load(sys.stdin)
-    parsed_input = UserInputInput(**input_data)
+print(json.dumps({"success": True, "message": f"{greeting}, {name}"}))
+```
 
-    try:
-        # Collect user input
-        response = input(parsed_input.prompt + " ")
-        output = UserInputOutput(
-            success=True,
-            user_input=response
-        )
-    except Exception as e:
-        output = UserInputOutput(
-            success=False,
-            error=str(e)
-        )
+Then test it. `--parameters` takes a JSON object:
 
-    # Write output to stdout
-    print(json.dumps(output.model_dump()))
-
-if __name__ == "__main__":
-    main()
+```console
+$ llm-orc scripts test greet.py --input Ada --parameters '{"greeting": "Hi"}'
+/path/to/project/.llm-orc/scripts/greet.py
+{"success": true, "message": "Hi, Ada"}
 ```
 
 ## Script Template: Comprehensive Structure

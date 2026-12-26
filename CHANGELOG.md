@@ -46,6 +46,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `scope` of `project`, `global`, `library` or `packaged`. `category`
   filters over REST too.
 - `create_script` refuses a name that does not end in `.py`.
+- A script test's `success` is a run's verdict: false for a script that
+  exits 0 and prints `"success": false` or an `error`. `scripts test` then
+  exits 1, and its last line says why.
+- `delete_script` takes a name's spellings as a run does (a leading
+  `scripts/`, hyphens as underscores), answers with the `path` it removed,
+  and for a script that is not in the scope names the tier and the file.
+- `create_script` drops a leading `scripts/` from the file it makes, and
+  refuses a name whose spellings already find a file in that scope.
+- `create_script` and `delete_script` refuse a name with `..` or a leading
+  `__`.
 - A missing script is 404 over REST and a refused name 400, instead of
   500. The script tools and routes refuse an argument they do not declare.
 - The web page shows a script's source and what its test printed, and

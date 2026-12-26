@@ -158,11 +158,17 @@ echo "hello" > example.txt
 llm-orc scripts test primitives/file-ops/read_file.py --parameters '{"path": "example.txt"}'
 ```
 
-`scripts test` starts the script as a run starts an ensemble's first agent: the same JSON on stdin, the same `INPUT_DATA`, `INPUT_TEXT` and `AGENT_PARAMETERS`, the same time limit. The input is `--input`, else what `invoke` takes with none given (piped text, else its stock sentence). A script that fails exits 1. It takes any name a run takes, an absolute path included. Interactive scripts are not prompted for.
+`scripts test` starts the script as a run starts an ensemble's first agent: the same JSON on stdin ([What a script receives](primitive-script-development.md#what-a-script-receives)), the same `INPUT_DATA`, `INPUT_TEXT` and `AGENT_PARAMETERS`, the same time limit. The input is `--input`, else what `invoke` takes with none given (piped text, else its stock sentence). A script fails by its exit code, or by printing `"success": false` or an `error`. Then `scripts test` says which on its last line and exits 1, and the web page, REST and `test_script` answer `success: false`. It takes any name a run takes, an absolute path included. Interactive scripts are not prompted for.
 
 A name starts from the project's folder, the nearest one upwards that holds `.llm-orc` (the current directory with no project), so a subfolder finds the same files. The script still runs in the current directory. The folders searched, first first: a run's own shipped scripts, `.llm-orc/scripts/`, `.llm-orc/`, the project's folder, the installed package (for `primitives/...`), `llm-orchestra-library/` in the project's folder, the global `scripts/`, and the scripts packaged with llm-orc. A name with no slash and no script ending is a file in the project's folder, else text run in a shell.
 
 The web page, `GET /api/scripts` and the script tools list and open the files in the scripts folders: `.llm-orc/scripts/`, the global `scripts/`, the library's `scripts/`, and what ships with llm-orc. Each row's `scope` says which (`project`, `global`, `library`, `packaged`). They refuse a name that climbs (`..`), an absolute path, a leading `__`, and a file a run finds elsewhere.
+
+With `llm-orc web` running, the test route takes a JSON body, `{}` at least:
+
+```bash
+curl -X POST http://127.0.0.1:8765/api/scripts/primitives%2Ffile_ops%2Fread_file.py/test -H 'content-type: application/json' -d '{"parameters": {"path": "example.txt"}}'
+```
 
 ### Saved Runs
 

@@ -435,7 +435,10 @@ def library() -> None:
 
 @cli.group()
 def scripts() -> None:
-    """Script management commands."""
+    """Script management commands.
+
+    The web page and the list_scripts tool list the names.
+    """
     pass
 
 
