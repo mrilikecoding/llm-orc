@@ -93,7 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After the newest run is deleted, `artifacts show` gives the one before.
 - A run with a damaged record is listed as `unreadable`, and asking for it
   says so. It was dropped from the list.
-- Clicking an ensemble on the web page shows its runs.
+- Clicking an ensemble on the web page shows its runs. A run shows its saved
+  status in place of Pass or Fail.
 - `library show` no longer crashes when `depends_on` holds mappings.
 - REST create and update take `temperature` and `max_tokens`, which were
   dropped.
