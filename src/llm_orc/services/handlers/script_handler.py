@@ -19,7 +19,7 @@ from llm_orc.services.handlers.scope import (
     NotFoundInScopeError,
     Scope,
     check_write_target,
-    find_in_scope,
+    not_in_scope,
     parse_scope,
     resolve_in_dir,
 )
@@ -137,19 +137,6 @@ class ScriptHandler:
             return None
         return self._get_scripts_dir()
 
-    def _scope_dirs(self) -> list[tuple[Scope, Path]]:
-        """Read order: project shadows global."""
-        dirs: list[tuple[Scope, Path]] = [("project", self._get_scripts_dir())]
-        if self._config_manager is not None:
-            dirs.append(("global", self._global_scripts_dir()))
-        return dirs
-
-    def _tier_of(self, path: Path) -> str:
-        for scope, directory in self._scope_dirs():
-            if path.is_relative_to(directory):
-                return scope
-        return "unknown"
-
     def _resolver(self) -> ScriptResolver:
         """A new one each call, so no answer is from before a create, a delete
         or a change of project."""
@@ -179,13 +166,10 @@ class ScriptHandler:
             ]
         }
 
-    def _open(self, name: str) -> str:
-        """The file ``name`` opens: the one a run finds, when it is in a
-        scripts folder."""
-        _check_name(name)
-        resolver = self._resolver()
+    def _located(self, name: str) -> tuple[str, str | None]:
+        """The file a run finds for ``name``, and its scope."""
         try:
-            path, scope = resolver.locate(name)
+            return self._resolver().locate(name)
         except ScriptNotFoundError as e:
             raise self._not_found(name) from e
         except OSError as e:
@@ -193,6 +177,12 @@ class ScriptHandler:
                 "Script name is not allowed: the file system cannot take it "
                 f"({e.strerror})"
             ) from e
+
+    def _open(self, name: str) -> str:
+        """The file ``name`` opens: the one a run finds, when it is in a
+        scripts folder."""
+        _check_name(name)
+        path, scope = self._located(name)
         if scope is None:
             raise ValueError(
                 f"Script '{name}' is outside the scripts folders; test it in a "
@@ -317,8 +307,13 @@ class ScriptHandler:
                 "No project directory (.llm-orc) here; pass scope: global to "
                 f"write under {global_scripts}, or run llm-orc config init"
             )
-        script_file = resolve_in_dir(
+        resolver = self._resolver()
+        made = resolver.unprefixed(name)
+        resolve_in_dir(
             scope_dir=scripts_dir, filename=name, scope=scope, label="Script"
+        )
+        script_file = resolve_in_dir(
+            scope_dir=scripts_dir, filename=made, scope=scope, label="Script"
         )
         check_write_target(
             path=script_file, scope_dir=scripts_dir, scope=scope, label="Script"
@@ -329,8 +324,11 @@ class ScriptHandler:
                 "Script name is not allowed: create_script writes Python, so it "
                 "must end in .py"
             )
-        if script_file.exists():
-            raise ValueError(f"Script '{name}' already exists")
+        found = resolver.find_in(name, scripts_dir) or resolver.find_in(
+            made, scripts_dir
+        )
+        if found is not None:
+            raise ValueError(f"Script '{name}' already exists: {found}")
 
         content = _template(script_file.stem, template)
         try:
@@ -356,21 +354,33 @@ class ScriptHandler:
             raise ValueError("Confirmation required to delete script")
 
         scope = parse_scope(arguments)
-        try:
-            script_file = find_in_scope(
-                name=name,
-                filename=name,
-                scope=scope,
-                scope_dir=self._dir_for_scope(scope),
-                search_dirs=[d for _s, d in self._scope_dirs()],
-                classify=self._tier_of,
-                label="Script",
-            )
-        except NotFoundInScopeError as e:
-            raise self._not_found(name) from e
-        _check_name(name)
-        if not script_file.is_file():
-            raise self._not_found(name)
+        script_file = self._file_to_delete(name, scope)
         script_file.unlink()
 
-        return {"deleted": True, "name": name}
+        return {"deleted": True, "name": name, "path": str(script_file)}
+
+    def _file_to_delete(self, name: str, scope: Scope) -> Path:
+        """The file ``name`` finds in the scope's own folder. A name a run
+        finds elsewhere is refused with where it is."""
+        scripts_dir = self._dir_for_scope(scope)
+        if scripts_dir is not None:
+            resolve_in_dir(
+                scope_dir=scripts_dir, filename=name, scope=scope, label="Script"
+            )
+        _check_name(name)
+        if scripts_dir is not None:
+            found = self._resolver().find_in(name, scripts_dir)
+            if found is not None and os.path.isfile(found):
+                return resolve_in_dir(
+                    scope_dir=scripts_dir,
+                    filename=os.path.abspath(found),
+                    scope=scope,
+                    label="Script",
+                )
+        path, tier = self._located(name)
+        if tier is None:
+            raise ValueError(
+                f"Script '{name}' is not in scope '{scope}'; "
+                f"a run finds it outside the scripts folders at {path}"
+            )
+        raise not_in_scope("Script", name, scope, tier, path)

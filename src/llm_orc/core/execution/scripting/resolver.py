@@ -332,6 +332,10 @@ class ScriptResolver:
             raise ScriptNotFoundError(name)
         return found, self._scope_of(found, self._scripts_folders(folders))
 
+    def find_in(self, name: str, folder: Path) -> str | None:
+        """What the spellings a run tries for ``name`` find in one folder."""
+        return self._search(name, [str(folder)])
+
     def _names_in(self, folder: _SearchFolder) -> Iterator[str]:
         """The names of the scripts below a scripts folder. ``os.walk`` does
         not go into a linked folder."""
