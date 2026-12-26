@@ -16,11 +16,12 @@ from tests.unit.services.handlers.saved_runs import (
     THIRD,
     artifacts,
     handler,
+    read_zone,
     save,
     touching,
 )
 
-__all__ = ["artifacts", "handler"]
+__all__ = ["artifacts", "handler", "read_zone"]
 
 _DAMAGED = ['{"status": "compl', "[1, 2]", "null", ""]
 
@@ -99,26 +100,46 @@ async def test_a_record_with_agents_and_no_results(
     assert seen["agents"] == [{"name": "a", "status": "success", "result": "said"}]
 
 
-async def test_a_streamed_time_gets_the_local_zone(
-    artifacts: Path, handler: ArtifactHandler
+@pytest.mark.parametrize(
+    ("record", "given"),
+    [
+        (
+            {"metadata": {"started_at": 1772600767.5}},
+            "2026-03-04T10:36:07.500000+05:30",
+        ),
+        (
+            {"timestamp": "2026-03-04T05:06:07.500000-03:00"},
+            "2026-03-04T13:36:07.500000+05:30",
+        ),
+        (
+            {"timestamp": "2026-03-04T05:06:07.500000"},
+            "2026-03-04T05:06:07.500000",
+        ),
+    ],
+    ids=["epoch", "with an offset", "without an offset"],
+)
+async def test_a_time_has_a_zone_only_when_one_was_saved(
+    artifacts: Path,
+    handler: ArtifactHandler,
+    read_zone: None,
+    record: dict[str, Any],
+    given: str,
 ) -> None:
-    seen = await _seen(artifacts, handler, {"timestamp": "2026-03-04T05:06:07.5"})
+    seen = await _seen(artifacts, handler, record)
+    [row] = await handler.read_artifacts("grp/nested")
 
-    expected = datetime.datetime(2026, 3, 4, 5, 6, 7, 500000).astimezone()
-    assert _moment(seen["timestamp"]) == expected
-    assert seen["duration"] is None
+    assert seen["timestamp"] == row["timestamp"] == given
 
 
 @pytest.mark.parametrize(
     "metadata", [None, "none", {"started_at": "yesterday"}, {"started_at": 1e30}]
 )
 async def test_a_record_with_no_usable_time_takes_it_from_the_run_id(
-    artifacts: Path, handler: ArtifactHandler, metadata: Any
+    artifacts: Path, handler: ArtifactHandler, read_zone: None, metadata: Any
 ) -> None:
     seen = await _seen(artifacts, handler, {"metadata": metadata})
 
-    expected = datetime.datetime(2026, 1, 1, 10).astimezone()
-    assert _moment(seen["timestamp"]) == expected
+    assert seen["timestamp"] == "2026-01-01T10:00:00"
 
 
 async def test_an_id_in_another_format_has_no_time_to_give(
@@ -131,7 +152,7 @@ async def test_an_id_in_another_format_has_no_time_to_give(
 
 @pytest.mark.parametrize("text", _DAMAGED)
 async def test_a_damaged_run_is_listed_and_refused_by_name(
-    artifacts: Path, handler: ArtifactHandler, text: str
+    artifacts: Path, handler: ArtifactHandler, read_zone: None, text: str
 ) -> None:
     save(artifacts, f"grp/nested/{FIRST}", text)
 
@@ -139,7 +160,7 @@ async def test_a_damaged_run_is_listed_and_refused_by_name(
 
     assert row["status"] == "unreadable"
     assert row["artifact_id"] == f"grp/nested/{FIRST}"
-    assert _moment(row["timestamp"]).year == 2026
+    assert row["timestamp"] == "2026-01-01T10:00:00"
     with pytest.raises(ValueError, match=f"grp/nested/{FIRST}.*damaged"):
         await handler.read_artifact("grp/nested", FIRST)
 

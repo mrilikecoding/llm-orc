@@ -16,7 +16,14 @@ from llm_orc.core.execution.effects import EffectContext
 from llm_orc.core.execution.executor_factory import ExecutorFactory
 from llm_orc.services.orchestra_service import OrchestraService
 from tests.unit.core.execution.effect_helpers import effect_ensemble, load
-from tests.unit.services.handlers.saved_runs import FIRST, SECOND, save
+from tests.unit.services.handlers.saved_runs import (
+    FIRST,
+    SECOND,
+    read_zone,
+    save,
+)
+
+__all__ = ["read_zone"]
 
 
 @pytest.fixture
@@ -78,6 +85,25 @@ def test_show_prints_the_run_and_each_agent(artifacts: Path) -> None:
     assert '"n": 1' in shown.output
     assert "  broke: failed\n    Error: Timeout\n" in shown.output
     assert shown.output.endswith("  left: skipped\n")
+
+
+@pytest.mark.parametrize(
+    ("saved", "printed"),
+    [
+        ("2026-03-04T05:06:07.500000-03:00", "2026-03-04 13:36:07 +0530"),
+        ("2026-03-04T05:06:07.500000", "2026-03-04 05:06:07"),
+    ],
+    ids=["with an offset", "without an offset"],
+)
+def test_show_prints_a_zone_only_when_one_was_saved(
+    artifacts: Path, read_zone: None, saved: str, printed: str
+) -> None:
+    save(artifacts, f"top/{FIRST}", {"timestamp": saved, "results": {}})
+
+    shown = _cli("show", "top")
+
+    assert shown.exit_code == 0, shown.output
+    assert f"Executed: {printed}" in shown.output.splitlines()
 
 
 def test_show_leaves_out_what_the_record_does_not_hold(artifacts: Path) -> None:
