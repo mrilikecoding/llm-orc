@@ -119,15 +119,16 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
     return _Project(root)
 
 
-def _cli(*arguments: str) -> Result:
-    return CliRunner().invoke(cli, list(arguments))
+def _cli(*arguments: str, piped: str | None = None) -> Result:
+    return CliRunner().invoke(cli, list(arguments), input=piped)
 
 
 def _ran(
     project: _Project,
     script: str,
-    data: str = "hi",
+    data: str | None = "hi",
     parameters: dict[str, Any] | None = None,
+    piped: str | None = None,
 ) -> dict[str, Any]:
     """What one run of an ensemble whose first agent is ``script`` gave it."""
     ensembles = project.root / ".llm-orc" / "ensembles"
@@ -137,7 +138,8 @@ def _ran(
         agent["parameters"] = parameters
     document = {"name": name, "description": "scripts", "agents": [agent]}
     (ensembles / f"{name}.yaml").write_text(yaml.safe_dump(document, sort_keys=False))
-    result = _cli("invoke", name, data, "--output-format", "json")
+    given = [] if data is None else [data]
+    result = _cli("invoke", name, *given, "--output-format", "json", piped=piped)
     assert result.exit_code == 0, result.output
     answer = json.loads(result.stdout)["results"]["first"]
     assert answer["status"] == "success", answer
@@ -161,8 +163,8 @@ def _printed(text: str) -> tuple[int, dict[str, Any]]:
 def _assert_tests_as_run(result: Result, run: dict[str, Any]) -> None:
     """The terminal names the run's file first, then what the script got."""
     assert result.exit_code == 0, result.output
-    start, got = _printed(result.output)
-    assert run["file"] in result.output[:start], result.output
+    start, got = _printed(result.stdout)
+    assert run["file"] in result.stdout[:start], result.output
     assert got == run
 
 
@@ -203,12 +205,22 @@ def _rows(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 # AC-1: the terminal
 
 
-@pytest.mark.parametrize("data", [_TEXT, _JSON, _LATER], ids=["text", "json", "later"])
+@pytest.mark.parametrize(
+    ("data", "piped"),
+    [
+        (_TEXT, None),
+        (_JSON, None),
+        (_LATER, None),
+        ("[1,  2]", None),
+        (None, '{"x":  1}\n'),
+    ],
+    ids=["text", "json", "later", "list", "piped"],
+)
 def test_terminal_test_prints_the_runs_file_then_what_a_run_sends(
-    project: _Project, data: str
+    project: _Project, data: str | None, piped: str | None
 ) -> None:
     project.script("cat/who.py")
-    run = _ran(project, "cat/who.py", data, _PARAMETERS)
+    run = _ran(project, "cat/who.py", data, _PARAMETERS, piped)
     if data == _LATER:
         assert run["stdin"] == _LATER
 
@@ -216,10 +228,10 @@ def test_terminal_test_prints_the_runs_file_then_what_a_run_sends(
         "scripts",
         "test",
         "cat/who.py",
-        "--input",
-        data,
+        *([] if data is None else ["--input", data]),
         "--parameters",
         json.dumps(_PARAMETERS),
+        piped=piped,
     )
 
     _assert_tests_as_run(result, run)
@@ -255,7 +267,7 @@ def test_terminal_test_of_a_failing_script_shows_what_it_wrote_and_exits_1(
     result = _cli("scripts", "test", "cat/bad.py")
 
     assert result.exit_code == 1, result.output
-    assert str(script) in result.output
+    assert str(script) in result.stdout
     assert "half of the answer" in result.output
     assert "broken on purpose" in result.output
     assert result.output.index(str(script)) < result.output.index("half of")
@@ -275,6 +287,74 @@ def test_terminal_test_of_a_name_that_finds_nothing_names_it_and_runs_nothing(
         assert name in result.output
 
     assert not (project.root / "ran-as-shell").exists()
+
+
+def test_input_a_run_refuses_is_not_sent_through_any_door(project: _Project) -> None:
+    ran = project.root / "ran"
+    project.script("cat/mark.py", f"open({str(ran)!r}, 'w').close()\n")
+    data = '{"agent_name": 1, "input_data": 2}'
+    ensemble = {
+        "name": "refused",
+        "description": "scripts",
+        "agents": [{"name": "first", "script": "cat/mark.py"}],
+    }
+    project.write(".llm-orc/ensembles/refused.yaml", yaml.safe_dump(ensemble))
+    _cli("invoke", "refused", data)
+    assert not ran.exists()
+
+    shown = _cli("scripts", "test", "cat/mark.py", "--input", data)
+    assert shown.exit_code != 0, shown.output
+    assert isinstance(shown.exception, SystemExit), repr(shown.exception)
+    with _client() as client:
+        response = client.post(_url("cat/mark.py", "/test"), json={"input": data})
+        assert response.status_code < 500, response.text
+        if response.status_code == 200:
+            assert response.json()["success"] is False, response.text
+        answer = _Mcp(client).call(
+            "test_script", {"name": "cat/mark.py", "input": data}
+        )
+        if answer.get("isError") is not True:
+            assert answer["structuredContent"]["success"] is False, answer
+    assert not ran.exists()
+
+
+def test_a_script_ends_where_a_run_ends_it_and_every_door_says_so(
+    project: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sleeps = 'import time\n\ntime.sleep({})\nprint("finished")\n'
+    project.script("cat/slowish.py", sleeps.format(1.5))
+    path = str(project.script("cat/slow.py", sleeps.format(5)))
+    # Inside the usual limit, so no door cuts it short.
+    assert _cli("scripts", "test", "cat/slowish.py").exit_code == 0
+    with _client() as client:
+        assert _rest_test(client, "cat/slowish.py", input="hi")["success"] is True
+
+    limit = {"performance": {"execution": {"default_timeout": 1}}}
+    project.write(".llm-orc/config.yaml", yaml.safe_dump(limit))
+    monkeypatch.setattr(web_api, "_orchestra_service", None)
+    ensemble = {
+        "name": "slow",
+        "description": "scripts",
+        "agents": [{"name": "first", "script": "cat/slow.py"}],
+    }
+    project.write(".llm-orc/ensembles/slow.yaml", yaml.safe_dump(ensemble))
+    run = _cli("invoke", "slow", "hi", "--output-format", "json")
+    assert "timed out" in run.output, run.output
+    assert "finished" not in run.output
+
+    says_so = re.compile("time|too long", re.I)
+    shown = _cli("scripts", "test", "cat/slow.py")
+    assert shown.exit_code == 1, shown.output
+    assert path in shown.stdout
+    assert says_so.search(shown.output.replace(path, "")), shown.output
+    with _client() as client:
+        for answer in (
+            _rest_test(client, "cat/slow.py", input="hi"),
+            _tool(_Mcp(client), "test_script", name="cat/slow.py", input="hi"),
+        ):
+            assert answer["success"] is False, answer
+            assert answer["path"] == path, answer
+            assert says_so.search(answer["error"]), answer
 
 
 # AC-2: the same file and input through every door
@@ -315,6 +395,17 @@ def test_rest_and_tools_test_the_file_and_input_a_run_uses(
                 assert json.loads(answer["stdout"]) == run
 
 
+def _assert_400(client: TestClient, mcp: _Mcp, names: list[str]) -> None:
+    for name in names:
+        for response in (
+            client.get(_url(name)),
+            client.post(_url(name, "/test"), json={"input": "hi"}),
+        ):
+            assert response.status_code == 400, f"{name}: {response.text}"
+        _refusal(mcp, "get_script", name=name)
+        _refusal(mcp, "test_script", name=name, input="hi")
+
+
 def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> None:
     project.write("rootonly.py")
     project.write(".llm-orc/own.py")
@@ -332,8 +423,20 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
         ),
         "cat/glob.py": ("cat", _global_script("cat/glob.py"), "global"),
         "lib/only.py": ("lib", library, "library"),
+        "cat/x.bash": ("cat", project.script("cat/x.bash", _WHO_SH), "project"),
+        "cat/x.js": ("cat", project.script("cat/x.js", ""), "project"),
+        "cat/x.rb": ("cat", project.script("cat/x.rb", ""), "project"),
     }
-    runs = {name: _ran(project, name, "hi") for name in mine}
+    # Listed and opened, but not run: node and ruby may be absent.
+    unrun = ("cat/x.js", "cat/x.rb")
+    runs = {name: _ran(project, name, "hi") for name in mine if name not in unrun}
+    _global_script("lib/only.py", _SECRET)
+    # Global names a run finds in the project's own folder instead.
+    project.write("hy_phen/x.py")
+    shadowed = ["rootonly.py", "own.py", "hy-phen/x.py"]
+    for name in shadowed:
+        _global_script(name, _SECRET)
+        assert _ran(project, name)["file"].startswith(str(project.root)), name
 
     with _client() as client:
         mcp = _Mcp(client)
@@ -351,7 +454,8 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
                 str(path),
                 scope,
             ), name
-            assert runs[name]["file"] == str(path), name
+            if name in runs:
+                assert runs[name]["file"] == str(path), name
         assert str(hidden) not in [row["path"] for row in rest.values()]
 
         packaged = {n for n, row in rest.items() if row["scope"] == "packaged"}
@@ -359,6 +463,8 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
         assert set(rest) == set(mine) | packaged
         for name in packaged:
             assert Path(rest[name]["path"]) == _PRIMITIVES.parent / name, name
+
+        _assert_400(client, mcp, shadowed)
 
         for name, row in rest.items():
             source = Path(row["path"]).read_text()
@@ -371,6 +477,8 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
                     row["path"],
                     source,
                 )
+            if name in unrun:
+                continue
             answers = [
                 _rest_test(client, name, input="hi"),
                 _tool(mcp, "test_script", name=name, input="hi"),
@@ -381,7 +489,7 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
                     assert answer["return_code"] == 0, answer
             assert answers[0]["return_code"] == answers[1]["return_code"], name
             shown = _cli("scripts", "test", name, "--input", "hi")
-            assert row["path"] in shown.output, f"{name}: {shown.output}"
+            assert row["path"] in shown.stdout, f"{name}: {shown.output}"
             assert shown.exit_code == (0 if answers[0]["return_code"] == 0 else 1)
 
 
@@ -426,6 +534,16 @@ def test_a_file_outside_the_scripts_folders_is_refused_not_swapped(
 # AC-3: from a subfolder
 
 
+def _listed(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, dict[str, Any]]]:
+    """The rows over REST and the tools, from a service started here."""
+    monkeypatch.setattr(web_api, "_orchestra_service", None)
+    with _client() as client:
+        response = client.get("/api/scripts")
+        assert response.status_code == 200, response.text
+        tool = _tool(_Mcp(client), "list_scripts")
+    return [_rows(response.json()["scripts"]), _rows(tool["scripts"])]
+
+
 def test_every_door_finds_the_projects_file_from_two_folders_down(
     project: _Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -445,6 +563,9 @@ def test_every_door_finds_the_projects_file_from_two_folders_down(
     from_top = {name: _ran(project, name) for name in names}
     below = project.root / "sub" / "deeper"
     below.mkdir(parents=True)
+    # Same names beside the caller, which no door may pick.
+    project.write("sub/deeper/cat/who.py", _SECRET)
+    project.write("sub/deeper/bare.py", _SECRET)
     monkeypatch.chdir(below)
 
     for name, path in names.items():
@@ -465,6 +586,11 @@ def test_every_door_finds_the_projects_file_from_two_folders_down(
             ):
                 assert answer["path"] == str(path), answer
                 assert json.loads(answer["stdout"]) == expected, name
+    listed_below = _listed(monkeypatch)
+    monkeypatch.chdir(project.root)
+    assert listed_below == _listed(monkeypatch)
+    for rows in listed_below:
+        assert {"cat/who.py", "a/b/deep.py"} <= set(rows), sorted(rows)
 
 
 # AC-4: the two commands
@@ -563,8 +689,11 @@ def test_an_argument_no_operation_declares_is_refused(project: _Project) -> None
 
 
 def test_each_route_offers_and_answers_what_its_tool_does(project: _Project) -> None:
-    for name in ("top.py", "cat/who.py", "cat/sub/deep.py", "other/x.py"):
+    mine = ("top.py", "cat/who.py", "cat/sub/deep.py", "other/x.py", "cathedral/z.py")
+    for name in mine:
         project.script(name)
+    second = _Project(project.root.parent / "second")
+    theirs = [str(second.script(n)) for n in ("cat/who.py", "theirs.py")]
 
     with _client() as client:
         mcp = _Mcp(client)
@@ -619,6 +748,24 @@ def test_each_route_offers_and_answers_what_its_tool_does(project: _Project) -> 
             mcp, "test_script", name="cat/who.py", input="hi"
         )
 
+        _tool(mcp, "set_project", path=str(second.root))
+        for rows in (
+            client.get("/api/scripts").json()["scripts"],
+            _tool(mcp, "list_scripts")["scripts"],
+        ):
+            listed_there = _rows(rows)
+            assert "other/x.py" not in listed_there, sorted(listed_there)
+            assert listed_there["theirs.py"]["path"] == theirs[1]
+        for name, path in zip(("cat/who.py", "theirs.py"), theirs, strict=True):
+            assert _rest_get(client, name)["path"] == path
+            assert _tool(mcp, "get_script", name=name)["path"] == path
+            for answer in (
+                _rest_test(client, name, input="hi"),
+                _tool(mcp, "test_script", name=name, input="hi"),
+            ):
+                assert answer["path"] == path, answer
+                assert json.loads(answer["stdout"])["file"] == path, answer
+
 
 def test_a_missing_script_is_404_and_the_answer_names_it(project: _Project) -> None:
     with _client() as client:
@@ -651,6 +798,19 @@ def test_a_script_is_created_listed_tested_and_deleted_by_one_name(
         assert tested["path"] == str(path)
         # The basic template echoes stdin, which is what a run sends.
         assert json.loads(tested["stdout"])["input"] == "marker-input"
+
+        path.write_text("# mine\n")
+        _refusal(mcp, "create_script", name=name)
+        _refusal(mcp, "delete_script", name=name)
+        assert path.read_text() == "# mine\n"
+        other = resolve_global_config_dir() / "scripts" / name
+        made = _tool(mcp, "create_script", name=name, scope="global")
+        assert made["path"] == str(other)
+        assert other.is_file()
+        _tool(mcp, "delete_script", name=name, confirm=True, scope="global")
+        assert not other.exists()
+        assert path.read_text() == "# mine\n"
+
         _tool(mcp, "delete_script", name=name, confirm=True)
         assert not path.exists()
         assert name not in _rows(_tool(mcp, "list_scripts")["scripts"])
