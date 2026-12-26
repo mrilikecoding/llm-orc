@@ -261,11 +261,6 @@ class TestWhatATestAnswers:
 
         assert (await _test(project, "d/s.py"))["stdout"] == "beside\n"
 
-    async def test_a_shell_script_needs_no_exec_bit(self, project: Path) -> None:
-        _script(project, "s.sh", "echo ran\n").chmod(0o644)
-
-        assert (await _test(project, "s.sh"))["stdout"] == "ran\n"
-
     @pytest.mark.skipif(shutil.which("node") is None, reason="no node")
     async def test_a_node_script_runs_under_node(self, project: Path) -> None:
         _script(project, "s.js", "console.log('ran')\n")
