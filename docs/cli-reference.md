@@ -224,7 +224,7 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 | `llm-orc://artifact/{ensemble}/{id}` | One saved run; `latest` as the id means the newest |
 | `llm-orc://metrics/{ensemble}` | Get aggregated metrics (success rate, cost, duration) |
 
-In these three, write the slashes of a name in a folder as `%2F` (`llm-orc://artifacts/grp%2Fnested`). An ensemble with no saved runs is an empty list.
+In these three, write the slashes of a name in a folder as `%2F` (`llm-orc://artifacts/grp%2Fnested`). `llm-orc://artifacts/{ensemble}` is an empty list for an ensemble with no saved runs.
 
 #### Tools
 

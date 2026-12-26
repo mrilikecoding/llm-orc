@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   artifacts folder, starts with `./` or goes through a link, and `list`
   no longer shows linked folders or run folders with no record.
 - `delete_artifact` with the name of an ensemble in a folder is not found.
-  It deleted all of that ensemble's runs.
+  One folder down, it deleted all of that ensemble's runs.
 - `GET /api/artifacts/{ensemble}/latest` is refused (400), like any link.
   The list of runs has the newest first.
 - Reading the library from GitHub. `LLM_ORC_LIBRARY_SOURCE=remote` is
@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A run's id is its ensemble's name with its folders, a slash, and the
   run's timestamp. `llm-orc artifacts list`, `GET /api/artifacts` and the
-  tools give names with folders (`grp/nested`, not `nested`), and every
-  one of them opens.
+  tools give names with folders (`grp/nested`, not `nested`), and those
+  names open.
 - `llm-orc artifacts show` prints when the run happened (local time, with
   its zone), its status, duration, and each agent with its whole result or
   error. It takes a run's id as well as a name.
