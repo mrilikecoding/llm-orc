@@ -41,6 +41,17 @@ class _ProfilesCache(NamedTuple):
     sources: dict[str, Path]
 
 
+def discover_local_config_dir() -> Path | None:
+    """The nearest ``.llm-orc`` folder at or above the current one."""
+    current = Path.cwd()
+    while current != current.parent:
+        llm_orc_dir = current / ".llm-orc"
+        if llm_orc_dir.is_dir():
+            return llm_orc_dir
+        current = current.parent
+    return None
+
+
 class ConfigurationManager:
     """Manages configuration directories and file locations."""
 
@@ -72,7 +83,7 @@ class ConfigurationManager:
             self._local_config_dir = llm_orc_dir if llm_orc_dir.exists() else None
         else:
             # Discover from cwd
-            self._local_config_dir = self._discover_local_config()
+            self._local_config_dir = discover_local_config_dir()
 
         # The read-only tier shipped in the wheel (#196), lowest precedence.
         # In a checkout it is the local dot-dir itself; the dir lists and
@@ -117,23 +128,6 @@ class ConfigurationManager:
     def _get_global_config_dir(self) -> Path:
         """Get the global configuration directory following XDG spec."""
         return resolve_global_config_dir()
-
-    def _discover_local_config(self) -> Path | None:
-        """Discover local .llm-orc directory walking up from cwd."""
-        current = Path.cwd()
-
-        # Stop at root directory or when we've walked up too far
-        while current != current.parent:
-            llm_orc_dir = current / ".llm-orc"
-            if llm_orc_dir.exists() and llm_orc_dir.is_dir():
-                return llm_orc_dir
-            current = current.parent
-
-            # Stop if we've reached the file system root
-            if current == current.parent:
-                break
-
-        return None
 
     @property
     def global_config_dir(self) -> Path:
