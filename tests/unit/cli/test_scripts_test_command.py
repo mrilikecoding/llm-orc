@@ -55,6 +55,27 @@ def test_parameters_that_are_not_an_object_are_refused(
     assert result.stdout == ""
 
 
+@pytest.mark.parametrize("name", ["cat/nope.py", "primitives/nope.py"])
+def test_a_name_not_found_says_where_the_search_started(
+    project: Path, name: str
+) -> None:
+    result = _test(name)
+
+    assert result.exit_code == 1, result.output
+    assert result.stderr == (
+        f"Error: Script not found: {name} (searched from {project})\n"
+    )
+
+
+def test_an_absolute_path_not_found_names_no_folder(project: Path) -> None:
+    missing = str(project / "nope.py")
+
+    result = _test(missing)
+
+    assert result.exit_code == 1, result.output
+    assert result.stderr == f"Error: Script not found: {missing}\n"
+
+
 def test_an_empty_name_is_not_a_file(project: Path) -> None:
     result = _test("")
 

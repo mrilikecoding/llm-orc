@@ -129,6 +129,19 @@ class TestWhatOpens:
         with pytest.raises(NotFoundInScopeError, match=str(project)):
             await _handler(project).get_script({"name": name})
 
+    @pytest.mark.parametrize("door", ["get_script", "test_script", "delete_script"])
+    async def test_every_door_words_not_found_one_way(
+        self, project: Path, door: str
+    ) -> None:
+        call = getattr(_handler(project), door)
+
+        with pytest.raises(NotFoundInScopeError) as refused:
+            await call({"name": "cat/nope.py", "confirm": True})
+
+        assert str(refused.value) == (
+            f"Script not found: cat/nope.py (searched from {project})"
+        )
+
     async def test_source_that_is_not_text_is_refused_plainly(
         self, project: Path
     ) -> None:
