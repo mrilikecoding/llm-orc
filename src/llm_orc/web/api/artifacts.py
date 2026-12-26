@@ -1,59 +1,57 @@
 """Artifacts API endpoints.
 
-Provides REST API for artifact management, delegating to OrchestraService.
+The routes for the artifact operations.
 """
 
-from typing import Any
+from fastapi import APIRouter
+from starlette.convertors import Convertor, register_url_convertor
 
-from fastapi import APIRouter, HTTPException
-
+from llm_orc.services.artifact_operations import ARTIFACT_OPERATIONS
+from llm_orc.services.orchestra_service import RUN_ID
 from llm_orc.web.api import get_orchestra_service
+from llm_orc.web.api.operation_routes import Route, add_operation_routes
+
+
+class _Text(Convertor[str]):
+    """A path value that keeps its slashes; a subclass says what it matches."""
+
+    def convert(self, value: str) -> str:
+        return value
+
+    def to_string(self, value: str) -> str:
+        return value
+
+
+class _RunId(_Text):
+    regex = RUN_ID
+
+
+class _EnsembleName(_Text):
+    regex = ".+"
+
+
+# Names hold slashes. A GET path that ends in a slash and a run's timestamp is
+# a run; any other is an ensemble. The ensemble's is not empty, so that
+# ``/api/artifacts/`` names no ensemble.
+register_url_convertor("run_id", _RunId())
+register_url_convertor("ensemble_name", _EnsembleName())
 
 router = APIRouter(prefix="/api/artifacts", tags=["artifacts"])
 
-
-@router.get("")
-async def list_artifacts() -> list[dict[str, Any]]:
-    """List all execution artifacts grouped by ensemble."""
-    service = get_orchestra_service()
-    ensembles = service.list_artifact_ensembles()
-    return ensembles
-
-
-@router.get("/{ensemble}")
-async def get_ensemble_artifacts(ensemble: str) -> list[dict[str, Any]]:
-    """List artifacts for a specific ensemble."""
-    service = get_orchestra_service()
-    result = await service.read_artifacts(ensemble)
-    return result
-
-
-@router.get("/{ensemble}/{artifact_id}")
-async def get_artifact(ensemble: str, artifact_id: str) -> dict[str, Any]:
-    """Get a specific artifact's details."""
-    service = get_orchestra_service()
-    result = await service.read_artifact(ensemble, artifact_id)
-    if result is None:
-        raise HTTPException(status_code=404, detail="Artifact not found")
-    return result
-
-
-@router.delete("/{ensemble}/{artifact_id}")
-async def delete_artifact(ensemble: str, artifact_id: str) -> dict[str, Any]:
-    """Delete a specific artifact."""
-    service = get_orchestra_service()
-    result = await service.delete_artifact(
-        {
-            "artifact_id": f"{ensemble}/{artifact_id}",
-            "confirm": True,
-        }
-    )
-    return result
-
-
-@router.post("/{artifact_id}/analyze")
-async def analyze_artifact(artifact_id: str) -> dict[str, Any]:
-    """Analyze an execution artifact."""
-    service = get_orchestra_service()
-    result = await service.analyze_execution({"artifact_id": artifact_id})
-    return result
+add_operation_routes(
+    router,
+    ARTIFACT_OPERATIONS,
+    [
+        Route("GET", "", "list_artifacts", returns="ensembles"),
+        Route("GET", "/{artifact_id:run_id}", "read_artifact"),
+        Route(
+            "GET",
+            "/{ensemble_name:ensemble_name}",
+            "list_artifact_runs",
+            returns="runs",
+        ),
+        Route("DELETE", "/{artifact_id:path}", "delete_artifact"),
+        Route("POST", "/{artifact_id:path}/analyze", "analyze_execution"),
+    ],
+    get_orchestra_service,
+)

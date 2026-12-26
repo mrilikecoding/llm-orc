@@ -22,7 +22,6 @@ from llm_orc.services.handlers.ensemble_crud_handler import EnsembleCrudHandler
 from llm_orc.services.handlers.library_handler import LibraryHandler
 from llm_orc.services.handlers.profile_handler import ProfileHandler
 from llm_orc.services.handlers.promotion_handler import PromotionHandler
-from llm_orc.services.handlers.resource_handler import ResourceHandler
 from llm_orc.services.handlers.script_handler import ScriptHandler
 
 _ENSEMBLE = (
@@ -36,14 +35,10 @@ def _config(project: Path) -> ConfigurationManager:
 
 
 def _ensemble_handler(project: Path) -> EnsembleCrudHandler:
-    async def _read_artifact(ensemble_name: str, aid: str) -> dict[str, Any]:
-        return {}
-
     return EnsembleCrudHandler(
         config_manager=_config(project),
         ensemble_loader=MagicMock(),
         find_ensemble_fn=lambda name: None,
-        read_artifact_fn=_read_artifact,
     )
 
 
@@ -271,6 +266,7 @@ class TestArtifactNamesStayInArtifacts:
         monkeypatch.setenv("LLM_ORC_STATE_DIR", str(tmp_path / "state"))
         artifacts = tmp_path / "state" / "artifacts"
         (artifacts / "ens" / "20250101-000000").mkdir(parents=True)
+        (artifacts / "ens" / "20250101-000000" / "execution.json").write_text("{}")
         victim = tmp_path / "state" / "victim"
         (victim / "20250101-000000").mkdir(parents=True)
         (victim / "20250101-000000" / "execution.json").write_text(
@@ -279,7 +275,7 @@ class TestArtifactNamesStayInArtifacts:
         return artifacts, victim
 
     def _handler(self, tmp_path: Path) -> ArtifactHandler:
-        return ArtifactHandler(project_path=tmp_path, config_manager=_config(tmp_path))
+        return ArtifactHandler(config_manager=_config(tmp_path))
 
     async def test_delete_refuses_an_ensemble_part_above_the_artifacts_dir(
         self, tmp_path: Path, state: tuple[Path, Path]
@@ -345,9 +341,7 @@ class TestArtifactNamesStayInArtifacts:
     async def test_read_artifact_refuses_a_name_above_the_artifacts_dir(
         self, tmp_path: Path, state: tuple[Path, Path]
     ) -> None:
-        handler = ResourceHandler(
-            config_manager=_config(tmp_path), ensemble_loader=MagicMock()
-        )
+        handler = ArtifactHandler(config_manager=_config(tmp_path))
 
         with pytest.raises(ValueError, match="not allowed"):
             await handler.read_artifact("../victim", "20250101-000000")
@@ -355,9 +349,7 @@ class TestArtifactNamesStayInArtifacts:
     async def test_read_artifacts_refuses_a_name_above_the_artifacts_dir(
         self, tmp_path: Path, state: tuple[Path, Path]
     ) -> None:
-        handler = ResourceHandler(
-            config_manager=_config(tmp_path), ensemble_loader=MagicMock()
-        )
+        handler = ArtifactHandler(config_manager=_config(tmp_path))
 
         with pytest.raises(ValueError, match="not allowed"):
             await handler.read_artifacts("../victim")
@@ -859,7 +851,7 @@ class TestArtifactLinksAreNotFollowed:
         return artifacts, outside
 
     def _handler(self, tmp_path: Path) -> ArtifactHandler:
-        return ArtifactHandler(project_path=tmp_path, config_manager=_config(tmp_path))
+        return ArtifactHandler(config_manager=_config(tmp_path))
 
     @pytest.mark.parametrize("dry_run", [True, False])
     async def test_named_cleanup_through_a_linked_ensemble_dir_is_refused(
@@ -926,9 +918,7 @@ class TestArtifactLinksAreNotFollowed:
     ) -> None:
         artifacts, outside = tree
         (artifacts / "lnk").symlink_to(outside)
-        handler = ResourceHandler(
-            config_manager=_config(tmp_path), ensemble_loader=MagicMock()
-        )
+        handler = ArtifactHandler(config_manager=_config(tmp_path))
 
         with pytest.raises(ValueError, match="not allowed"):
             await handler.read_artifacts("lnk")
@@ -941,9 +931,7 @@ class TestArtifactLinksAreNotFollowed:
         artifacts, outside = tree
         (artifacts / "ens").mkdir()
         (artifacts / "ens" / "ts").symlink_to(outside / "ts")
-        handler = ResourceHandler(
-            config_manager=_config(tmp_path), ensemble_loader=MagicMock()
-        )
+        handler = ArtifactHandler(config_manager=_config(tmp_path))
 
         with pytest.raises(ValueError, match="not allowed"):
             await handler.read_artifact("ens", "ts")

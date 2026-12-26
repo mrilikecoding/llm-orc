@@ -757,7 +757,7 @@ def artifacts_list(format_type: str) -> None:
 )
 @click.option("--execution", help="Specific execution timestamp")
 def artifacts_show(name: str, format_type: str, execution: str | None) -> None:
-    """Show latest results."""
+    """Show a run: a run's id, or an ensemble's name for its newest."""
     from llm_orc.cli_commands import artifacts_show_command
 
     artifacts_show_command(name, format_type, execution)

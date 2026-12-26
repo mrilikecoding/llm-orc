@@ -29,14 +29,11 @@ _ROUTER_LISTING = [
 ]
 
 
-def _create_mock_config_manager(
-    ensemble_dirs: list[Path], artifacts_dir: Path | None = None
-) -> MagicMock:
+def _create_mock_config_manager(ensemble_dirs: list[Path]) -> MagicMock:
     """Create a mock ConfigurationManager for testing.
 
     Args:
         ensemble_dirs: List of ensemble directories.
-        artifacts_dir: Optional artifacts directory (e.g., tmp_path / "artifacts")
 
     Returns:
         Mock ConfigurationManager.
@@ -56,10 +53,10 @@ def _create_mock_config_manager(
     mock_config = MagicMock()
     mock_config.get_ensembles_dirs.return_value = [str(d) for d in ensemble_dirs]
     if ensemble_dirs:
-        # A real project dir, so writes resolve to real files, not mocks.
+        # A real project dir, so writes resolve to real files, not mocks, and
+        # the saved runs are the ones under its artifacts folder.
         mock_config.local_config_dir = Path(ensemble_dirs[0]).parent
-    # Set global_config_dir to the artifacts directory itself
-    mock_config.global_config_dir = str(artifacts_dir) if artifacts_dir else ""
+    mock_config.global_config_dir = ""
     mock_config.get_model_profiles.return_value = _MOCK_PROFILES
     mock_config.get_profiles_dirs.return_value = profile_dirs
     # The service builds its executor on this manager, and CredentialStorage
@@ -151,14 +148,10 @@ def no_ensembles_configured(bdd_context: dict[str, Any], tmp_path: Path) -> None
         bdd_context["mcp_server"] = server_class(config_manager=mock_config)
 
 
-def _reconfigure_server(
-    bdd_context: dict[str, Any],
-    ensemble_dirs: list[Path],
-    artifacts_dir: Path | None = None,
-) -> None:
+def _reconfigure_server(bdd_context: dict[str, Any], ensemble_dirs: list[Path]) -> None:
     """Reconfigure MCP server with test directories."""
     if bdd_context.get("mcp_available"):
-        mock_config = _create_mock_config_manager(ensemble_dirs, artifacts_dir)
+        mock_config = _create_mock_config_manager(ensemble_dirs)
         server_class = bdd_context["mcp_server_class"]
         bdd_context["mcp_server"] = server_class(config_manager=mock_config)
 
@@ -225,9 +218,7 @@ def ensemble_has_artifacts(bdd_context: dict[str, Any], tmp_path: Path) -> None:
 
     bdd_context["artifacts_dir"] = tmp_path / ".llm-orc" / "artifacts" / "code-review"
     bdd_context["expected_artifacts"] = ["2025-01-15-120000"]
-    _reconfigure_server(
-        bdd_context, [ensembles_dir], tmp_path / ".llm-orc" / "artifacts"
-    )
+    _reconfigure_server(bdd_context, [ensembles_dir])
 
 
 @given('an ensemble named "new-ensemble" has no execution artifacts')
@@ -239,9 +230,7 @@ def ensemble_no_artifacts(bdd_context: dict[str, Any], tmp_path: Path) -> None:
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     bdd_context["artifacts_dir"] = artifacts_dir
     bdd_context["expected_artifacts"] = []
-    _reconfigure_server(
-        bdd_context, [ensembles_dir], tmp_path / ".llm-orc" / "artifacts"
-    )
+    _reconfigure_server(bdd_context, [ensembles_dir])
 
 
 @given('an artifact "code-review/2025-01-15-120000" exists')
@@ -271,9 +260,7 @@ def artifact_exists(bdd_context: dict[str, Any], tmp_path: Path) -> None:
     (artifact_dir / "execution.json").write_text(json.dumps(artifact))
     bdd_context["artifact_id"] = "code-review/2025-01-15-120000"
     bdd_context["artifact_data"] = artifact
-    _reconfigure_server(
-        bdd_context, [ensembles_dir], tmp_path / ".llm-orc" / "artifacts"
-    )
+    _reconfigure_server(bdd_context, [ensembles_dir])
 
 
 @given('an ensemble "code-review" has multiple executions')
@@ -301,9 +288,7 @@ def ensemble_multiple_executions(bdd_context: dict[str, Any], tmp_path: Path) ->
 
     bdd_context["artifacts_dir"] = base_artifacts_dir
     bdd_context["execution_count"] = 5
-    _reconfigure_server(
-        bdd_context, [ensembles_dir], tmp_path / ".llm-orc" / "artifacts"
-    )
+    _reconfigure_server(bdd_context, [ensembles_dir])
 
 
 @given('an ensemble named "simple-test" exists')

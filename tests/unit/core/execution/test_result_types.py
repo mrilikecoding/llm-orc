@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import json
+from datetime import datetime
+
 from llm_orc.core.execution.result_types import (
     AgentResult,
     ExecutionMetadata,
     ExecutionResult,
+)
+from llm_orc.core.validation import (
+    ValidationLayer,
+    ValidationLayerResult,
+    ValidationResult,
 )
 
 
@@ -234,3 +242,42 @@ class TestExecutionResult:
         )
 
         assert result.to_dict()["deliverable"] == "final code"
+
+    def test_to_dict_with_a_validation_result_is_json(self) -> None:
+        """A validation result, with its time and layer names, is plain JSON."""
+        validation = ValidationResult(
+            ensemble_name="test",
+            passed=False,
+            results={
+                "structural": ValidationLayerResult(
+                    layer=ValidationLayer.STRUCTURAL, passed=True
+                ),
+                "behavioral": ValidationLayerResult(
+                    layer=ValidationLayer.BEHAVIORAL,
+                    passed=False,
+                    errors=["Assertion 'ok' failed: it is ok"],
+                    details={"ok": {"passed": False}},
+                ),
+                "semantic": None,
+            },
+            timestamp=datetime(2026, 1, 2, 3, 4, 5),
+        )
+        result = ExecutionResult(
+            ensemble="test",
+            status="completed",
+            input={"data": "hello"},
+            results={},
+            metadata=ExecutionMetadata(agents_used=1, started_at=1000.0),
+            validation_result=validation,
+        )
+
+        saved = json.loads(json.dumps(result.to_dict()))["validation_result"]
+
+        assert saved["passed"] is False
+        assert saved["timestamp"] == "2026-01-02T03:04:05"
+        assert saved["results"]["structural"]["layer"] == "structural"
+        assert saved["results"]["structural"]["passed"] is True
+        assert saved["results"]["behavioral"]["errors"] == [
+            "Assertion 'ok' failed: it is ok"
+        ]
+        assert saved["results"]["semantic"] is None

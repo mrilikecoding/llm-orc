@@ -18,9 +18,8 @@ from llm_orc.core.config.ensemble_config import (
     EnsembleLoader,
     child_ensemble_search_dirs,
 )
-from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
 from llm_orc.core.config.template_provider import LibraryTemplateProvider
-from llm_orc.core.execution.artifact_manager import ArtifactManager
+from llm_orc.core.execution.artifact_manager import RUN_TIMESTAMP
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.models.base import HTTPConnectionPool
@@ -44,6 +43,9 @@ from llm_orc.services.handlers.validation_handler import ValidationHandler
 if TYPE_CHECKING:
     from llm_orc.core.execution.ensemble_execution import EnsembleExecutor
 
+# A run's id, told from an ensemble's name by the timestamp it ends in.
+RUN_ID = rf".+/{RUN_TIMESTAMP}/?"
+
 
 class OrchestraService:
     """Shared application service composing all handlers.
@@ -66,10 +68,8 @@ class OrchestraService:
             config_manager=self.config_manager,
         )
         self.ensemble_loader = EnsembleLoader()
-        self.artifact_manager = ArtifactManager(
-            artifacts_dir=resolve_state_dir(self.config_manager.local_config_dir)
-            / ARTIFACTS_DIRNAME
-        )
+        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
+        self.artifact_manager = self._artifact_handler.manager()
         self._executor = executor
         # A caller-injected executor (tests, embedders) is returned as-is
         # forever - it bypasses ExecutorFactory entirely, so there is
@@ -87,10 +87,12 @@ class OrchestraService:
         self._bundle_store = BundleStore(lambda: self.config_manager.global_config_dir)
         self._help_handler = HelpHandler()
         self._resource_handler = ResourceHandler(
-            self.config_manager, self.ensemble_loader, self._bundle_store
+            self.config_manager,
+            self.ensemble_loader,
+            self._artifact_handler,
+            self._bundle_store,
         )
         self._profile_handler = ProfileHandler(self.config_manager)
-        self._artifact_handler = ArtifactHandler(config_manager=self.config_manager)
         self._script_handler = ScriptHandler(config_manager=self.config_manager)
         self._library_handler = LibraryHandler(self.config_manager)
         self._provider_handler = ProviderHandler(
@@ -123,7 +125,6 @@ class OrchestraService:
             self.config_manager,
             self.ensemble_loader,
             self.find_ensemble_by_name,
-            self._resource_handler.read_artifact,
             self._bundle_store,
         )
         self._promotion_handler = PromotionHandler(
@@ -300,10 +301,8 @@ class OrchestraService:
         self._project_context = ctx
         self._project_path = ctx.project_path
         self.config_manager = ctx.config_manager
-        self.artifact_manager = ArtifactManager(
-            artifacts_dir=resolve_state_dir(self.config_manager.local_config_dir)
-            / ARTIFACTS_DIRNAME
-        )
+        self._artifact_handler.set_project_context(ctx)
+        self.artifact_manager = self._artifact_handler.manager()
         self._executor = None
         self._executor_injected = False
 
@@ -317,7 +316,6 @@ class OrchestraService:
         self._resource_handler.set_project_context(ctx)
         self._library_handler.set_project_context(ctx)
         self._script_handler.set_project_context(ctx)
-        self._artifact_handler.set_project_context(ctx)
 
         result: dict[str, Any] = {
             "status": "ok",
@@ -346,12 +344,12 @@ class OrchestraService:
         return await self._resource_handler.read_ensemble(name)
 
     async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
-        return await self._resource_handler.read_artifacts(ensemble_name)
+        return await self._artifact_handler.read_artifacts(ensemble_name)
 
     async def read_artifact(
         self, ensemble_name: str, artifact_id: str
     ) -> dict[str, Any]:
-        return await self._resource_handler.read_artifact(ensemble_name, artifact_id)
+        return await self._artifact_handler.read_artifact(ensemble_name, artifact_id)
 
     async def read_metrics(self, ensemble_name: str) -> dict[str, Any]:
         return await self._resource_handler.read_metrics(ensemble_name)
@@ -443,7 +441,7 @@ class OrchestraService:
         return await self._ensemble_crud_handler.delete_ensemble(arguments)
 
     async def analyze_execution(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        return await self._ensemble_crud_handler.analyze_execution(arguments)
+        return await self._artifact_handler.analyze_execution(arguments)
 
     def get_local_ensembles_dir(self) -> Path:
         return self._ensemble_crud_handler.get_local_ensembles_dir()
@@ -470,8 +468,19 @@ class OrchestraService:
     async def cleanup_artifacts(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._artifact_handler.cleanup_artifacts(arguments)
 
-    def list_artifact_ensembles(self) -> list[Any]:
-        return self.artifact_manager.list_ensembles()
+    async def list_artifacts(self) -> dict[str, Any]:
+        return await self._artifact_handler.list_artifacts()
+
+    async def list_artifact_runs(self, ensemble_name: str) -> dict[str, Any]:
+        return await self._artifact_handler.list_artifact_runs(ensemble_name)
+
+    async def open_artifact(self, artifact_id: str) -> dict[str, Any]:
+        return await self._artifact_handler.open_artifact(artifact_id)
+
+    async def show_artifact(
+        self, name_or_id: str, execution: str | None = None
+    ) -> dict[str, Any]:
+        return await self._artifact_handler.show_artifact(name_or_id, execution)
 
     # === Scripts ===
 

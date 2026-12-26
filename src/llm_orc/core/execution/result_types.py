@@ -8,7 +8,10 @@ at construction and clear documentation of expected shapes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from llm_orc.core.validation import ValidationResult
 
 
 @dataclass
@@ -116,7 +119,7 @@ class ExecutionResult:
     metadata: ExecutionMetadata
     deliverable: str | None = None
     execution_order: list[str] = field(default_factory=list)
-    validation_result: Any = None
+    validation_result: ValidationResult | None = None
     has_errors: bool = False
     # calls waiting on the client (id, kind, command); only a suspended run
     pending: list[dict[str, Any]] = field(default_factory=list)
@@ -151,7 +154,7 @@ class ExecutionResult:
         if self.execution_order:
             result["execution_order"] = self.execution_order
         if self.validation_result is not None:
-            result["validation_result"] = self.validation_result
+            result["validation_result"] = self.validation_result.model_dump(mode="json")
         if self.pending:
             result["pending"] = self.pending
         return result

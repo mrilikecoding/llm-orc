@@ -168,6 +168,24 @@ llm-orc scripts test file_operations/read_file.py --parameters '{"filepath": "ex
 
 Script agents use JSON I/O for seamless integration with LLM agents, enabling powerful hybrid workflows where scripts provide data and context for LLM analysis.
 
+### Saved Runs
+
+A run that finishes is saved, except a run of an ensemble sent inline with the request, as `--remote` sends it, unless you keep its closure there with `--persist`. A run's id is its ensemble's name with its folders, a slash, and the run's timestamp, such as `grp/nested/20261225-152232-075`.
+
+```bash
+# Ensembles that have saved runs, by their names with folders
+llm-orc artifacts list
+
+# The newest run: when it ran, its status, and each agent's result or error
+llm-orc artifacts show grp/nested
+
+# One run, by its id or by its timestamp
+llm-orc artifacts show grp/nested/20261225-152232-075
+llm-orc artifacts show grp/nested --execution 20261225-152232-075
+```
+
+Both take `--format json`, and `show` then prints what `GET /api/artifacts/{artifact_id}` answers: the saved record, plus `id`, `artifact_id`, `timestamp` (ISO, in the local zone of the machine that answers; when the record holds only a clock time, that time with no zone), `duration` and `agents`. A run whose record is damaged is `unreadable` in the lists of runs that REST, the tools and the web page give, and asking for it says so.
+
 ### MCP Server
 
 LLM Orchestra includes a Model Context Protocol (MCP) server that exposes ensembles, artifacts, and metrics as MCP resources. This enables integration with MCP clients and other tools.
@@ -202,9 +220,11 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 | `llm-orc://ensembles` | List all available ensembles with metadata |
 | `llm-orc://ensemble/{name}` | Get specific ensemble configuration |
 | `llm-orc://profiles` | List the model profiles a run can use, each with its `path` |
-| `llm-orc://artifacts/{ensemble}` | List execution artifacts for an ensemble |
-| `llm-orc://artifact/{ensemble}/{id}` | Get individual artifact details |
+| `llm-orc://artifacts/{ensemble}` | List one ensemble's saved runs, newest first |
+| `llm-orc://artifact/{ensemble}/{id}` | One saved run; `latest` as the id means the newest |
 | `llm-orc://metrics/{ensemble}` | Get aggregated metrics (success rate, cost, duration) |
+
+In these three, write the slashes of a name in a folder as `%2F` (`llm-orc://artifacts/grp%2Fnested`). `llm-orc://artifacts/{ensemble}` is an empty list for an ensemble with no saved runs.
 
 #### Tools
 
@@ -215,7 +235,6 @@ mcp__llm-orc__list_ensembles        # See available ensembles
 | `list_ensembles` | List all ensembles from local/library/global sources |
 | `validate_ensemble` | Check config validity, profile availability, and dependencies |
 | `update_ensemble` | Modify ensemble config (supports dry-run and backup; `scope` selects which copy) |
-| `analyze_execution` | Analyze execution artifact data |
 
 **Provider Discovery** - Check what's available before running
 | Tool | Description |
@@ -264,8 +283,14 @@ Reads merge project, library and global (for profiles, `list_profiles`, `/api/pr
 **Artifact Management**
 | Tool | Description |
 |------|-------------|
-| `delete_artifact` | Delete individual execution artifact |
-| `cleanup_artifacts` | Delete old artifacts (supports dry-run) |
+| `list_artifacts` | The ensembles that have saved runs |
+| `list_artifact_runs` | One ensemble's saved runs (`ensemble_name`), newest first |
+| `read_artifact` | One saved run (`artifact_id`); `latest` in the timestamp's place means the newest |
+| `analyze_execution` | Count a saved run's agents that succeeded and that did not (`artifact_id`) |
+| `delete_artifact` | Delete one saved run (`artifact_id`, requires `confirm: true`) |
+| `cleanup_artifacts` | Delete runs older than `older_than_days` (30), of one ensemble or all; a dry run unless `dry_run` is false |
+
+A run's id is its ensemble's name with its folders, a slash, and the run's timestamp. These tools refuse an argument they do not declare. The `/api/artifacts` routes are built from the same table: a GET path that ends in a slash and a run's timestamp is a run, any other is an ensemble, and a run or an ensemble that is not there answers 404.
 
 **Help**
 | Tool | Description |

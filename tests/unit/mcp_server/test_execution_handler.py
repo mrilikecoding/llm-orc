@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -11,6 +12,9 @@ import pytest
 from llm_orc.core.config.closure import Closure
 from llm_orc.services.handlers.execution_handler import ExecutionHandler
 from llm_orc.services.handlers.provider_handler import Preflight
+from tests.unit.services.handlers.saved_runs import read_zone
+
+__all__ = ["read_zone"]
 
 
 async def _runnable(*args: Any, **kwargs: Any) -> Preflight:
@@ -279,3 +283,14 @@ class TestExecuteStreamingCallerContract:
         assert result["status"] == "error"
         assert result["has_errors"] is True
         assert result["deliverable"] is None
+
+
+def test_a_saved_artifacts_time_carries_the_writers_offset(read_zone: None) -> None:
+    handler = _make_handler()
+    handler._artifact_manager = manager = MagicMock()
+
+    handler.save_execution_artifact("test", "hi", {}, None, "completed")
+
+    record = manager.save_execution_results.call_args.args[1]
+    saved = datetime.datetime.fromisoformat(record["timestamp"])
+    assert saved.utcoffset() == datetime.timedelta(hours=5, minutes=30)

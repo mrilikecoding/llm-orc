@@ -81,6 +81,7 @@ article.card.selected {
 .status-dot.success { background: #3fb950; }
 .status-dot.error { background: #f85149; }
 .status-dot.warning { background: #d29922; }
+.status-dot.neutral { background: var(--pico-muted-color); }
 
 /* Slide panel */
 .slide-backdrop {

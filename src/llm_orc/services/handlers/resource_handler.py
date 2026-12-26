@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleLoader
-from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
 from llm_orc.mcp.project_context import ProjectContext
+from llm_orc.services.handlers.artifact_handler import ArtifactHandler
 from llm_orc.services.handlers.bundle_store import (
     BUNDLE_SOURCE,
     BundleError,
     BundleStore,
 )
 from llm_orc.services.handlers.profile_handler import profile_rows
-from llm_orc.services.handlers.scope import refuse_link, resolve_names_in_dir
 
 
 def _serialize_agent(agent: Any) -> dict[str, Any]:
@@ -84,11 +83,13 @@ class ResourceHandler:
         self,
         config_manager: ConfigurationManager,
         ensemble_loader: EnsembleLoader,
+        artifacts: ArtifactHandler,
         bundle_store: BundleStore | None = None,
     ) -> None:
         """Initialize with configuration manager and ensemble loader."""
         self._config_manager = config_manager
         self._ensemble_loader = ensemble_loader
+        self._artifacts = artifacts
         self._bundles = bundle_store or BundleStore(
             lambda: self._config_manager.global_config_dir
         )
@@ -113,16 +114,17 @@ class ResourceHandler:
             raise ValueError(f"Invalid URI scheme: {uri}")
 
         path = uri[len("llm-orc://") :]
-        parts = path.split("/")
+        # a name's folders arrive as %2F, so the segments stay whole
+        parts = [unquote(part) for part in path.split("/")]
 
         if parts[0] == "ensembles":
             return await self.read_ensembles()
         elif parts[0] == "ensemble" and len(parts) > 1:
             return await self.read_ensemble(parts[1])
         elif parts[0] == "artifacts" and len(parts) > 1:
-            return await self.read_artifacts(parts[1])
+            return await self._artifacts.read_artifacts(parts[1])
         elif parts[0] == "artifact" and len(parts) > 2:
-            return await self.read_artifact(parts[1], parts[2])
+            return await self._artifacts.read_artifact(parts[1], parts[2])
         elif parts[0] == "metrics" and len(parts) > 1:
             return await self.read_metrics(parts[1])
         elif parts[0] == "profiles":
@@ -244,79 +246,6 @@ class ResourceHandler:
             "source": BUNDLE_SOURCE,
         }
 
-    async def read_artifacts(self, ensemble_name: str) -> list[dict[str, Any]]:
-        """Read artifacts for an ensemble.
-
-        Args:
-            ensemble_name: Name of the ensemble.
-
-        Returns:
-            List of artifact metadata.
-        """
-        artifacts: list[dict[str, Any]] = []
-        artifacts_dir = resolve_names_in_dir(
-            self.get_artifacts_dir(), ensemble_name, label="Artifact"
-        )
-
-        refuse_link(artifacts_dir, "Artifact")
-        if not artifacts_dir.exists():
-            return []
-
-        for artifact_dir in artifacts_dir.iterdir():
-            if not artifact_dir.is_dir() or artifact_dir.is_symlink():
-                continue
-
-            execution_file = artifact_dir / "execution.json"
-            if not execution_file.exists():
-                continue
-
-            try:
-                artifact_data = json.loads(execution_file.read_text())
-                metadata = artifact_data.get("metadata", {})
-                artifacts.append(
-                    {
-                        "id": artifact_dir.name,
-                        "timestamp": metadata.get("started_at"),
-                        "status": artifact_data.get("status"),
-                        "duration": metadata.get("duration"),
-                        "agent_count": metadata.get("agents_used"),
-                    }
-                )
-            except Exception:
-                continue
-
-        return artifacts
-
-    async def read_artifact(
-        self, ensemble_name: str, artifact_id: str
-    ) -> dict[str, Any]:
-        """Read specific artifact.
-
-        Args:
-            ensemble_name: Name of the ensemble.
-            artifact_id: Artifact ID (timestamp directory name).
-
-        Returns:
-            Artifact data.
-
-        Raises:
-            ValueError: If artifact not found.
-        """
-        base = self.get_artifacts_dir()
-        artifact_dir = resolve_names_in_dir(
-            base, ensemble_name, artifact_id, label="Artifact"
-        )
-        refuse_link(artifact_dir.parent, "Artifact")
-        if not artifact_dir.resolve().is_relative_to(base.resolve()):
-            raise ValueError("Artifact name is not allowed: it is a link out")
-        execution_file = artifact_dir / "execution.json"
-
-        if not execution_file.exists():
-            raise ValueError(f"Artifact not found: {ensemble_name}/{artifact_id}")
-
-        result: dict[str, Any] = json.loads(execution_file.read_text())
-        return result
-
     async def read_metrics(self, ensemble_name: str) -> dict[str, Any]:
         """Read metrics for an ensemble.
 
@@ -326,7 +255,8 @@ class ResourceHandler:
         Returns:
             Aggregated metrics.
         """
-        artifacts = await self.read_artifacts(ensemble_name)
+        rows = await self._artifacts.read_artifacts(ensemble_name)
+        artifacts = [row for row in rows if row.get("status") != "unreadable"]
 
         if not artifacts:
             return {
@@ -366,17 +296,3 @@ class ResourceHandler:
             List of model profile configurations.
         """
         return profile_rows(self._config_manager)
-
-    def get_artifacts_dir(self) -> Path:
-        """Get artifacts directory path.
-
-        Returns:
-            Path to artifacts directory.
-        """
-        global_config_path = Path(self._config_manager.global_config_dir)
-        if global_config_path.name == "artifacts" and global_config_path.exists():
-            return global_config_path
-
-        return (
-            resolve_state_dir(self._config_manager.local_config_dir) / ARTIFACTS_DIRNAME
-        )

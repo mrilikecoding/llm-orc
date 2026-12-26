@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleLoader
+from llm_orc.services.handlers.artifact_handler import ArtifactHandler
 from llm_orc.services.handlers.resource_handler import ResourceHandler
 
 
@@ -34,6 +35,7 @@ def handler(mock_config_manager: Any, mock_ensemble_loader: Any) -> ResourceHand
     return ResourceHandler(
         config_manager=mock_config_manager,
         ensemble_loader=mock_ensemble_loader,
+        artifacts=ArtifactHandler(config_manager=mock_config_manager),
     )
 
 
@@ -103,16 +105,16 @@ class TestReadResourceRouting:
 
     async def test_artifacts_delegates(self, handler: ResourceHandler) -> None:
         """llm-orc://artifacts/<ensemble> calls read_artifacts."""
-        handler.read_artifacts = AsyncMock(return_value=[])  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=[])  # type: ignore[method-assign]
         await handler.read_resource("llm-orc://artifacts/my-ensemble")
-        handler.read_artifacts.assert_awaited_once_with("my-ensemble")
+        handler._artifacts.read_artifacts.assert_awaited_once_with("my-ensemble")
 
     async def test_artifact_by_id_delegates(self, handler: ResourceHandler) -> None:
         """llm-orc://artifact/<ensemble>/<id> calls read_artifact."""
         expected: dict[str, Any] = {"status": "success"}
-        handler.read_artifact = AsyncMock(return_value=expected)  # type: ignore[method-assign]
+        handler._artifacts.read_artifact = AsyncMock(return_value=expected)  # type: ignore[method-assign]
         result = await handler.read_resource("llm-orc://artifact/ens/123")
-        handler.read_artifact.assert_awaited_once_with("ens", "123")
+        handler._artifacts.read_artifact.assert_awaited_once_with("ens", "123")
         assert result == expected
 
     async def test_metrics_delegates(self, handler: ResourceHandler) -> None:
@@ -428,38 +430,7 @@ class TestReadEnsemble:
 
 
 # ---------------------------------------------------------------------------
-# read_artifact (lines 204-211)
-# ---------------------------------------------------------------------------
-
-
-class TestReadArtifact:
-    """read_artifact reads execution.json or raises."""
-
-    async def test_returns_parsed_json(
-        self, handler: ResourceHandler, tmp_path: Path
-    ) -> None:
-        """Existing execution.json is parsed and returned."""
-        artifact_dir = tmp_path / "my-ens" / "20240101T000000"
-        artifact_dir.mkdir(parents=True)
-        payload: dict[str, Any] = {"status": "success", "results": {}}
-        (artifact_dir / "execution.json").write_text(json.dumps(payload))
-
-        handler.get_artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
-        result = await handler.read_artifact("my-ens", "20240101T000000")
-        assert result["status"] == "success"
-
-    async def test_raises_when_execution_json_missing(
-        self, handler: ResourceHandler, tmp_path: Path
-    ) -> None:
-        """Missing execution.json raises ValueError."""
-        handler.get_artifacts_dir = MagicMock(return_value=tmp_path)  # type: ignore[method-assign]
-
-        with pytest.raises(ValueError, match="Artifact not found"):
-            await handler.read_artifact("ens", "no-such-id")
-
-
-# ---------------------------------------------------------------------------
-# read_metrics (lines 222-248)
+# read_metrics
 # ---------------------------------------------------------------------------
 
 
@@ -470,7 +441,7 @@ class TestReadMetrics:
         self, handler: ResourceHandler
     ) -> None:
         """No artifacts → all metrics are zero."""
-        handler.read_artifacts = AsyncMock(return_value=[])  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=[])  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -486,7 +457,7 @@ class TestReadMetrics:
             {"status": "error", "duration": 2.0},
             {"status": "success", "duration": 3.0},
         ]
-        handler.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -499,7 +470,7 @@ class TestReadMetrics:
             {"status": "success", "duration": 4.0},
             {"status": "success", "duration": 6.0},
         ]
-        handler.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -511,7 +482,7 @@ class TestReadMetrics:
             {"status": "success", "duration": "2.0s"},
             {"status": "success", "duration": "4.0s"},
         ]
-        handler.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -525,7 +496,7 @@ class TestReadMetrics:
             {"status": "success", "duration": None},
             {"status": "success", "duration": 4.0},
         ]
-        handler.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -538,7 +509,7 @@ class TestReadMetrics:
         artifacts: list[dict[str, Any]] = [
             {"status": "success", "duration": "not-a-number"},
         ]
-        handler.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
+        handler._artifacts.read_artifacts = AsyncMock(return_value=artifacts)  # type: ignore[method-assign]
 
         result = await handler.read_metrics("ens")
 
@@ -612,180 +583,6 @@ class TestReadProfiles:
         assert result == []
 
 
-# ---------------------------------------------------------------------------
-# get_artifacts_dir (lines 281-293)
-# ---------------------------------------------------------------------------
-
-
-class TestGetArtifactsDir:
-    """get_artifacts_dir resolves the correct artifacts directory."""
-
-    def test_returns_global_config_dir_when_named_artifacts_and_exists(
-        self, handler: ResourceHandler, tmp_path: Path, mock_config_manager: Any
-    ) -> None:
-        """If global_config_dir is itself named 'artifacts' and exists, return it."""
-        artifacts_dir = tmp_path / "artifacts"
-        artifacts_dir.mkdir()
-        mock_config_manager.global_config_dir = str(artifacts_dir)
-
-        result = handler.get_artifacts_dir()
-
-        assert result == artifacts_dir
-
-    def test_returns_project_artifacts_when_project_has_local_dir(
-        self, handler: ResourceHandler, tmp_path: Path, mock_config_manager: Any
-    ) -> None:
-        """A project's .llm-orc/artifacts is returned, whatever cwd is."""
-        local_dir = tmp_path / ".llm-orc"
-        (local_dir / "artifacts").mkdir(parents=True)
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = local_dir
-
-        result = handler.get_artifacts_dir()
-
-        assert result == local_dir / "artifacts"
-
-    def test_state_override_wins_over_the_project(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """LLM_ORC_STATE_DIR beats the project's .llm-orc."""
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        monkeypatch.setenv("LLM_ORC_STATE_DIR", str(tmp_path / "state"))
-
-        result = handler.get_artifacts_dir()
-
-        assert result == tmp_path / "state" / "artifacts"
-
-    def test_falls_back_to_the_state_dir_when_no_project(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """With no project, <state>/artifacts, not <cwd>/.llm-orc/artifacts."""
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-        empty = tmp_path / "empty"
-        empty.mkdir()
-        monkeypatch.chdir(empty)
-
-        result = handler.get_artifacts_dir()
-
-        assert result == tmp_path / "xdg" / "llm-orc" / "artifacts"
-
-
-# -------------------------------------------------------------------
-# read_artifacts — lines 158-187
-# -------------------------------------------------------------------
-
-
-class TestReadArtifacts:
-    """Tests for listing artifacts of an ensemble."""
-
-    async def test_returns_empty_when_dir_missing(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Returns [] when the ensemble artifacts dir doesn't exist."""
-        mock_config_manager.global_config_dir = str(tmp_path)
-        patch_target = "llm_orc.services.handlers.resource_handler.Path.cwd"
-        with patch(patch_target, return_value=tmp_path):
-            result = await handler.read_artifacts("no-such")
-
-        assert result == []
-
-    async def test_lists_valid_artifact(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Parses execution.json and returns artifact metadata."""
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        run_dir = arts / "20240101_120000"
-        run_dir.mkdir(parents=True)
-        execution = {
-            "metadata": {
-                "started_at": "2024-01-01T12:00:00",
-                "duration": 3.5,
-                "agents_used": 2,
-            },
-            "status": "completed",
-        }
-        (run_dir / "execution.json").write_text(json.dumps(execution))
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        patch_target = "llm_orc.services.handlers.resource_handler.Path.cwd"
-        with patch(patch_target, return_value=tmp_path):
-            result = await handler.read_artifacts("my-ens")
-
-        assert len(result) == 1
-        assert result[0]["id"] == "20240101_120000"
-        assert result[0]["status"] == "completed"
-        assert result[0]["duration"] == 3.5
-
-    async def test_skips_non_dir_entries(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Non-directory entries are skipped."""
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        arts.mkdir(parents=True)
-        (arts / "stray-file.txt").write_text("ignore me")
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        result = await handler.read_artifacts("my-ens")
-
-        assert result == []
-
-    async def test_skips_dir_without_execution_json(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Dirs without execution.json are skipped."""
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        (arts / "empty-run").mkdir(parents=True)
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        result = await handler.read_artifacts("my-ens")
-
-        assert result == []
-
-    async def test_swallows_corrupt_json(
-        self,
-        handler: ResourceHandler,
-        tmp_path: Path,
-        mock_config_manager: Any,
-    ) -> None:
-        """Corrupt execution.json is skipped without raising."""
-        arts = tmp_path / ".llm-orc" / "artifacts" / "my-ens"
-        run_dir = arts / "bad-run"
-        run_dir.mkdir(parents=True)
-        (run_dir / "execution.json").write_text("{invalid")
-        mock_config_manager.global_config_dir = str(tmp_path / "global")
-        mock_config_manager.local_config_dir = tmp_path / ".llm-orc"
-        result = await handler.read_artifacts("my-ens")
-
-        assert result == []
-
-
-# -------------------------------------------------------------------
-# read_metrics parse_duration ValueError — lines 242-243
-# -------------------------------------------------------------------
-
-
 class TestParseDurationValueError:
     """Covers the ValueError branch in parse_duration."""
 
@@ -818,31 +615,6 @@ class TestParseDurationValueError:
         assert result["avg_duration"] == 0.0
 
 
-class TestArtifactsDirFollowsState:
-    def test_no_project_reads_the_state_dir(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-        elsewhere = tmp_path / "elsewhere"
-        elsewhere.mkdir()
-        monkeypatch.chdir(elsewhere)
-        handler = ResourceHandler(
-            ConfigurationManager(project_dir=tmp_path / "noproj", provision=False),
-            EnsembleLoader(),
-        )
-
-        expected = tmp_path / "xdg" / "llm-orc" / "artifacts"
-        assert handler.get_artifacts_dir() == expected
-
-    def test_project_reads_its_dot_dir(self, tmp_path: Path) -> None:
-        (tmp_path / ".llm-orc").mkdir()
-        handler = ResourceHandler(
-            ConfigurationManager(project_dir=tmp_path, provision=False),
-            EnsembleLoader(),
-        )
-        assert handler.get_artifacts_dir() == tmp_path / ".llm-orc" / "artifacts"
-
-
 class TestDetermineSourceUsesTiers:
     def test_packaged_dir_reports_packaged(
         self, tmp_path: Path, packaged_serving_project: Path
@@ -850,6 +622,7 @@ class TestDetermineSourceUsesTiers:
         handler = ResourceHandler(
             ConfigurationManager(project_dir=tmp_path / "noproj", provision=False),
             EnsembleLoader(),
+            ArtifactHandler(config_manager=MagicMock()),
         )
         source = handler.determine_source(packaged_serving_project / "ensembles")
         assert source == "packaged"
@@ -860,6 +633,7 @@ class TestDetermineSourceUsesTiers:
         handler = ResourceHandler(
             ConfigurationManager(project_dir=tmp_path / "noproj", provision=False),
             EnsembleLoader(),
+            ArtifactHandler(config_manager=MagicMock()),
         )
         entries = await handler.read_ensembles()
         sources = {e["name"]: e["source"] for e in entries}
