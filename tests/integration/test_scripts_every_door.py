@@ -490,7 +490,7 @@ def test_every_listed_name_opens_and_tests_in_all_three(project: _Project) -> No
             assert answers[0]["return_code"] == answers[1]["return_code"], name
             shown = _cli("scripts", "test", name, "--input", "hi")
             assert row["path"] in shown.stdout, f"{name}: {shown.output}"
-            assert shown.exit_code == (0 if answers[0]["return_code"] == 0 else 1)
+            assert shown.exit_code == (0 if answers[0]["success"] else 1)
 
 
 def test_a_file_outside_the_scripts_folders_is_refused_not_swapped(
