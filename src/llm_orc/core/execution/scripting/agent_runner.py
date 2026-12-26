@@ -37,8 +37,8 @@ def reports_failure(response: Any) -> bool:
     """Whether a script's own response says it did not succeed: a JSON object
     with a falsy ``success``, or with a truthy ``error``.
 
-    Whatever judges a script by its response asks here, so that a cached
-    result, an agent's status and a script test agree. An object without
+    A cached result, an agent's status and a script test all use this, so
+    they agree. An object without
     ``success`` does not fail for that. A script may print any JSON, a list
     included, and only an object can report failure.
 
