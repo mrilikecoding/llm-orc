@@ -226,7 +226,6 @@ def init_local_config(project_name: str | None) -> None:
         click.echo("  - config.yaml  (project configuration)")
 
         click.echo("\nReady! Try:")
-        click.echo("  llm-orc scripts list          # See installed primitives")
         click.echo("  llm-orc list-ensembles        # See example ensembles")
 
         echo_info(

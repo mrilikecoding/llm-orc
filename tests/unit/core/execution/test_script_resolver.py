@@ -1,8 +1,6 @@
 """Tests for script resolution and discovery."""
 
 import os
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -163,123 +161,6 @@ class TestScriptResolver:
                 result2 = resolver.resolve_script_path("scripts/cached.py")
 
             assert result1 == result2
-
-    def test_get_script_info_existing_script(self, tmp_path: Path) -> None:
-        """Test get_script_info for existing script."""
-        scripts_dir = tmp_path / ".llm-orc" / "scripts"
-        scripts_dir.mkdir(parents=True)
-        script = scripts_dir / "test.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Test')")
-
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("scripts/test.py")
-
-            assert info is not None
-            assert info["name"] == "scripts/test.py"
-            assert info["path"] == str(script)
-            assert "Script at" in info["description"]
-            assert info["parameters"] == []
-
-    def test_get_script_info_nonexistent_script(self, tmp_path: Path) -> None:
-        """Test get_script_info for nonexistent script."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("scripts/missing.py")
-            assert info is None
-
-    def test_get_script_info_inline_content(self, tmp_path: Path) -> None:
-        """Test get_script_info for inline script content."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("echo 'inline content'")
-
-            # Should return None for inline content (no file path)
-            assert info is None
-
-    def test_get_script_info_absolute_path(self, tmp_path: Path) -> None:
-        """Test get_script_info with absolute path."""
-        script = tmp_path / "absolute_test.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Absolute')")
-
-        resolver = ScriptResolver()
-        info = resolver.get_script_info(str(script))
-
-        assert info is not None
-        assert info["name"] == str(script)
-        assert info["path"] == str(script)
-        assert "Script at" in info["description"]
-
-    def test_test_script_successful_execution(self, tmp_path: Path) -> None:
-        """Test test_script with successful script execution."""
-        script = tmp_path / "success.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Success!')")
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {"key": "value"})
-
-        assert result["success"] is True
-        assert "Success!" in result["output"]
-        assert "duration_ms" in result
-        assert isinstance(result["duration_ms"], int)
-
-    def test_test_script_failed_execution(self, tmp_path: Path) -> None:
-        """Test test_script with failed script execution."""
-        script = tmp_path / "failure.py"
-        script.write_text("#!/usr/bin/env python3\nimport sys; sys.exit(1)")
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {})
-
-        assert result["success"] is False
-        assert "duration_ms" in result
-        assert isinstance(result["duration_ms"], int)
-
-    def test_test_script_nonexistent(self, tmp_path: Path) -> None:
-        """Test test_script with nonexistent script."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            result = resolver.test_script("missing.py", {})
-
-            assert result["success"] is False
-            assert "not found" in result["error"]
-            assert result["duration_ms"] == 0
-
-    def test_test_script_timeout(self, tmp_path: Path) -> None:
-        """Test test_script with script timeout."""
-        script = tmp_path / "timeout.py"
-        script.write_text("#!/usr/bin/env python3\n")
-        script.chmod(0o755)
-
-        with patch(
-            "llm_orc.core.execution.scripting.resolver.subprocess.run",
-            side_effect=subprocess.TimeoutExpired(cmd=str(script), timeout=1),
-        ):
-            resolver = ScriptResolver()
-            result = resolver.test_script(str(script), {}, timeout=1)
-
-        assert result["success"] is False
-        assert "timed out" in result["error"]
-        assert result["duration_ms"] == 1000
-
-    def test_test_script_parameters_passed(self, tmp_path: Path) -> None:
-        """Test test_script passes parameters via environment."""
-        script = tmp_path / "params.py"
-        script.write_text(
-            "#!/usr/bin/env python3\n"
-            "import os, json\n"
-            "params = json.loads(os.environ.get('SCRIPT_PARAMS', '{}'))\n"
-            "print(f'Got: {params}')"
-        )
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {"test": "value"})
-
-        assert result["success"] is True
-        assert "Got: {'test': 'value'}" in result["output"]
 
     def test_script_not_found_error_primitive_guidance(self) -> None:
         """Test ScriptNotFoundError provides helpful guidance for primitives."""
@@ -470,44 +351,6 @@ class TestScriptResolver:
             resolver = ScriptResolver()
             with pytest.raises(ScriptNotFoundError):
                 resolver.resolve_script_path("primitives/nonexistent-dir/missing.py")
-
-
-class TestTestScriptInterpreter:
-    """#154: ``llm-orc scripts test`` ran a .py script bare, relying on its
-    shebang and the exec bit, so it failed with Permission denied on any
-    script checked in as mode 644 (every serving script) and otherwise
-    resolved python through PATH like the engine used to. Same invariant,
-    same fix, so the repo has one way to run a python script."""
-
-    def test_a_non_executable_python_script_still_runs(self, tmp_path: Path) -> None:
-        script = tmp_path / ".llm-orc" / "scripts" / "probe.py"
-        script.parent.mkdir(parents=True)
-        script.write_text('import json\nprint(json.dumps({"ran": True}))\n')
-        script.chmod(0o644)
-
-        resolver = ScriptResolver(project_dir=tmp_path)
-        result = resolver.test_script("probe.py", {})
-
-        assert result["success"] is True, result
-        assert "ran" in str(result["output"])
-
-    def test_a_python_script_runs_under_the_host_interpreter(
-        self, tmp_path: Path
-    ) -> None:
-        """The same guarantee the engine gives: an import that works
-        in-process works here."""
-        script = tmp_path / ".llm-orc" / "scripts" / "imports_llm_orc.py"
-        script.parent.mkdir(parents=True)
-        script.write_text(
-            'import json, sys, llm_orc\nprint(json.dumps({"exe": sys.executable}))\n'
-        )
-        script.chmod(0o644)
-
-        resolver = ScriptResolver(project_dir=tmp_path)
-        result = resolver.test_script("imports_llm_orc.py", {})
-
-        assert result["success"] is True, result
-        assert sys.executable in str(result["output"])
 
 
 class TestOnePredicateFileVsInline:

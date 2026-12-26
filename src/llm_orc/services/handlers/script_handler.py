@@ -251,6 +251,20 @@ class ScriptHandler:
             path, arguments.get("input") or "", arguments.get("parameters") or {}
         )
 
+    async def run_script_test(
+        self, name: str, input_data: str, parameters: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Run any script a run would start for ``name``, an absolute path or
+        one outside the scripts folders included."""
+        resolver = self._resolver()
+        path, is_file = resolver.resolve_and_classify(name)
+        if not is_file:
+            raise ValueError(
+                f"'{name}' is not a file under {resolver.base_dir()}; a run "
+                "would treat it as shell text"
+            )
+        return await self._test(path, input_data, parameters)
+
     async def _test(
         self, path: str, input_data: str, parameters: dict[str, Any]
     ) -> dict[str, Any]:

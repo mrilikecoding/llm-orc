@@ -1,14 +1,10 @@
 """Script resolution and discovery for script agents."""
 
-import json
 import os
-import subprocess
 import sys
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from llm_orc.core.config.config_manager import (
     discover_local_config_dir,
@@ -365,106 +361,3 @@ class ScriptResolver:
         return next(
             (scope for root, scope in scripts if parent.is_relative_to(root)), None
         )
-
-    def get_script_info(self, script_name: str) -> dict[str, str | list[str]] | None:
-        """Get information about a specific script.
-
-        Args:
-            script_name: Name of the script
-
-        Returns:
-            Script information dictionary or None if not found
-        """
-        try:
-            script_path = self.resolve_script_path(script_name)
-            if not os.path.exists(script_path):
-                return None
-
-            return {
-                "name": script_name,
-                "path": script_path,
-                "description": f"Script at {script_path}",
-                "parameters": [],  # Basic implementation
-            }
-        except (FileNotFoundError, ScriptNotFoundError):
-            return None
-
-    def test_script(
-        self,
-        script_name: str,
-        parameters: dict[str, str],
-        timeout: int = 30,
-    ) -> dict[str, Any]:
-        """Test script execution with given parameters.
-
-        Args:
-            script_name: Name of the script to test
-            parameters: Dictionary of parameters for the script
-            timeout: Maximum execution time in seconds
-
-        Returns:
-            Dictionary with execution results
-        """
-
-        try:
-            script_path = self.resolve_script_path(script_name)
-            start_time = time.time()
-
-            # Prepare environment with parameters as JSON
-            env = os.environ.copy()
-            env["SCRIPT_PARAMS"] = json.dumps(parameters)
-
-            # Execute script. A .py script runs under llm-orc's own
-            # interpreter, matching the engine (#154): running it bare
-            # relied on the shebang plus the exec bit, so any script
-            # checked in as mode 644 (every serving script) failed with
-            # Permission denied, and one that did run resolved python
-            # through PATH — the same fragility, in the command users
-            # reach for to debug a script.
-            result = subprocess.run(
-                _script_command(script_path),
-                capture_output=True,
-                text=True,
-                env=env,
-                timeout=timeout,
-            )
-
-            end_time = time.time()
-            duration_ms = int((end_time - start_time) * 1000)
-
-            if result.returncode == 0:
-                return {
-                    "success": True,
-                    "output": result.stdout.strip(),
-                    "duration_ms": duration_ms,
-                }
-            else:
-                return {
-                    "success": False,
-                    "output": result.stdout.strip(),
-                    "error": result.stderr.strip(),
-                    "duration_ms": duration_ms,
-                }
-
-        except (FileNotFoundError, ScriptNotFoundError):
-            return {
-                "success": False,
-                "output": "",
-                "error": f"Script '{script_name}' not found",
-                "duration_ms": 0,
-            }
-        except subprocess.TimeoutExpired:
-            timeout_ms = timeout * 1000
-            return {
-                "success": False,
-                "output": "",
-                "error": "Script execution timed out",
-                "duration_ms": timeout_ms,
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "output": "",
-                "error": str(e),
-                "duration_ms": 0,
-            }

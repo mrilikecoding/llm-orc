@@ -493,6 +493,11 @@ class OrchestraService:
     async def test_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._script_handler.test_script(arguments)
 
+    async def run_script_test(
+        self, name: str, input_data: str, parameters: dict[str, Any]
+    ) -> dict[str, Any]:
+        return await self._script_handler.run_script_test(name, input_data, parameters)
+
     async def create_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return await self._script_handler.create_script(arguments)
 
