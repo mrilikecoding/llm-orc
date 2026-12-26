@@ -88,3 +88,58 @@ def test_a_name_too_long_for_the_file_system_is_a_message(project: Path) -> None
 
     assert result.exit_code == 1, result.output
     assert isinstance(result.exception, SystemExit), repr(result.exception)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "print('words')",
+        "",
+        "print('[1, 2]')",
+        "print('{\"success\": true}')",
+    ],
+)
+def test_a_script_a_run_accepts_exits_0_with_nothing_added(
+    project: Path, text: str
+) -> None:
+    (project / ".llm-orc" / "scripts" / "s.py").write_text(text)
+
+    result = _test("s.py")
+
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "stderr"),
+    [
+        (
+            "print('{\"success\": false}')",
+            "Failed: the script reports failure\n",
+        ),
+        (
+            "print('{\"success\": null}')",
+            "Failed: the script reports failure\n",
+        ),
+        ('print(\'{"error": "x"}\')', "Failed: the script reports failure\n"),
+        ("print('{\"success\": true}')\nraise SystemExit(3)", "Failed: exit code 3\n"),
+        ("raise SystemExit(3)", "Failed: exit code 3\n"),
+        (
+            "import sys\nsys.stderr.write('half')\nraise SystemExit(3)",
+            "half\nFailed: exit code 3\n",
+        ),
+        (
+            "print('{\"success\": false}', end='')",
+            "\nFailed: the script reports failure\n",
+        ),
+    ],
+)
+def test_a_script_that_fails_exits_1_and_says_why_last(
+    project: Path, text: str, stderr: str
+) -> None:
+    (project / ".llm-orc" / "scripts" / "s.py").write_text(text)
+
+    result = _test("s.py")
+
+    assert result.exit_code == 1, result.output
+    assert result.stderr == stderr

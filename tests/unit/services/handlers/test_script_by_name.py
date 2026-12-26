@@ -212,6 +212,26 @@ class TestWhatATestAnswers:
         }
 
     @pytest.mark.parametrize(
+        ("text", "passed"),
+        [
+            ("print('words')", True),
+            ("", True),
+            ("print('[1, 2]')", True),
+            ("print('{\"success\": true}')", True),
+            ("print('{\"success\": false}')", False),
+            ("print('{\"success\": null}')", False),
+            ('print(\'{"error": "x"}\')', False),
+            ("print('{\"success\": true}')\nraise SystemExit(3)", False),
+        ],
+    )
+    async def test_the_verdict_is_a_runs(
+        self, project: Path, text: str, passed: bool
+    ) -> None:
+        _script(project, "s.py", text)
+
+        assert (await _test(project, "s.py"))["success"] is passed
+
+    @pytest.mark.parametrize(
         ("text", "given"),
         [
             ("import sys\nsys.stdout.buffer.write(b'\\xff')", "x"),
