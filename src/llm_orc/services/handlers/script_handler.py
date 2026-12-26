@@ -1,5 +1,6 @@
 """Script management handler for MCP server."""
 
+import contextlib
 import os
 import posixpath
 import subprocess
@@ -360,35 +361,42 @@ class ScriptHandler:
         return {"deleted": True, "name": name, "path": str(script_file)}
 
     def _file_to_delete(self, name: str, scope: Scope) -> Path:
-        """The file a run finds for ``name`` when it lies in ``scope``, else
-        the one the name finds in the scope's own folder, which a run passes
-        over. A name with neither is refused."""
+        """The name's file in the scope's own folder, else a run's file of that scope.
+        The folder is first: a run's scope follows links, so it is not the folder."""
         scripts_dir = self._dir_for_scope(scope)
         if scripts_dir is not None:
             resolve_in_dir(
                 scope_dir=scripts_dir, filename=name, scope=scope, label="Script"
             )
         _check_name(name)
-        path, tier = self._located(name)
         if scripts_dir is not None:
-            found = (
-                path if tier == scope else self._resolver().find_in(name, scripts_dir)
-            )
-            if found is not None and os.path.isfile(found):
+            own = self._resolver().find_in(name, scripts_dir)
+            if own is not None and os.path.isfile(own):
                 return resolve_in_dir(
                     scope_dir=scripts_dir,
-                    filename=os.path.abspath(found),
+                    filename=os.path.abspath(own),
                     scope=scope,
                     label="Script",
                 )
+        path, tier = self._located(name)
         if tier is None:
             raise ValueError(
                 f"Script '{name}' is not in scope '{scope}'; "
                 f"a run finds it outside the scripts folders at {path}"
             )
-        if tier == scope:
-            raise ValueError(
-                f"Script '{name}' is at {path}, in a project directory made "
-                "after llm-orc started; restart llm-orc to delete it"
-            )
-        raise not_in_scope("Script", name, scope, tier, path)
+        if tier != scope:
+            raise not_in_scope("Script", name, scope, tier, path)
+        if scripts_dir is not None:
+            # Refused only when the run's project is not the one here, and then
+            # the message below says what to do about it.
+            with contextlib.suppress(ValueError):
+                return resolve_in_dir(
+                    scope_dir=scripts_dir,
+                    filename=os.path.abspath(path),
+                    scope=scope,
+                    label="Script",
+                )
+        raise ValueError(
+            f"Script '{name}' is at {path}, in a project directory made "
+            "after llm-orc started; restart llm-orc to delete it"
+        )
