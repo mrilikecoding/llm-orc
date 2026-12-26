@@ -312,7 +312,7 @@ class TestMakingAndDeleting:
         deleted = await handler.delete_script({"name": name, "confirm": True})
 
         assert made["path"] == opened["path"]
-        assert deleted == {"deleted": True, "name": name}
+        assert deleted == {"deleted": True, "name": name, "path": made["path"]}
         with pytest.raises(NotFoundInScopeError):
             await handler.get_script({"name": name})
 
@@ -353,3 +353,246 @@ class TestMakingAndDeleting:
             await _handler(project).delete_script({"name": "s.py", "confirm": True})
 
         assert other.exists()
+
+
+_PRIMITIVE = "primitives/file_ops/read_file.py"
+
+
+def _global(name: str) -> Path:
+    return _write(resolve_global_config_dir() / "scripts" / name)
+
+
+def _library(project: Path, name: str) -> Path:
+    return _write(project / "llm-orchestra-library" / "scripts" / name)
+
+
+async def _delete(project: Path, name: str, **arguments: Any) -> dict[str, Any]:
+    return await _handler(project).delete_script(
+        {"name": name, "confirm": True, **arguments}
+    )
+
+
+async def _create(project: Path, name: str, **arguments: Any) -> dict[str, Any]:
+    return await _handler(project).create_script({"name": name, **arguments})
+
+
+def _files(folder: Path) -> set[str]:
+    return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+
+
+def _elsewhere(name: str, scope: str, tier: str, path: Path | str) -> str:
+    return (
+        f"Script '{name}' is not in scope '{scope}'; "
+        f"it lives in the {tier} tier at {path}"
+    )
+
+
+class TestDeletingByTheNamesARunTakes:
+    @pytest.mark.parametrize("scope", ["project", "global"])
+    @pytest.mark.parametrize(
+        ("name", "file"),
+        [
+            ("cat/who.py", "cat/who.py"),
+            ("scripts/cat/who.py", "cat/who.py"),
+            ("cat/hy-phen.py", "cat/hy_phen.py"),
+            ("scripts/cat/who.py", "scripts/cat/who.py"),
+        ],
+    )
+    async def test_the_file_the_name_finds_in_the_scope_goes(
+        self, project: Path, scope: str, name: str, file: str
+    ) -> None:
+        path = _script(project, file) if scope == "project" else _global(file)
+
+        answer = await _delete(project, name, scope=scope)
+
+        assert answer == {"deleted": True, "name": name, "path": str(path)}
+        assert not path.exists()
+
+    async def test_only_the_first_spelling_goes(self, project: Path) -> None:
+        written = _script(project, "cat/hy-phen.py")
+        other = _script(project, "cat/hy_phen.py")
+
+        await _delete(project, "cat/hy-phen.py")
+
+        assert (written.exists(), other.exists()) == (False, True)
+
+    @pytest.mark.parametrize("scope", ["project", "global"])
+    async def test_a_name_in_two_tiers_goes_from_the_one_asked_for(
+        self, project: Path, scope: str
+    ) -> None:
+        files = {
+            "project": _script(project, "cat/who.py"),
+            "global": _global("cat/who.py"),
+        }
+
+        await _delete(project, "cat/who.py", scope=scope)
+
+        assert {tier: path.exists() for tier, path in files.items()} == {
+            tier: tier != scope for tier in files
+        }
+
+    @pytest.mark.parametrize("name", ["cat/hy-phen.py", "scripts/cat/hy_phen.py"])
+    @pytest.mark.parametrize(
+        ("tier", "scope"),
+        [
+            ("project", "global"),
+            ("global", "project"),
+            ("library", "project"),
+            ("library", "global"),
+        ],
+    )
+    async def test_a_name_in_another_tier_says_which_and_where(
+        self, project: Path, name: str, tier: str, scope: str
+    ) -> None:
+        make = {
+            "project": lambda: _script(project, "cat/hy_phen.py"),
+            "global": lambda: _global("cat/hy_phen.py"),
+            "library": lambda: _library(project, "cat/hy_phen.py"),
+        }
+        path = make[tier]()
+
+        with pytest.raises(ValueError, match="is not in scope") as refused:
+            await _delete(project, name, scope=scope)
+
+        assert str(refused.value) == _elsewhere(name, scope, tier, path)
+        assert not isinstance(refused.value, NotFoundInScopeError)
+        assert path.exists()
+
+    @pytest.mark.parametrize("scope", ["project", "global"])
+    async def test_a_packaged_name_says_so(self, project: Path, scope: str) -> None:
+        path = Path((await _handler(project).get_script({"name": _PRIMITIVE}))["path"])
+
+        with pytest.raises(ValueError, match="is not in scope") as refused:
+            await _delete(project, _PRIMITIVE, scope=scope)
+
+        assert str(refused.value) == _elsewhere(_PRIMITIVE, scope, "packaged", path)
+        assert path.exists()
+
+    async def test_a_file_outside_the_scripts_folders_is_not_called_missing(
+        self, project: Path
+    ) -> None:
+        path = _write(project / "tools" / "x.py")
+
+        with pytest.raises(ValueError, match="is not in scope") as refused:
+            await _delete(project, "tools/x.py")
+
+        assert str(refused.value) == (
+            "Script 'tools/x.py' is not in scope 'project'; "
+            f"a run finds it outside the scripts folders at {path}"
+        )
+        assert path.exists()
+
+    async def test_a_linked_script_loses_the_link_and_keeps_its_target(
+        self, project: Path
+    ) -> None:
+        target = _write(project / "elsewhere.py")
+        link = project / ".llm-orc" / "scripts" / "cat" / "hy_phen.py"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(target)
+
+        answer = await _delete(project, "cat/hy-phen.py")
+
+        assert answer["path"] == str(link)
+        assert (link.is_symlink(), target.exists()) == (False, True)
+
+    async def test_without_confirm_nothing_goes(self, project: Path) -> None:
+        path = _script(project, "cat/who.py")
+
+        with pytest.raises(ValueError, match="Confirmation"):
+            await _handler(project).delete_script({"name": "scripts/cat/who.py"})
+
+        assert path.exists()
+
+    async def test_a_name_that_leaves_the_folder_once_respelled_is_refused(
+        self, project: Path
+    ) -> None:
+        outside = _write(project / "outside.py")
+
+        with pytest.raises(ValueError, match="outside"):
+            await _delete(project, f"scripts/{outside}")
+
+        assert outside.exists()
+
+
+class TestCreatingByTheNamesARunTakes:
+    @pytest.mark.parametrize("scope", ["project", "global"])
+    @pytest.mark.parametrize(
+        ("name", "file"),
+        [
+            ("cat/new.py", "cat/new.py"),
+            ("scripts/cat/new.py", "cat/new.py"),
+            ("scripts/new.py", "new.py"),
+            ("cat/hy-phen.py", "cat/hy-phen.py"),
+        ],
+    )
+    async def test_the_file_is_made_where_a_run_finds_the_name(
+        self, project: Path, scope: str, name: str, file: str
+    ) -> None:
+        folders = {
+            "project": project / ".llm-orc" / "scripts",
+            "global": resolve_global_config_dir() / "scripts",
+        }
+
+        made = await _create(project, name, scope=scope)
+
+        assert made["path"] == str(folders[scope] / file)
+        opened = await _handler(project).get_script({"name": name})
+        assert opened["path"] == made["path"]
+
+    @pytest.mark.parametrize(
+        ("existing", "name"),
+        [
+            ("cat/who.py", "cat/who.py"),
+            ("cat/who.py", "scripts/cat/who.py"),
+            ("scripts/cat/who.py", "scripts/cat/who.py"),
+            ("cat/hy_phen.py", "cat/hy-phen.py"),
+            ("cat/hy_phen.py", "scripts/cat/hy-phen.py"),
+        ],
+    )
+    async def test_a_name_that_already_finds_a_file_is_refused_with_the_file(
+        self, project: Path, existing: str, name: str
+    ) -> None:
+        path = _script(project, existing, "# mine\n")
+        scripts = project / ".llm-orc" / "scripts"
+
+        with pytest.raises(ValueError, match="already exists") as refused:
+            await _create(project, name)
+
+        assert str(refused.value) == f"Script '{name}' already exists: {path}"
+        assert _files(scripts) == {existing}
+        assert path.read_text() == "# mine\n"
+
+    @pytest.mark.parametrize("tier", ["global", "library", "packaged"])
+    async def test_a_name_only_another_tier_has_is_made(
+        self, project: Path, tier: str
+    ) -> None:
+        name = _PRIMITIVE if tier == "packaged" else "cat/who.py"
+        if tier == "global":
+            _global(name)
+        if tier == "library":
+            _library(project, name)
+
+        made = await _create(project, name)
+
+        assert made["path"] == str(project / ".llm-orc" / "scripts" / name)
+
+    @pytest.mark.parametrize("name", ["cat/new.py", "scripts/cat/new.py"])
+    async def test_with_no_project_nothing_is_made(
+        self, project: Path, name: str
+    ) -> None:
+        shutil.rmtree(project / ".llm-orc")
+
+        with pytest.raises(ValueError, match="No project directory"):
+            await _create(project, name)
+
+        assert _files(project) == set()
+
+    async def test_a_name_that_leaves_the_folder_once_respelled_is_refused(
+        self, project: Path
+    ) -> None:
+        outside = project / "outside.py"
+
+        with pytest.raises(ValueError, match="outside"):
+            await _create(project, f"scripts/{outside}")
+
+        assert not outside.exists()
