@@ -73,8 +73,8 @@ def reports_failure(response: Any) -> bool:
     ``error`` clause assumes ``error`` means "a failure message", which
     is convention rather than contract: a success carrying a truthy
     non-string ``error`` (a count, a findings list, a standard-error
-    float) stops being cached. Nothing shipped does that; the cost if
-    something did would be performance, never correctness.
+    float) stops being cached, fails its agent, and fails a script test.
+    Nothing shipped does that.
     """
     if not isinstance(response, str):
         return False
