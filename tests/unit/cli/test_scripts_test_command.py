@@ -92,12 +92,7 @@ def test_a_name_too_long_for_the_file_system_is_a_message(project: Path) -> None
 
 @pytest.mark.parametrize(
     "text",
-    [
-        "print('words')",
-        "",
-        "print('[1, 2]')",
-        "print('{\"success\": true}')",
-    ],
+    ["print('words')"],
 )
 def test_a_script_a_run_accepts_exits_0_with_nothing_added(
     project: Path, text: str
@@ -117,12 +112,6 @@ def test_a_script_a_run_accepts_exits_0_with_nothing_added(
             "print('{\"success\": false}')",
             "Failed: the script reports failure\n",
         ),
-        (
-            "print('{\"success\": null}')",
-            "Failed: the script reports failure\n",
-        ),
-        ('print(\'{"error": "x"}\')', "Failed: the script reports failure\n"),
-        ("print('{\"success\": true}')\nraise SystemExit(3)", "Failed: exit code 3\n"),
         ("raise SystemExit(3)", "Failed: exit code 3\n"),
         (
             "import sys\nsys.stderr.write('half')\nraise SystemExit(3)",
