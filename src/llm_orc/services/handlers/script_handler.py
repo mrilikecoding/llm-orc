@@ -8,6 +8,7 @@ from typing import Any
 
 from llm_orc.agents.script_agent import ScriptAgent
 from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.core.execution.scripting.agent_runner import reports_failure
 from llm_orc.core.execution.scripting.resolver import (
     ScriptNotFoundError,
     ScriptResolver,
@@ -271,7 +272,7 @@ class ScriptHandler:
         self, path: str, input_data: str, parameters: dict[str, Any]
     ) -> dict[str, Any]:
         """Start the file as a run starts a first agent's script, and answer
-        with what it wrote."""
+        with what it wrote and a run's verdict on it."""
         config_manager = self._config_manager or ConfigurationManager(
             project_dir=self._project_path, provision=False
         )
@@ -295,7 +296,8 @@ class ScriptHandler:
         except (OSError, ValueError) as e:
             return {"success": False, "path": path, "error": str(e)}
         return {
-            "success": done.returncode == 0,
+            "success": done.returncode == 0
+            and not reports_failure(done.stdout.strip()),
             "path": path,
             "stdout": done.stdout,
             "stderr": done.stderr,

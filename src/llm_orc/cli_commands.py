@@ -883,7 +883,19 @@ def scripts_test_command(
     if "error" in result:
         click.echo(f"Error: {result['error']}", err=True)
     if not result["success"]:
+        if "return_code" in result:
+            _say_why_a_script_failed(result)
         raise SystemExit(1)
+
+
+def _say_why_a_script_failed(result: dict[str, Any]) -> None:
+    """The last line on stderr, on a line of its own."""
+    written = result["stderr"] or result["stdout"]
+    if written and not written.endswith("\n"):
+        click.echo(err=True)
+    code = result["return_code"]
+    why = f"exit code {code}" if code else "the script reports failure"
+    click.echo(f"Failed: {why}", err=True)
 
 
 def artifacts_list_command(format_type: str) -> None:

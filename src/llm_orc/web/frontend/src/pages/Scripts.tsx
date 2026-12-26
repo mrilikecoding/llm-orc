@@ -154,6 +154,7 @@ function TestResult({ result }: { result: ScriptTestResult }) {
     <>
       <p style={{ marginTop: '1rem', color }}>
         {result.success ? 'Passed' : 'Failed'}
+        {!result.success && result.return_code === 0 && ': the script reports failure'}
         {result.return_code !== undefined && ` (exit code ${result.return_code})`}
       </p>
       <p className="muted-label">Ran</p>
