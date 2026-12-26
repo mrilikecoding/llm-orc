@@ -162,7 +162,7 @@ llm-orc scripts test primitives/file-ops/read_file.py --parameters '{"path": "ex
 
 A name starts from the project's folder, the nearest one upwards that holds `.llm-orc` (the current directory with no project), so a subfolder finds the same files. The script still runs in the current directory. The folders searched, in order, are under [Search Path Priority](script-agent-architecture.md#search-path-priority). A name with no slash and no script ending is a file in the project's folder, else text run in a shell.
 
-The web page, `GET /api/scripts` and the script tools list and open the files in the scripts folders: `.llm-orc/scripts/`, the global `scripts/`, the library's `scripts/`, and what ships with llm-orc. Each row's `scope` says which (`project`, `global`, `library`, `packaged`). They refuse a name that climbs (`..`), an absolute path, a leading `__`, and a file a run finds elsewhere.
+The web page, `GET /api/scripts` and the script tools list and open the scripts (`.py`, `.sh`, `.bash`, `.js` and `.rb` files) in the scripts folders: `.llm-orc/scripts/`, the global `scripts/`, the library's `scripts/`, and what ships with llm-orc. Each row's `scope` says which (`project`, `global`, `library`, `packaged`). They refuse a name that climbs (`..`), an absolute path, a leading `__`, another ending, and a file a run finds elsewhere.
 
 With `llm-orc web` running, the test route takes a JSON body, `{}` at least:
 
