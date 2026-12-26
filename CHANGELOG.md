@@ -49,7 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A missing script is 404 over REST and a refused name 400, instead of
   500. The script tools and routes refuse an argument they do not declare.
 - The web page shows a script's source and what its test printed, and
-  takes parameters.
+  takes parameters. It groups scripts by where they are, the project's
+  first, and the packaged ones start closed.
+- A script that is not found reads the same from the terminal, REST and the
+  script tools, and names the folder the search started from, unless the
+  name is an absolute path.
 - A run's id is its ensemble's name with its folders, a slash, and the
   run's timestamp. `llm-orc artifacts list`, `GET /api/artifacts` and the
   tools give names with folders (`grp/nested`, not `nested`), and those
