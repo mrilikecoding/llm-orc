@@ -625,6 +625,18 @@ def _bash_blocks(document: Path) -> Iterator[list[str]]:
         yield block.replace("\\\n", " ").splitlines()
 
 
+def _reports_failure(output: str) -> bool:
+    """A script can exit 0 and still print ``"success": false``."""
+    start = re.search(r"^\{", output, re.M)
+    if start is None:
+        return False
+    try:
+        printed, _ = json.JSONDecoder().raw_decode(output, start.start())
+    except json.JSONDecodeError:
+        return False
+    return printed.get("success") is False
+
+
 def test_documented_scripts_test_examples_run_as_written(
     tmp_path: Path, project: _Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -652,7 +664,7 @@ def test_documented_scripts_test_examples_run_as_written(
                     continue
                 examples += 1
                 result = _cli(*shlex.split(line, comments=True)[1:])
-                if result.exit_code != 0:
+                if result.exit_code != 0 or _reports_failure(result.output):
                     failures.append(f"{document.name}: {line}: {result.output}")
 
     assert examples, "no documented scripts test example"
