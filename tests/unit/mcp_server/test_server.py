@@ -267,6 +267,11 @@ class TestMCPServerDeleteEnsemble:
             )
 
 
+def _project_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows apart from what ships with llm-orc."""
+    return [row for row in result["scripts"] if row["scope"] != "packaged"]
+
+
 class TestMCPServerListScripts:
     """Tests for list_scripts tool."""
 
@@ -279,7 +284,7 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert result["scripts"] == []
+        assert _project_rows(result) == []
 
     @pytest.mark.asyncio
     async def test_list_scripts_finds_scripts(
@@ -293,9 +298,10 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["name"] == "uppercase"
-        assert result["scripts"][0]["category"] == "transform"
+        rows = _project_rows(result)
+        assert [(row["name"], row["category"]) for row in rows] == [
+            ("transform/uppercase.py", "transform")
+        ]
 
     @pytest.mark.asyncio
     async def test_list_scripts_filters_by_category(
@@ -313,8 +319,7 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {"category": "transform"})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["category"] == "transform"
+        assert [row["name"] for row in result["scripts"]] == ["transform/upper.py"]
 
     @pytest.mark.asyncio
     async def test_list_scripts_finds_root_level_scripts(
@@ -330,9 +335,9 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["name"] == "aggregator"
-        assert result["scripts"][0]["category"] == ""  # No category for root scripts
+        rows = _project_rows(result)
+        assert [row["name"] for row in rows] == ["aggregator.py"]
+        assert rows[0]["category"] == ""  # No category for root scripts
 
 
 class TestMCPServerLibraryBrowse:

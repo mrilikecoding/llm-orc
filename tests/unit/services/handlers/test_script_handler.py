@@ -58,8 +58,10 @@ class TestScriptScope:
 
         listed = await handler.list_scripts({})
 
-        by_name = {s["name"]: s["scope"] for s in listed["scripts"]}
-        assert by_name == {"p": "project", "g": "global"}
+        by_name = {
+            s["name"]: s["scope"] for s in listed["scripts"] if s["scope"] != "packaged"
+        }
+        assert by_name == {"util/p.py": "project", "util/g.py": "global"}
 
     async def test_get_and_test_find_global_script(self, tmp_path: Path) -> None:
         handler = _handler(tmp_path)
@@ -179,5 +181,6 @@ class TestScriptScope:
         assert (
             Path(created["path"]) == tmp_path / ".llm-orc" / "scripts" / "util" / "w.py"
         )
-        assert [s["name"] for s in listed["scripts"]] == ["w"]
+        names = [s["name"] for s in listed["scripts"] if s["scope"] != "packaged"]
+        assert names == ["util/w.py"]
         assert Path(got["path"]) == Path(created["path"])

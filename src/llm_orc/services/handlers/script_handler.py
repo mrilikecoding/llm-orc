@@ -1,11 +1,13 @@
 """Script management handler for MCP server."""
 
+import posixpath
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 from llm_orc.core.config.config_manager import ConfigurationManager
+from llm_orc.core.execution.scripting.resolver import ScriptResolver
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import (
     Scope,
@@ -92,61 +94,26 @@ class ScriptHandler:
                 return candidate
         raise ValueError(f"Script '{category}/{name}' not found")
 
+    def _resolver(self) -> ScriptResolver:
+        """A new one each call, so no answer is from before a create, a delete
+        or a change of project."""
+        return ScriptResolver(project_dir=self._project_path)
+
     async def list_scripts(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """List available scripts."""
-        category = arguments.get("category")
-        scripts: list[dict[str, Any]] = []
-
-        for scope, scripts_dir in self._scope_dirs():
-            if not scripts_dir.exists():
-                continue
-            if not category:
-                scripts.extend(self._collect_root_scripts(scripts_dir, scope))
-            scripts.extend(self._collect_category_scripts(scripts_dir, category, scope))
-
-        return {"scripts": scripts}
-
-    def _collect_root_scripts(
-        self, scripts_dir: Path, scope: str
-    ) -> list[dict[str, Any]]:
-        """Collect scripts at the root level (no category)."""
-        scripts: list[dict[str, Any]] = []
-        for script_file in scripts_dir.glob("*.py"):
-            if script_file.is_file():
-                scripts.append(
-                    {
-                        "name": script_file.stem,
-                        "category": "",
-                        "path": str(script_file),
-                        "scope": scope,
-                    }
-                )
-        return scripts
-
-    def _collect_category_scripts(
-        self,
-        scripts_dir: Path,
-        category_filter: str | None,
-        scope: str,
-    ) -> list[dict[str, Any]]:
-        """Collect scripts from category subdirectories."""
-        scripts: list[dict[str, Any]] = []
-        for category_dir in scripts_dir.iterdir():
-            if not category_dir.is_dir():
-                continue
-            cat_name = category_dir.name
-            if category_filter and cat_name != category_filter:
-                continue
-            for script_file in category_dir.glob("*.py"):
-                scripts.append(
-                    {
-                        "name": script_file.stem,
-                        "category": cat_name,
-                        "path": str(script_file),
-                        "scope": scope,
-                    }
-                )
-        return scripts
+        """The scripts a caller may open, under the names a run takes."""
+        category = (arguments.get("category") or "").rstrip("/")
+        return {
+            "scripts": [
+                {
+                    "name": script.name,
+                    "category": posixpath.dirname(script.name),
+                    "path": script.path,
+                    "scope": script.scope,
+                }
+                for script in self._resolver().list_scripts()
+                if not category or script.name.startswith(f"{category}/")
+            ]
+        }
 
     async def get_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Get script details."""
