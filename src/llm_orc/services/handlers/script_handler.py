@@ -360,16 +360,20 @@ class ScriptHandler:
         return {"deleted": True, "name": name, "path": str(script_file)}
 
     def _file_to_delete(self, name: str, scope: Scope) -> Path:
-        """The file ``name`` finds in the scope's own folder. A name a run
-        finds elsewhere is refused with where it is."""
+        """The file a run finds for ``name`` when it lies in ``scope``, else
+        the one the name finds in the scope's own folder, which a run passes
+        over. A name with neither is refused."""
         scripts_dir = self._dir_for_scope(scope)
         if scripts_dir is not None:
             resolve_in_dir(
                 scope_dir=scripts_dir, filename=name, scope=scope, label="Script"
             )
         _check_name(name)
+        path, tier = self._located(name)
         if scripts_dir is not None:
-            found = self._resolver().find_in(name, scripts_dir)
+            found = (
+                path if tier == scope else self._resolver().find_in(name, scripts_dir)
+            )
             if found is not None and os.path.isfile(found):
                 return resolve_in_dir(
                     scope_dir=scripts_dir,
@@ -377,10 +381,14 @@ class ScriptHandler:
                     scope=scope,
                     label="Script",
                 )
-        path, tier = self._located(name)
         if tier is None:
             raise ValueError(
                 f"Script '{name}' is not in scope '{scope}'; "
                 f"a run finds it outside the scripts folders at {path}"
+            )
+        if tier == scope:
+            raise ValueError(
+                f"Script '{name}' is at {path}, in a project directory made "
+                "after llm-orc started; restart llm-orc to delete it"
             )
         raise not_in_scope("Script", name, scope, tier, path)
