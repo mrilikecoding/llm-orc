@@ -535,6 +535,68 @@ class TestDeletingByTheNamesARunTakes:
 
         assert path.exists()
 
+    async def test_a_linked_folder_does_not_stand_for_the_scopes_own(
+        self, project: Path
+    ) -> None:
+        linked_to = _global("cat/who.py")
+        own = _global("shared/who.py")
+        (project / ".llm-orc" / "scripts" / "shared").symlink_to(linked_to.parent)
+
+        answer = await _delete(project, "shared/who.py", scope="global")
+
+        assert answer["path"] == str(own)
+        assert (own.exists(), linked_to.exists()) == (False, True)
+
+    async def test_with_none_of_its_own_the_linked_file_a_run_finds_goes(
+        self, project: Path
+    ) -> None:
+        linked_to = _global("cat/who.py")
+        link = project / ".llm-orc" / "scripts" / "shared"
+        link.symlink_to(linked_to.parent)
+
+        answer = await _delete(project, "shared/who.py", scope="global")
+
+        assert answer["path"] == str(link / "who.py")
+        assert not linked_to.exists()
+
+    async def test_a_folder_of_that_name_ahead_does_not_hide_the_scopes_file(
+        self, project: Path
+    ) -> None:
+        (project / ".llm-orc" / "scripts" / "d.py").mkdir()
+        own = _global("d.py")
+
+        answer = await _delete(project, "d.py", scope="global")
+
+        assert answer["path"] == str(own)
+        assert not own.exists()
+
+    @pytest.mark.parametrize(
+        ("in_old", "in_new"), [(True, False), (False, True), (True, True)]
+    )
+    async def test_after_a_nearer_project_is_made_only_the_old_ones_file_goes(
+        self, project: Path, in_old: bool, in_new: bool
+    ) -> None:
+        shutil.rmtree(project / ".llm-orc")
+        outer = project.parent
+        (outer / ".llm-orc").mkdir()
+        handler = ScriptHandler(config_manager=ConfigurationManager(provision=False))
+        (project / ".llm-orc").mkdir()
+        old = outer / ".llm-orc" / "scripts" / "cat" / "who.py"
+        new = project / ".llm-orc" / "scripts" / "cat" / "who.py"
+        for path, wanted in ((old, in_old), (new, in_new)):
+            if wanted:
+                _write(path)
+        arguments = {"name": "cat/who.py", "confirm": True}
+
+        if in_old:
+            answer = await handler.delete_script(arguments)
+            assert answer["path"] == str(old)
+        else:
+            with pytest.raises(ValueError, match="restart llm-orc"):
+                await handler.delete_script(arguments)
+
+        assert (old.exists(), new.exists()) == (False, in_new)
+
     async def test_a_respelled_name_through_a_linked_folder_is_refused(
         self, project: Path
     ) -> None:
