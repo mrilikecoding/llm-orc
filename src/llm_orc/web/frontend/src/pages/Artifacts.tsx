@@ -83,6 +83,11 @@ function formatTimestamp(ts: string): string {
   return new Date(ts).toLocaleString()
 }
 
+function runTitle(run: ArtifactRun): string {
+  const when = run.timestamp ? formatTimestamp(run.timestamp) : run.artifact_id
+  return [when, run.status].filter(Boolean).join(', ')
+}
+
 function ArtifactCard({ artifact }: { artifact: Artifact }) {
   const isSelected = selectedArtifact.value?.name === artifact.name
 
@@ -174,13 +179,13 @@ function RunPicker() {
   return (
     <div style={{ marginBottom: '1rem' }}>
       <p className="muted-label">Select Execution</p>
-      <div role="group">
+      <div role="group" style={{ flexWrap: 'wrap', maxHeight: '10rem', overflowY: 'auto' }}>
         {runs.value.map((run, idx) => (
           <button
             key={run.artifact_id}
             className={pickedRun.value === run.artifact_id ? '' : 'outline secondary'}
             onClick={() => pickRun(run.artifact_id)}
-            title={run.status}
+            title={runTitle(run)}
             style={{ padding: '0.25rem 0.75rem', fontSize: '0.75rem' }}
           >
             #{runs.value.length - idx}{' '}
