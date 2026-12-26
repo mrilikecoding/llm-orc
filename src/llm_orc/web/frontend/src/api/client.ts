@@ -49,19 +49,22 @@ export interface Script {
   name: string
   category: string
   path: string
+  scope: string
 }
 
 export interface ScriptDetail {
   name: string
-  category: string
   path: string
-  content?: string
-  description?: string
+  source: string
+  description: string
 }
 
 export interface ScriptTestResult {
   success: boolean
-  output?: string
+  path: string
+  stdout?: string
+  stderr?: string
+  return_code?: number
   error?: string
 }
 
@@ -176,12 +179,13 @@ export const api = {
   },
   scripts: {
     list: () => fetchJson<{ scripts: Script[] }>(`${BASE_URL}/scripts`),
-    get: (category: string, name: string) =>
-      fetchJson<ScriptDetail>(`${BASE_URL}/scripts/${category}/${name}`),
-    test: (category: string, name: string, input: string) =>
-      fetchJson<ScriptTestResult>(`${BASE_URL}/scripts/${category}/${name}/test`, {
+    // a name holds slashes, so it is sent as one encoded segment
+    get: (name: string) =>
+      fetchJson<ScriptDetail>(`${BASE_URL}/scripts/${encodeURIComponent(name)}`),
+    test: (name: string, input: string, parameters?: Record<string, unknown>) =>
+      fetchJson<ScriptTestResult>(`${BASE_URL}/scripts/${encodeURIComponent(name)}/test`, {
         method: 'POST',
-        body: JSON.stringify({ input }),
+        body: JSON.stringify({ input, parameters }),
       }),
   },
   artifacts: {
