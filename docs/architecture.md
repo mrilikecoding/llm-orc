@@ -131,7 +131,7 @@ Fan-out is woven into the existing phase-based execution pipeline in `EnsembleEx
 #### ScriptResolver (`llm_orc/core/execution/scripting/resolver.py`)
 - **One lookup**: a run, preflight, shipping, `scripts test` and the script tools and routes resolve a name through it
 - **Where a name starts**: the project's folder, the nearest upwards that holds `.llm-orc`; see [Script Management](cli-reference.md#script-management)
-- **Listing**: every file in the scripts folders, each with the file a run finds for its name
+- **Listing**: the scripts in the scripts folders, each with the file a run finds for its name
 
 #### ArtifactManager (`llm_orc/core/execution/artifact_manager.py`)
 - **Execution Persistence**: Saves ensemble results to structured artifact directories
