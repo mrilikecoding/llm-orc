@@ -80,7 +80,9 @@ function printable(value: unknown): string {
 }
 
 function formatTimestamp(ts: string): string {
-  return new Date(ts).toLocaleString()
+  // A time with no offset is a clock time from an unknown zone: name none.
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/.test(ts)
+  return new Date(ts).toLocaleString(undefined, zoned ? { timeZoneName: 'short' } : undefined)
 }
 
 function runTitle(run: ArtifactRun): string {
