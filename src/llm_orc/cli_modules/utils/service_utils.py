@@ -1,4 +1,4 @@
-"""Asking the service from a command that only looks."""
+"""How a command asks the service and says its refusal."""
 
 import asyncio
 from collections.abc import Coroutine
