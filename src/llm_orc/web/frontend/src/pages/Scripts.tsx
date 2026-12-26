@@ -81,9 +81,16 @@ async function runTest() {
   }
 }
 
-function getGroupedScripts(): Record<string, Script[]> {
+const SCOPES: { scope: string; label: string }[] = [
+  { scope: 'project', label: 'Project Scripts' },
+  { scope: 'global', label: 'Global' },
+  { scope: 'library', label: 'Library' },
+  { scope: 'packaged', label: 'Packaged' },
+]
+
+function byCategory(list: Script[]): Record<string, Script[]> {
   const grouped: Record<string, Script[]> = {}
-  for (const script of scripts.value) {
+  for (const script of list) {
     const cat = script.category || 'top level'
     if (!grouped[cat]) grouped[cat] = []
     grouped[cat].push(script)
@@ -97,9 +104,36 @@ function ScriptCard({ script }: { script: Script }) {
       className={`card${picked.value?.name === script.name ? ' selected' : ''}`}
       onClick={() => selectScript(script)}
     >
-      <header><strong>{script.name}</strong></header>
-      <p><small>{script.scope}: <code>{script.path}</code></small></p>
+      <header><strong className="wrap-anywhere">{script.name}</strong></header>
+      <p><small><code className="wrap-anywhere">{script.path}</code></small></p>
     </article>
+  )
+}
+
+function ScopeGroup({ scope, label }: { scope: string; label: string }) {
+  const list = scripts.value.filter((script) => script.scope === scope)
+  if (list.length === 0) return null
+  const grouped = byCategory(list)
+
+  return (
+    <details open={scope !== 'packaged'}>
+      <summary>
+        <strong>{label}</strong>{' '}
+        <span className="badge badge-primary">{list.length}</span>
+      </summary>
+      <div className="spaced">
+        {Object.keys(grouped).sort().map((category) => (
+          <div key={category}>
+            <p className="muted-label">{category}</p>
+            <div className="card-grid">
+              {grouped[category].map((script) => (
+                <ScriptCard key={script.name} script={script} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
   )
 }
 
@@ -123,7 +157,7 @@ function TestResult({ result }: { result: ScriptTestResult }) {
         {result.return_code !== undefined && ` (exit code ${result.return_code})`}
       </p>
       <p className="muted-label">Ran</p>
-      <code>{result.path}</code>
+      <code className="wrap-anywhere">{result.path}</code>
       {result.error && <Block label="Error" text={result.error} color={color} />}
       {result.stdout !== undefined && (
         <Block label="Output (stdout)" text={result.stdout || '(nothing)'} color={color} />
@@ -149,7 +183,7 @@ function ScriptDetailPanel() {
         <>
           <div style={{ marginBottom: '1rem' }}>
             <p className="muted-label">Path</p>
-            <code>{script.path}</code>
+            <code className="wrap-anywhere">{script.path}</code>
           </div>
 
           {detailError.value && (
@@ -204,9 +238,6 @@ export function ScriptsPage() {
     return <p style={{ color: '#f85149' }}>Error: {error.value}</p>
   }
 
-  const grouped = getGroupedScripts()
-  const categories = Object.keys(grouped).sort()
-
   return (
     <div>
       <div className="page-header">
@@ -223,15 +254,8 @@ export function ScriptsPage() {
         </div>
       ) : (
         <div className="spaced">
-          {categories.map((category) => (
-            <div key={category}>
-              <p className="muted-label">{category}</p>
-              <div className="card-grid">
-                {grouped[category].map((script) => (
-                  <ScriptCard key={script.name} script={script} />
-                ))}
-              </div>
-            </div>
+          {SCOPES.map(({ scope, label }) => (
+            <ScopeGroup key={scope} scope={scope} label={label} />
           ))}
         </div>
       )}
