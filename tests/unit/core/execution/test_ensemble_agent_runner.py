@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 import yaml
 
+from llm_orc.core.config.config_manager import ConfigurationManager
 from llm_orc.core.config.ensemble_config import EnsembleConfig, EnsembleLoader
 from llm_orc.core.execution.executor_factory import ExecutorFactory
 from llm_orc.schemas.agent_config import (
@@ -374,6 +375,48 @@ class TestEnsembleAgentExecutesChildEnsemble:
             assert "worker" in child_result["results"]
         finally:
             Path(child_path).unlink()
+
+
+_CHECKED_CHILD = """\
+name: checked
+description: a child whose own check fails on purpose
+agents:
+  - name: worker
+    script: >-
+      echo '{"success": true, "data": "child result"}'
+validation:
+  behavioral:
+    - name: never
+      description: fails on purpose
+      assertion: "1 == 2"
+"""
+
+
+class TestChildEnsembleWithValidationBlock:
+    """A step that runs an ensemble with its own ``validation:`` block."""
+
+    @pytest.mark.asyncio
+    async def test_step_succeeds_and_holds_the_childs_validation_result(
+        self, tmp_path: Path
+    ) -> None:
+        ensembles = tmp_path / ".llm-orc" / "ensembles"
+        ensembles.mkdir(parents=True)
+        (ensembles / "checked.yaml").write_text(_CHECKED_CHILD)
+        executor = ExecutorFactory.create_root_executor(
+            config_manager=ConfigurationManager(project_dir=tmp_path, provision=False),
+            save_artifacts=False,
+        )
+        parent = EnsembleConfig(
+            name="parent",
+            description="one step over the checked child",
+            agents=[EnsembleAgentConfig(name="child", ensemble="checked")],
+        )
+
+        result = await executor.execute(parent, "input")
+
+        step = result["results"]["child"]
+        assert step["status"] == "success", step
+        assert json.loads(step["response"])["validation_result"]["passed"] is False
 
 
 class TestEnsembleExecutorTerminalAgentLookups:

@@ -1,6 +1,7 @@
 """Main CLI command implementations."""
 
 import asyncio
+import datetime
 import json
 import sys
 import threading
@@ -909,15 +910,9 @@ def scripts_test_command(script_name: str, parameters_json: str | None) -> None:
 
 def artifacts_list_command(format_type: str) -> None:
     """List execution artifacts."""
-    from llm_orc.core.config.config_manager import ConfigurationManager
-    from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
-    from llm_orc.core.execution.artifact_manager import ArtifactManager
+    from llm_orc.cli_modules.utils.service_utils import ask, looking_service
 
-    local = ConfigurationManager(provision=False).local_config_dir
-    manager = ArtifactManager(
-        artifacts_dir=resolve_state_dir(local) / ARTIFACTS_DIRNAME
-    )
-    ensembles = manager.list_ensembles()
+    ensembles = ask(looking_service().list_artifacts())["ensembles"]
 
     if format_type == "json":
         _format_json_output(ensembles)
@@ -937,61 +932,53 @@ def artifacts_list_command(format_type: str) -> None:
         )
 
 
+def _saved_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, indent=2, ensure_ascii=False)
+
+
 def _display_agent_artifact(agent: dict[str, Any]) -> None:
-    """Display a single agent's artifact result."""
-    agent_name = agent.get("name", "Unknown")
-    status = agent.get("status", "unknown")
-    click.echo(f"  {agent_name}: {status}")
-
-    if status == "completed" and "result" in agent:
-        result_text = agent["result"]
-        preview = result_text[:100] + ("..." if len(result_text) > 100 else "")
-        click.echo(f"    → {preview}")
-    elif status == "failed" and "error" in agent:
-        click.echo(f"    → Error: {agent['error']}")
+    """Display a single agent's status, and its whole error and result."""
+    click.echo(f"  {agent['name']}: {agent['status']}")
+    if "error" in agent:
+        click.echo(f"    Error: {_saved_text(agent['error'])}")
+    if agent.get("result") is not None:
+        click.echo(f"    {_saved_text(agent['result'])}")
 
 
-def _display_artifact_text_format(ensemble_name: str, results: dict[str, Any]) -> None:
-    """Display artifact results in text format."""
-    click.echo(f"Ensemble: {results.get('ensemble_name', ensemble_name)}")
+def _display_artifact_text_format(run: dict[str, Any]) -> None:
+    """Display one run in text format."""
+    click.echo(f"Ensemble: {run['artifact_id'].rsplit('/', 1)[0]}")
+    click.echo(f"Run: {run['artifact_id']}")
 
-    if "timestamp" in results:
-        click.echo(f"Executed: {results['timestamp']}")
+    if run["timestamp"]:
+        started = datetime.datetime.fromisoformat(run["timestamp"])
+        click.echo(f"Executed: {started:%Y-%m-%d %H:%M:%S %z}".rstrip())
 
-    if "total_duration_ms" in results:
-        duration_s = results["total_duration_ms"] / 1000
-        click.echo(f"Duration: {duration_s:.1f}s")
+    if run.get("status"):
+        click.echo(f"Status: {run['status']}")
 
-    if "agents" in results and results["agents"]:
+    if run["duration"] is not None:
+        click.echo(f"Duration: {run['duration']}")
+
+    if run["agents"]:
         click.echo("\nAgent Results:")
-        for agent in results["agents"]:
+        for agent in run["agents"]:
             _display_agent_artifact(agent)
 
 
 def artifacts_show_command(
     ensemble_name: str, format_type: str, execution_timestamp: str | None
 ) -> None:
-    """Show latest results for an ensemble."""
-    from llm_orc.core.config.config_manager import ConfigurationManager
-    from llm_orc.core.config.state import ARTIFACTS_DIRNAME, resolve_state_dir
-    from llm_orc.core.execution.artifact_manager import ArtifactManager
+    """Show one run: a run's id, the run named by ``--execution``, or else the
+    ensemble's newest."""
+    from llm_orc.cli_modules.utils.service_utils import ask, looking_service
 
-    local = ConfigurationManager(provision=False).local_config_dir
-    manager = ArtifactManager(
-        artifacts_dir=resolve_state_dir(local) / ARTIFACTS_DIRNAME
-    )
-
-    if execution_timestamp:
-        results = manager.get_execution_results(ensemble_name, execution_timestamp)
-    else:
-        results = manager.get_latest_results(ensemble_name)
-
-    if not results:
-        click.echo(f"No artifacts found for ensemble '{ensemble_name}'", err=True)
-        raise SystemExit(1)
+    run = ask(looking_service().show_artifact(ensemble_name, execution_timestamp))
 
     if format_type == "json":
-        _format_json_output(results)
+        _format_json_output(run)
         return
 
-    _display_artifact_text_format(ensemble_name, results)
+    _display_artifact_text_format(run)

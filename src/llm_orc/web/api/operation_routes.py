@@ -47,7 +47,7 @@ def add_operation_routes(
         operation = by_name[route.operation]
         in_path = list(compile_path(route.path)[2])
         offered = _offered(operation, route, in_path)
-        takes_body = route.method in _METHODS_WITH_A_BODY
+        takes_body = route.method in _METHODS_WITH_A_BODY and bool(offered)
         parameters = [parameter(n, operation.input.model_fields[n]) for n in in_path]
         if takes_body:
             parameters.append(_body(operation, offered))

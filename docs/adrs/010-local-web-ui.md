@@ -152,6 +152,8 @@ llm-orc web --host 0.0.0.0  # WARNING: exposes to network
 
 The REST API maps directly to MCP tools from ADR-009, enabling consistent behavior across interfaces.
 
+2026-12-25: under `/api/artifacts`, `{ensemble}` is an ensemble's name with its folders and `{ensemble}/{id}` is a run's id (that name, a slash, and the run's timestamp).
+
 ```yaml
 # Ensembles (CRUD)
 GET    /api/ensembles                    # list_ensembles tool

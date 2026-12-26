@@ -52,8 +52,8 @@ Feature: Local Web UI for Ensemble Management
 
   @api @artifacts
   Scenario: Get individual artifact detail via REST API
-    Given an artifact "code-review/2025-01-15-120000" exists
-    When I send GET to "/api/artifacts/code-review/2025-01-15-120000"
+    Given an artifact "code-review/20250115-120000-000" exists
+    When I send GET to "/api/artifacts/code-review/20250115-120000-000"
     Then the response should include agent results and synthesis output
 
   # WebSocket streaming

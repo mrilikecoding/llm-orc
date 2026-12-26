@@ -71,20 +71,26 @@ export interface Artifact {
   latest_execution: string
 }
 
-export interface ArtifactDetail {
-  ensemble_name: string
-  timestamp: string
+export interface ArtifactRun {
+  id: string
+  artifact_id: string
+  timestamp: string | null
   status: string
-  total_duration_ms: number
+}
+
+export interface ArtifactDetail {
+  artifact_id: string
+  timestamp: string | null
+  status?: string
+  duration: string | number | null
   agents: {
     name: string
-    status: string
-    result?: string
-    error?: string
-    duration_ms?: number
+    status: string | null
+    result?: unknown
+    error?: unknown
   }[]
-  deliverable?: string
-  synthesis?: string
+  deliverable?: unknown
+  synthesis?: unknown
 }
 
 export interface ExecutionResult {
@@ -109,6 +115,16 @@ export interface RunnableStatus {
   agents: AgentRunnableStatus[]
 }
 
+export class ApiError extends Error {
+  /** What the server said was wrong, when it said. */
+  reason?: string
+
+  constructor(message: string, reason?: string) {
+    super(message)
+    this.reason = reason
+  }
+}
+
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     headers: {
@@ -118,7 +134,8 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     ...options,
   })
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    const body = await response.json().catch(() => null)
+    throw new ApiError(`HTTP ${response.status}: ${response.statusText}`, body?.error)
   }
   return response.json()
 }
@@ -169,9 +186,10 @@ export const api = {
   },
   artifacts: {
     list: () => fetchJson<Artifact[]>(`${BASE_URL}/artifacts`),
-    getForEnsemble: (ensemble: string) =>
-      fetchJson<ArtifactDetail[]>(`${BASE_URL}/artifacts/${ensemble}`),
-    get: (ensemble: string, id: string) =>
-      fetchJson<ArtifactDetail>(`${BASE_URL}/artifacts/${ensemble}/${id}`),
+    // names and ids hold slashes, so each is sent as one encoded segment
+    runs: (ensemble: string) =>
+      fetchJson<ArtifactRun[]>(`${BASE_URL}/artifacts/${encodeURIComponent(ensemble)}`),
+    get: (artifactId: string) =>
+      fetchJson<ArtifactDetail>(`${BASE_URL}/artifacts/${encodeURIComponent(artifactId)}`),
   },
 }

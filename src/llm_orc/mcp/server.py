@@ -15,6 +15,7 @@ from contextlib import aclosing
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
+from urllib.parse import unquote
 
 from mcp.server.fastmcp import Context
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
@@ -26,6 +27,7 @@ from llm_orc.core.config.ensemble_config import EnsembleLoader
 from llm_orc.core.config.remotes import RemoteError
 from llm_orc.core.execution.artifact_manager import ArtifactManager
 from llm_orc.mcp.operation_tools import OperationMCP
+from llm_orc.services.artifact_operations import ARTIFACT_OPERATIONS
 from llm_orc.services.closure_shipper import LeftOut
 from llm_orc.services.handlers.run_preparation import INVALID_REQUEST, RunRefusedError
 from llm_orc.services.handlers.scope import Scope
@@ -183,10 +185,6 @@ class MCPServer:
         return self._service._script_handler
 
     @property
-    def _artifact_handler(self) -> Any:
-        return self._service._artifact_handler
-
-    @property
     def _provider_handler(self) -> Any:
         return self._service._provider_handler
 
@@ -243,19 +241,21 @@ class MCPServer:
         @self._mcp.resource("llm-orc://artifacts/{ensemble}")
         async def get_artifacts(ensemble: str) -> str:
             """List execution artifacts for an ensemble."""
-            result = await self._service.read_artifacts(ensemble)
+            result = await self._service.read_artifacts(unquote(ensemble))
             return json.dumps(result, indent=2)
 
         @self._mcp.resource("llm-orc://metrics/{ensemble}")
         async def get_metrics(ensemble: str) -> str:
             """Get aggregated metrics for an ensemble."""
-            result = await self._service.read_metrics(ensemble)
+            result = await self._service.read_metrics(unquote(ensemble))
             return json.dumps(result, indent=2)
 
         @self._mcp.resource("llm-orc://artifact/{ensemble}/{artifact_id}")
         async def get_artifact(ensemble: str, artifact_id: str) -> str:
             """Get individual artifact details."""
-            result = await self._service.read_artifact(ensemble, artifact_id)
+            result = await self._service.read_artifact(
+                unquote(ensemble), unquote(artifact_id)
+            )
             return json.dumps(result, indent=2)
 
     def _setup_tools(self) -> None:
@@ -408,25 +408,12 @@ class MCPServer:
             )
             return result
 
-        @self._mcp.tool()
-        async def analyze_execution(artifact_id: str) -> dict[str, Any]:
-            """Analyze execution artifact.
-
-            Args:
-                artifact_id: ID of the artifact (format: ensemble_name/artifact_id)
-            """
-            result = await self._service.analyze_execution(
-                {
-                    "artifact_id": artifact_id,
-                }
-            )
-            return result
-
     def _setup_crud_tools(self) -> None:
         """Register Phase 2 CRUD tools."""
         self._setup_ensemble_crud_tools()
-        self._setup_profile_tools()
-        self._setup_artifact_tools()
+        self._setup_operation_tools()
+        self._setup_script_tools()
+        self._setup_library_extra_tools()
 
     def _setup_ensemble_crud_tools(self) -> None:
         """Register ensemble CRUD tools."""
@@ -535,53 +522,10 @@ class MCPServer:
             )
             return result
 
-    def _setup_profile_tools(self) -> None:
-        """Register profile CRUD tools."""
-        for operation in PROFILE_OPERATIONS:
+    def _setup_operation_tools(self) -> None:
+        """Register the tools built from the operation tables."""
+        for operation in (*PROFILE_OPERATIONS, *ARTIFACT_OPERATIONS):
             self._mcp.add_operation(operation, lambda: self._service)
-
-    def _setup_artifact_tools(self) -> None:
-        """Register artifact management tools."""
-
-        @self._mcp.tool()
-        async def delete_artifact(
-            artifact_id: str, confirm: bool = False
-        ) -> dict[str, Any]:
-            """Delete an execution artifact.
-
-            Args:
-                artifact_id: Artifact ID (format: ensemble/timestamp)
-                confirm: Must be True to actually delete
-            """
-            result = await self._service.delete_artifact(
-                {"artifact_id": artifact_id, "confirm": confirm}
-            )
-            return result
-
-        @self._mcp.tool()
-        async def cleanup_artifacts(
-            ensemble_name: str | None = None,
-            older_than_days: int = 30,
-            dry_run: bool = True,
-        ) -> dict[str, Any]:
-            """Cleanup old artifacts.
-
-            Args:
-                ensemble_name: Optional ensemble to cleanup (all if not specified)
-                older_than_days: Delete artifacts older than this
-                dry_run: If True, preview without deleting
-            """
-            result = await self._service.cleanup_artifacts(
-                {
-                    "ensemble_name": ensemble_name,
-                    "older_than_days": older_than_days,
-                    "dry_run": dry_run,
-                }
-            )
-            return result
-
-        self._setup_script_tools()
-        self._setup_library_extra_tools()
 
     def _setup_script_tools(self) -> None:
         """Register script management tools."""
@@ -981,7 +925,6 @@ class MCPServer:
             "invoke": svc.invoke,
             "validate_ensemble": svc.validate_ensemble,
             "update_ensemble": svc.update_ensemble,
-            "analyze_execution": svc.analyze_execution,
             # Ensemble CRUD
             "list_ensembles": self._list_ensembles_tool,
             "create_ensemble": svc.create_ensemble,
@@ -990,11 +933,11 @@ class MCPServer:
             "list_scripts": svc.list_scripts,
             "library_browse": svc.library_browse,
             "library_copy": svc.library_copy,
-            # Profile CRUD
-            **{op.name: partial(op.handler, svc) for op in PROFILE_OPERATIONS},
-            # Artifact management
-            "delete_artifact": svc.delete_artifact,
-            "cleanup_artifacts": svc.cleanup_artifacts,
+            # Profiles and saved runs
+            **{
+                op.name: partial(op.handler, svc)
+                for op in (*PROFILE_OPERATIONS, *ARTIFACT_OPERATIONS)
+            },
             # Script management
             "get_script": svc.get_script,
             "test_script": svc.test_script,

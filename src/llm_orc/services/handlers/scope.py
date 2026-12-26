@@ -8,6 +8,8 @@ survives upgrades (#196).
 
 from __future__ import annotations
 
+import os
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -19,7 +21,7 @@ SCOPES: tuple[str, ...] = ("project", "global")
 
 
 class NotFoundInScopeError(ValueError):
-    """No file of that name exists in any layer. A ``ValueError`` so callers
+    """Nothing of the name a caller gave exists. A ``ValueError`` so callers
     that catch the base type keep working; REST maps it to 404."""
 
 
@@ -82,38 +84,33 @@ def check_write_target(*, path: Path, scope_dir: Path, scope: str, label: str) -
         )
 
 
-def resolve_names_in_dir(base_dir: Path, *names: str, label: str) -> Path:
-    """``base_dir / names``, where every name is a relative path with no
-    ``..``, ``.`` or empty segment and the parent stays inside ``base_dir``
-    once symlinks are resolved.
+def resolve_unlinked(base_dir: Path, name: str, *, label: str) -> Path:
+    """``base_dir / name``, for a relative path with no ``..``, ``.`` or empty
+    segment that goes through no link below ``base_dir``.
 
-    For a directory addressed by ids (an artifact is ``<ensemble>/<id>``):
-    a name that climbs, or resolves to ``base_dir`` itself, would make a
-    delete or a listing act on something other than what the id names.
-    The error names no absolute path.
+    For a directory addressed by a caller: a name that climbs, or a link,
+    would make a delete or a listing act on something other than what the
+    name says. The error names no absolute path.
     """
-    for name in names:
+    try:
+        check_relative(name, label)
+    except ValueError as e:
+        raise ValueError(f"{label} name is not allowed: {e}") from e
+    path = base_dir
+    for segment in name.split("/"):
+        path = path / segment
         try:
-            check_relative(name, label)
-        except ValueError as e:
-            raise ValueError(f"{label} name is not allowed: {e}") from e
-    target = base_dir.joinpath(*names)
-    if not target.parent.resolve().is_relative_to(base_dir.resolve()):
-        raise ValueError(
-            f"{label} name is not allowed: it resolves outside its directory"
-        )
-    return target
-
-
-def refuse_link(path: Path, label: str) -> None:
-    """Refuse ``path`` when it is a symlink.
-
-    ``resolve_names_in_dir`` checks the parent only, so a leaf that links
-    to a directory elsewhere passes it. Removing or listing a directory
-    tree through such a link would act on the target.
-    """
-    if path.is_symlink():
-        raise ValueError(f"{label} name is not allowed: it is a link")
+            mode = os.lstat(path).st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            break
+        except OSError as e:
+            raise ValueError(
+                f"{label} name is not allowed: the file system cannot take it "
+                f"({e.strerror})"
+            ) from e
+        if stat.S_ISLNK(mode):
+            raise ValueError(f"{label} name is not allowed: it is a link")
+    return base_dir / name
 
 
 def find_in_scope(

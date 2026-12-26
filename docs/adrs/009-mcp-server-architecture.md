@@ -442,6 +442,8 @@ tools:
 
 ### Artifact Management
 
+2026-12-25: an `artifact_id` is a run's id (its ensemble's name with its folders, a slash, and the run's timestamp), and `list_artifacts`, `list_artifact_runs` and `read_artifact` are tools too.
+
 ```yaml
 tools:
   - name: delete_artifact

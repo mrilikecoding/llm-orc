@@ -2693,7 +2693,7 @@ class TestEnsembleExecutor:
 
         RED Phase: This test should fail until validation integration is implemented.
         """
-        from unittest.mock import AsyncMock, Mock, patch
+        from unittest.mock import AsyncMock, patch
 
         from llm_orc.core.validation import ValidationResult
 
@@ -2727,9 +2727,9 @@ class TestEnsembleExecutor:
         executor = mock_ensemble_executor
 
         # Mock validation evaluator
-        mock_validation_result = Mock(spec=ValidationResult)
-        mock_validation_result.passed = True
-        mock_validation_result.ensemble_name = "validation_test"
+        validation = ValidationResult(
+            ensemble_name="validation_test", passed=True, results={}
+        )
 
         with (
             patch.object(
@@ -2749,7 +2749,7 @@ class TestEnsembleExecutor:
         ):
             mock_load_role.return_value = role
             mock_load_model.return_value = mock_model
-            mock_run_validation.return_value = mock_validation_result
+            mock_run_validation.return_value = validation
 
             # Execute ensemble
             result = await executor.execute(config, input_data="Test validation")
@@ -2762,8 +2762,8 @@ class TestEnsembleExecutor:
 
         # Verify validation was executed
         validation_result = result["validation_result"]
-        assert validation_result.passed is True
-        assert validation_result.ensemble_name == "validation_test"
+        assert validation_result["passed"] is True
+        assert validation_result["ensemble_name"] == "validation_test"
 
     @pytest.mark.asyncio
     async def test_execute_without_validation_config(

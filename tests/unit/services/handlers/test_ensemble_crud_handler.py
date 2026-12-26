@@ -1,4 +1,4 @@
-"""Unit tests for EnsembleCrudHandler covering lines 134-167, 182-197, 250, 266."""
+"""Unit tests for EnsembleCrudHandler."""
 
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ _AGENT_X: dict[str, Any] = {"name": "agent-x", "model_profile": "p"}
 def _make_handler(
     ensemble_dirs: list[str] | None = None,
     find_ensemble_return: Any = None,
-    read_artifact_return: dict[str, Any] | None = None,
     local_config_dir: Path | None = None,
 ) -> EnsembleCrudHandler:
     config_manager = MagicMock()
@@ -36,14 +35,10 @@ def _make_handler(
 
     ensemble_loader = MagicMock()
 
-    async def _read_artifact(ensemble_name: str, aid: str) -> dict[str, Any]:
-        return read_artifact_return or {}
-
     return EnsembleCrudHandler(
         config_manager=config_manager,
         ensemble_loader=ensemble_loader,
         find_ensemble_fn=lambda name: find_ensemble_return,
-        read_artifact_fn=_read_artifact,
     )
 
 
@@ -339,91 +334,6 @@ class TestUpdateEnsemble:
         assert not backup_file.exists()
 
 
-class TestAnalyzeExecution:
-    """Tests for analyze_execution (lines 182-197)."""
-
-    async def test_raises_when_artifact_id_missing(self) -> None:
-        """analyze_execution raises ValueError when artifact_id is absent."""
-        handler = _make_handler()
-
-        with pytest.raises(ValueError, match="artifact_id is required"):
-            await handler.analyze_execution({})
-
-    async def test_raises_for_invalid_artifact_id_format(self) -> None:
-        """analyze_execution raises ValueError for IDs without exactly one slash."""
-        handler = _make_handler()
-
-        with pytest.raises(ValueError, match="Invalid artifact_id format"):
-            await handler.analyze_execution({"artifact_id": "no-slash-here"})
-
-    async def test_raises_for_too_many_slashes(self) -> None:
-        """analyze_execution raises ValueError when ID has more than two parts."""
-        handler = _make_handler()
-
-        with pytest.raises(ValueError, match="Invalid artifact_id format"):
-            await handler.analyze_execution({"artifact_id": "a/b/c"})
-
-    async def test_returns_analysis_for_all_success(self) -> None:
-        """analyze_execution counts successful agents correctly."""
-        artifact: dict[str, Any] = {
-            "results": {
-                "agent-a": {"status": "success"},
-                "agent-b": {"status": "success"},
-            },
-            "cost": 0.05,
-            "duration": 10,
-        }
-        handler = _make_handler(read_artifact_return=artifact)
-
-        result = await handler.analyze_execution({"artifact_id": "my-ensemble/abc123"})
-
-        assert result["analysis"]["total_agents"] == 2
-        assert result["analysis"]["successful_agents"] == 2
-        assert result["analysis"]["failed_agents"] == 0
-        assert result["metrics"]["agent_success_rate"] == 1.0
-        assert result["metrics"]["cost"] == 0.05
-        assert result["metrics"]["duration"] == 10
-
-    async def test_returns_analysis_with_mixed_results(self) -> None:
-        """analyze_execution reports failed agents when status != success."""
-        artifact: dict[str, Any] = {
-            "results": {
-                "agent-a": {"status": "success"},
-                "agent-b": {"status": "error"},
-                "agent-c": {"status": "error"},
-            },
-        }
-        handler = _make_handler(read_artifact_return=artifact)
-
-        result = await handler.analyze_execution({"artifact_id": "ens/run1"})
-
-        assert result["analysis"]["total_agents"] == 3
-        assert result["analysis"]["successful_agents"] == 1
-        assert result["analysis"]["failed_agents"] == 2
-        assert result["metrics"]["agent_success_rate"] == pytest.approx(1 / 3)
-
-    async def test_returns_zero_rate_for_empty_results(self) -> None:
-        """analyze_execution returns 0.0 success rate when results dict is empty."""
-        handler = _make_handler(read_artifact_return={"results": {}})
-
-        result = await handler.analyze_execution({"artifact_id": "ens/run1"})
-
-        assert result["analysis"]["total_agents"] == 0
-        assert result["metrics"]["agent_success_rate"] == 0.0
-
-    async def test_defaults_cost_and_duration_to_zero(self) -> None:
-        """Returns 0 for cost/duration when absent."""
-        artifact: dict[str, Any] = {
-            "results": {"agent-a": {"status": "success"}},
-        }
-        handler = _make_handler(read_artifact_return=artifact)
-
-        result = await handler.analyze_execution({"artifact_id": "ens/run1"})
-
-        assert result["metrics"]["cost"] == 0
-        assert result["metrics"]["duration"] == 0
-
-
 class TestCopyFromTemplate:
     """Tests for _copy_from_template (lines 250, 266)."""
 
@@ -586,7 +496,6 @@ def _real_handler(project: Path) -> EnsembleCrudHandler:
         config_manager=config_manager,
         ensemble_loader=MagicMock(),
         find_ensemble_fn=lambda name: None,
-        read_artifact_fn=_read_artifact,
     )
 
 
