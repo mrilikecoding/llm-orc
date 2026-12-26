@@ -111,12 +111,7 @@ class ScriptHandler:
         self._config_manager = ctx.config_manager
 
     def _get_scripts_dir(self) -> Path:
-        """The project's scripts folder, where scripts are created and deleted.
-
-        A configuration manager's ``local_config_dir`` decides when there is
-        one: it is found walking up from cwd, so a project subdirectory gets
-        the same folder. Else ``project_path``, else cwd.
-        """
+        """The project's scripts folder, where scripts are created and deleted."""
         if self._config_manager is not None:
             local_config_dir = self._config_manager.local_config_dir
             if local_config_dir is not None:

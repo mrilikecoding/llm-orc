@@ -1381,11 +1381,8 @@ class TestAResolveFailureIsAlsoUndigestable:
     def test_a_bare_name_that_is_a_file_is_cacheable_by_digest(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """#177 instrument 2. Once the resolver and ``ScriptAgent`` agree
-        on a bare CWD-file reference, its identity is a digest of the
-        file's bytes rather than a refusal — the #163 fail-closed patch
-        that named this exact shape and refused it can come out, and an
-        UNCHANGED script now genuinely hits."""
+        """A bare name that is a file is identified by a digest of the file's
+        bytes, so an unchanged script hits."""
         monkeypatch.chdir(tmp_path)
         script = tmp_path / "probe"
         script.write_text('#!/bin/bash\necho \'{"v": "one"}\'\n')

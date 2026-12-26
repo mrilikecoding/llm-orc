@@ -1314,9 +1314,9 @@ class TestOnePredicateFileVsInline:
     async def test_a_bare_dot_ts_cwd_file_executes_as_a_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Instrument 4, at the execution layer: a bare name outside
-        ``SCRIPT_EXTENSIONS`` (``.ts``, the issue's own example) that
-        names a CWD file must still run as a file, not inline content."""
+        """``.ts`` is not in ``SCRIPT_EXTENSIONS``, so ``probe.ts`` is a bare
+        name: it runs as a file because the project's folder, here the
+        current one, holds it."""
         monkeypatch.chdir(tmp_path)
         script = tmp_path / "probe.ts"
         script.write_text("#!/bin/bash\necho '{\"v\": 1}'\n")
