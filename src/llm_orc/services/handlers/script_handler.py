@@ -1,5 +1,6 @@
 """Script management handler for MCP server."""
 
+import os
 import posixpath
 import subprocess
 from pathlib import Path
@@ -161,6 +162,14 @@ class ScriptHandler:
         or a change of project."""
         return ScriptResolver(project_dir=self._project_path)
 
+    def _not_found(self, name: str) -> NotFoundInScopeError:
+        """What every door says of a name that finds nothing. The home folder
+        can silently be the project, so it says where the search started."""
+        message = f"Script not found: {name}"
+        if not os.path.isabs(name):
+            message += f" (searched from {self._resolver().base_dir()})"
+        return NotFoundInScopeError(message)
+
     async def list_scripts(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """The scripts a caller may open, under the names a run takes."""
         category = (arguments.get("category") or "").rstrip("/")
@@ -185,9 +194,7 @@ class ScriptHandler:
         try:
             path, scope = resolver.locate(name)
         except ScriptNotFoundError as e:
-            raise NotFoundInScopeError(
-                f"Script not found: {name} (searched from {resolver.base_dir()})"
-            ) from e
+            raise self._not_found(name) from e
         except OSError as e:
             raise ValueError(
                 "Script name is not allowed: the file system cannot take it "
@@ -257,7 +264,10 @@ class ScriptHandler:
         """Run any script a run would start for ``name``, an absolute path or
         one outside the scripts folders included."""
         resolver = self._resolver()
-        path, is_file = resolver.resolve_and_classify(name)
+        try:
+            path, is_file = resolver.resolve_and_classify(name)
+        except ScriptNotFoundError as e:
+            raise self._not_found(name) from e
         if not is_file:
             raise ValueError(
                 f"'{name}' is not a file under {resolver.base_dir()}; a run "
@@ -352,18 +362,21 @@ class ScriptHandler:
             raise ValueError("Confirmation required to delete script")
 
         scope = parse_scope(arguments)
-        script_file = find_in_scope(
-            name=name,
-            filename=name,
-            scope=scope,
-            scope_dir=self._dir_for_scope(scope),
-            search_dirs=[d for _s, d in self._scope_dirs()],
-            classify=self._tier_of,
-            label="Script",
-        )
+        try:
+            script_file = find_in_scope(
+                name=name,
+                filename=name,
+                scope=scope,
+                scope_dir=self._dir_for_scope(scope),
+                search_dirs=[d for _s, d in self._scope_dirs()],
+                classify=self._tier_of,
+                label="Script",
+            )
+        except NotFoundInScopeError as e:
+            raise self._not_found(name) from e
         _check_name(name)
         if not script_file.is_file():
-            raise NotFoundInScopeError(f"Script not found: {name}")
+            raise self._not_found(name)
         script_file.unlink()
 
         return {"deleted": True, "name": name}
