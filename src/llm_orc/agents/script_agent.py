@@ -327,12 +327,7 @@ class ScriptAgent:
         self._env_manager = ScriptEnvironmentManager(self.environment, self.parameters)
 
     def _resolve_and_classify(self, script_ref: str) -> tuple[str, bool]:
-        """The file or inline text ``script_ref`` stands for, and which it is.
-
-        Both come from one call, so a file that vanishes is never run as
-        inline text. A file is a full path, so an interpreter does not search
-        ``PATH`` for its name: a vanished file fails.
-        """
+        """The file or inline text ``script_ref`` stands for, and which it is."""
         return self._script_resolver.resolve_and_classify(script_ref)
 
     async def execute(
