@@ -333,8 +333,6 @@ def init(project_name: str | None) -> None:
       llm-orc init --project-name my-ensemble-project
 
     Ready! After init, try:
-      llm-orc scripts test primitives/file-ops/read_file.py
-                                    # Try a script
       llm-orc list-ensembles        # See example ensembles
     """
     init_local_config(project_name)

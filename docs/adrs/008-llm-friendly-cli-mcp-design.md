@@ -7,6 +7,8 @@
 
 2026-12-25: `LLM_ORC_LIBRARY_SOURCE` has no effect on where the library is found; [Library Source Configuration](../cli-reference.md#library-source-configuration) says how it is found.
 
+2026-12-26: `llm-orc scripts list` and `scripts show` are gone; `llm-orc scripts test` stays, and the script list is on the web page, REST and `list_scripts`.
+
 ## BDD Mapping Hints
 
 This ADR defines design principles for CLI and MCP interfaces optimized for consumption by LLMs, enabling effective AI-driven development workflows.

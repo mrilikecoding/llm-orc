@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Removed
+- `llm-orc scripts list` and `scripts show`. The web page, `GET
+  /api/scripts` and `list_scripts` list scripts.
+- `category` as a separate argument of the script tools and in the
+  `/api/scripts` paths. They take one `name`, what an ensemble writes in
+  `script:`, with its folders and its ending, such as `cat/who.py`.
+- A script beside you in a folder with no `.llm-orc` of its own, below
+  one that has it, is no longer found by its name: names start at the
+  project's folder. With a `~/.llm-orc` that covers every folder under
+  home without a project of its own.
+- `scripts test` no longer sets `SCRIPT_PARAMS` or prints the time taken.
 - `llm-orc artifacts show` no longer opens a name that leads out of the
   artifacts folder, starts with `./` or goes through a link, and `list`
   no longer shows linked folders or run folders with no record.
@@ -21,6 +31,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   set `LLM_ORC_LIBRARY_PATH`. `requests` is no longer a direct dependency.
 
 ### Changed
+- A run finds the project's scripts from a subfolder. A bare name that
+  matches a file at the project's top is that file from every subfolder.
+- `scripts test` prints the file it found, then the script's output, and
+  sends what a run sends an ensemble's first agent. It takes `--input`,
+  else what `invoke` takes with none given, so piped text arrives inside
+  that JSON.
+- A script test over the web page, REST and `test_script` sends the same,
+  takes `parameters`, adds `path` to its answer, and may run as long as a
+  run's script may (`performance.execution.default_timeout`) instead of 30
+  seconds.
+- The script list holds scripts in deeper folders and other languages, the
+  primitives, the library's and the packaged scripts, one row a name, with
+  `scope` of `project`, `global`, `library` or `packaged`. `category`
+  filters over REST too.
+- `create_script` refuses a name that does not end in `.py`.
+- A missing script is 404 over REST and a refused name 400, instead of
+  500. The script tools and routes refuse an argument they do not declare.
+- The web page shows a script's source and what its test printed, and
+  takes parameters.
 - A run's id is its ensemble's name with its folders, a slash, and the
   run's timestamp. `llm-orc artifacts list`, `GET /api/artifacts` and the
   tools give names with folders (`grp/nested`, not `nested`), and those

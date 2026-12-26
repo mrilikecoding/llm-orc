@@ -257,15 +257,12 @@ def test_primitive_execution():
 ### Using `llm-orc scripts test`
 
 ```bash
-# Test a single primitive
-llm-orc scripts test primitives/user-interaction/get_user_input.py
-
-# Test all primitives in a category
-llm-orc scripts test --category user-interaction
-
-# Run comprehensive primitive test suite
-llm-orc scripts test --all
+# Test a script on the file and input a run would use
+echo "hello" > example.txt
+llm-orc scripts test primitives/file-ops/read_file.py --parameters '{"path": "example.txt"}'
 ```
+
+The command takes one script's name, as an ensemble writes it in `script:`, and `--input` and `--parameters`. See [Script Management](cli-reference.md#script-management).
 
 ## Integration with Ensembles
 

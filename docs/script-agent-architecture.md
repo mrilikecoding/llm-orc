@@ -170,8 +170,7 @@ sequenceDiagram
     participant Context as AgentContext
 
     Executor->>Resolver: resolve_script_path("primitives/read_file.py")
-    Resolver->>Resolver: Check .llm-orc/scripts/primitives/
-    Resolver->>Resolver: Check llm-orchestra-library/primitives/
+    Resolver->>Resolver: Search the folders under Search Path Priority
     Resolver-->>Executor: /path/to/read_file.py
 
     Executor->>Agent: execute(input_data, context)
@@ -325,44 +324,16 @@ the listed files with the script. Rules and examples:
 
 ### Search Path Priority
 
-ScriptResolver finds scripts in this order:
+A name starts from the project's folder, the nearest one upwards that holds `.llm-orc` (the current directory with no project). ScriptResolver looks in this order, and takes the first file:
 
-1. **Relative paths from project root** - `.llm-orc/scripts/`
-2. **Library primitives** - `llm-orchestra-library/primitives/`
-3. **Absolute paths** - `/usr/local/bin/script.py`
-4. **Inline content** - Backward compatibility (deprecated)
+1. A run's own shipped scripts
+2. `.llm-orc/scripts/`, `.llm-orc/`, then the project's folder
+3. The installed package, for `primitives/...`
+4. `llm-orchestra-library/` in the project's folder
+5. The global `scripts/`
+6. The scripts packaged with llm-orc
 
-```mermaid
-graph TD
-    START[Script Reference: primitives/read_file.py]
-
-    CHECK1{Exists in<br/>.llm-orc/scripts/?}
-    CHECK2{Exists in<br/>library/primitives/?}
-    CHECK3{Absolute path<br/>exists?}
-    CHECK4{Inline content?}
-
-    FOUND1[Use local project script]
-    FOUND2[Use library primitive]
-    FOUND3[Use absolute path]
-    FOUND4[Use inline content]
-    ERROR[ScriptNotFoundError]
-
-    START --> CHECK1
-    CHECK1 -->|Yes| FOUND1
-    CHECK1 -->|No| CHECK2
-    CHECK2 -->|Yes| FOUND2
-    CHECK2 -->|No| CHECK3
-    CHECK3 -->|Yes| FOUND3
-    CHECK3 -->|No| CHECK4
-    CHECK4 -->|Yes| FOUND4
-    CHECK4 -->|No| ERROR
-
-    style FOUND1 fill:#90EE90
-    style FOUND2 fill:#90EE90
-    style FOUND3 fill:#90EE90
-    style FOUND4 fill:#FFE4B5
-    style ERROR fill:#FFB6C6
-```
+An absolute path is used as it is. A name with no slash and no script ending is a file in the project's folder, else text run in a shell.
 
 ### Example Resolution
 
@@ -371,7 +342,7 @@ agents:
   # Resolved from library
   - name: reader
     script: primitives/file-ops/read_file.py
-    # → llm-orchestra-library/primitives/file-ops/read_file.py
+    # → primitives/file_ops/read_file.py in the installed llm_orc package
 
   # Resolved from local project
   - name: custom-processor

@@ -150,23 +150,19 @@ llm-orc config reset-local --reset-ensembles --no-backup   # Reset including ens
 
 ### Script Management
 
-LLM Orchestra includes powerful script agent integration for executing custom scripts alongside LLM agents:
+A script's name is what an ensemble writes in `script:`, with its folders and its ending, such as `cat/who.py`. A run, `scripts test`, the web page, REST and the script tools find the same file for it.
 
 ```bash
-# List available scripts in your project
-llm-orc scripts list
-
-# Show detailed information about a script
-llm-orc scripts show file_operations/read_file.py
-
-# Test a script with parameters
-llm-orc scripts test file_operations/read_file.py --parameters '{"filepath": "example.txt"}'
-
-# Scripts are discovered from .llm-orc/scripts/ directories
-# Results are automatically saved to .llm-orc/artifacts/ with timestamps
+# Test a script: prints the file it found, then what the script wrote
+echo "hello" > example.txt
+llm-orc scripts test primitives/file-ops/read_file.py --parameters '{"path": "example.txt"}'
 ```
 
-Script agents use JSON I/O for seamless integration with LLM agents, enabling powerful hybrid workflows where scripts provide data and context for LLM analysis.
+`scripts test` starts the script as a run starts an ensemble's first agent: the same JSON on stdin, the same `INPUT_DATA`, `INPUT_TEXT` and `AGENT_PARAMETERS`, the same time limit. The input is `--input`, else what `invoke` takes with none given (piped text, else its stock sentence). A script that fails exits 1. It takes any name a run takes, an absolute path included. Interactive scripts are not prompted for.
+
+A name starts from the project's folder, the nearest one upwards that holds `.llm-orc` (the current directory with no project), so a subfolder finds the same files. The script still runs in the current directory. The folders searched, first first: a run's own shipped scripts, `.llm-orc/scripts/`, `.llm-orc/`, the project's folder, the installed package (for `primitives/...`), `llm-orchestra-library/` in the project's folder, the global `scripts/`, and the scripts packaged with llm-orc. A name with no slash and no script ending is a file in the project's folder, else text run in a shell.
+
+The web page, `GET /api/scripts` and the script tools list and open the files in the scripts folders: `.llm-orc/scripts/`, the global `scripts/`, the library's `scripts/`, and what ships with llm-orc. Each row's `scope` says which (`project`, `global`, `library`, `packaged`). They refuse a name that climbs (`..`), an absolute path, a leading `__`, and a file a run finds elsewhere.
 
 ### Saved Runs
 
@@ -262,13 +258,15 @@ The four profile tools refuse an argument they do not declare, or one in the wro
 **Script Management**
 | Tool | Description |
 |------|-------------|
-| `list_scripts` | List primitive scripts by category |
-| `get_script` | Get script source and metadata |
-| `test_script` | Test script with sample input |
-| `create_script` | Create new primitive script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
-| `delete_script` | Delete script (requires confirmation) (`scope` selects which copy) |
+| `list_scripts` | The scripts in the scripts folders (`category`: only names starting with that folder) |
+| `get_script` | One script's file and source (`name`) |
+| `test_script` | Run one script as a run would (`name`, `input`, `parameters`) |
+| `create_script` | Create a Python script (`name` ending in `.py`, `template`; `scope`: `project` default, or `global` to write under `~/.config/llm-orc`) |
+| `delete_script` | Delete a script (`name`, requires `confirm: true`; `scope` selects which copy) |
 
-Reads merge project, library and global (for profiles, `list_profiles`, `/api/profiles`, `llm-orc://profiles` and runs leave the library out; `validate_ensemble` and promotion still read it), and the script tools read project and global only; writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
+A script's `name` is described under [Script Management](#script-management). These tools refuse an argument they do not declare. `GET /api/scripts`, `GET /api/scripts/{name}` and `POST /api/scripts/{name}/test` are built from the same table; send the name's slashes as `%2F` or as they are.
+
+Reads merge project, library and global (for profiles, `list_profiles`, `/api/profiles`, `llm-orc://profiles` and runs leave the library out; `validate_ensemble` and promotion still read it); writes go to exactly one scope. A name that exists only in another scope is an error naming where it lives.
 
 **Library Operations**
 | Tool | Description |
@@ -760,9 +758,9 @@ Preflight reports a listed file that is missing as `missing_script`, and
 
 ### Library Path Configuration
 
-Primitive scripts are resolvable at run time from the installed `llm_orc.primitives` package — a script agent referencing `primitives/...` resolves against the package regardless of `llm-orchestra-library/` or any environment variable (`ScriptResolver`'s "Priority 1.5: Installed package primitives"). But `llm-orc scripts list` does NOT enumerate them: it only scans `.llm-orc/scripts/primitives/` and `llm-orchestra-library/scripts/primitives/` (`PrimitiveRegistry.discover_primitives`), so a fresh `llm-orc init` with no environment variables set and neither directory populated reports "No scripts found." even though the built-in primitives are usable by script agents. `llm-orc init` does not copy anything from `llm-orchestra-library/`.
+Primitive scripts ship in the installed `llm_orc.primitives` package: a script agent naming `primitives/...` finds them there, and the script list shows them as `packaged`, with no library and no environment variable. `llm-orc init` does not copy anything from `llm-orchestra-library/`.
 
-Ensemble lookup (runs, `llm-orc list-ensembles`, and the MCP tools `list_ensembles`, `check_ensemble_runnable` and `validate_ensemble`) and promotion do not use the rule under [Library Source Configuration](#library-source-configuration). They use `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory with no project. So when the library tools read the copy next to llm-orc's own `src/`, or fall past an `LLM_ORC_LIBRARY_PATH` that is not a directory, these do not find its ensembles until you copy them. Runs look for library scripts only in an `llm-orchestra-library/` in the current directory or, after `set_project`, in the folder it was given (a `/v1` turn looks from the serving root instead): not in the project's root when you are in a folder below it, and not at `LLM_ORC_LIBRARY_PATH`. Runs do not read library model profiles.
+Ensemble lookup (runs, `llm-orc list-ensembles`, and the MCP tools `list_ensembles`, `check_ensemble_runnable` and `validate_ensemble`) and promotion do not use the rule under [Library Source Configuration](#library-source-configuration). They use `LLM_ORC_LIBRARY_PATH` when set, else `llm-orchestra-library/` in the project's root, or in the current directory with no project. So when the library tools read the copy next to llm-orc's own `src/`, or fall past an `LLM_ORC_LIBRARY_PATH` that is not a directory, these do not find its ensembles until you copy them. Runs look for library scripts only in an `llm-orchestra-library/` in the project's folder, or in the current directory with no project (a `/v1` turn looks from the serving root instead): not at `LLM_ORC_LIBRARY_PATH`. Runs do not read library model profiles.
 
 ```bash
 export LLM_ORC_LIBRARY_PATH="/path/to/your/custom-library"

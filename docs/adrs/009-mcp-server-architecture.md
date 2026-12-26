@@ -460,6 +460,8 @@ tools:
       dry_run: boolean (default: true)
 ```
 
+2026-12-26: the script tools' inputs are declared in the operation table (`services/script_operations.py`). They take one `name`, what an ensemble writes in `script:`, with its folders and its ending, in place of `category` and `name`.
+
 ### CRUD Summary
 
 | Resource | Create | Read | Update | Delete |

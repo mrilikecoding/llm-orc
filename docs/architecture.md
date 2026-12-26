@@ -129,10 +129,9 @@ Fan-out is woven into the existing phase-based execution pipeline in `EnsembleEx
 - **Context Sharing**: Results from script agents become context for LLM agents
 
 #### ScriptResolver (`llm_orc/core/execution/scripting/resolver.py`)
-- **Script Discovery**: Finds scripts in project `.llm-orc/scripts/` directories
-- **Path Resolution**: Resolves relative script paths within project structure
-- **Metadata Extraction**: Extracts documentation and parameters from script headers
-- **Validation**: Ensures scripts are executable and have proper permissions
+- **One lookup**: a run, preflight, shipping, `scripts test` and the script tools and routes resolve a name through it
+- **Where a name starts**: the project's folder, the nearest upwards that holds `.llm-orc`; see [Script Management](cli-reference.md#script-management)
+- **Listing**: every file in the scripts folders, each with the file a run finds for its name
 
 #### ArtifactManager (`llm_orc/core/execution/artifact_manager.py`)
 - **Execution Persistence**: Saves ensemble results to structured artifact directories
@@ -240,10 +239,10 @@ These four tools and the `/api/profiles` routes are built from one table (`servi
 - `delete_profile` - Delete profile (requires confirmation) (`scope` selects which copy)
 
 *Script Management:*
-- `list_scripts` - List primitive scripts by category
-- `get_script` - Get script source and metadata
-- `test_script` - Test script with sample input
-- `create_script` - Create new primitive script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`)
+- `list_scripts` - The scripts in the scripts folders
+- `get_script` - One script's file and source, by name
+- `test_script` - Run a script on the file and input a run would use
+- `create_script` - Create a new Python script (`scope`: `project` default, or `global` to write under `~/.config/llm-orc`)
 - `delete_script` - Delete script (requires confirmation) (`scope` selects which copy)
 
 *Library Operations:*
@@ -344,7 +343,7 @@ Ensemble → Agent Dependencies → Dependency Graph → Execution Phases → Pa
 - **Multiple Output Formats**: Rich, JSON, and text output modes
 - **Real-time Streaming**: Progress updates during ensemble execution
 - **Configuration Management**: Global and local config hierarchies
-- **Script Management**: `scripts list`, `scripts show`, `scripts test` commands for development workflow
+- **Script Management**: `scripts test` runs one script as a run would
 - **Artifact Management**: `artifacts list`, `artifacts show` commands for execution result inspection
 
 ### API Integration

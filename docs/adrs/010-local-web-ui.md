@@ -154,6 +154,8 @@ The REST API maps directly to MCP tools from ADR-009, enabling consistent behavi
 
 2026-12-25: under `/api/artifacts`, `{ensemble}` is an ensemble's name with its folders and `{ensemble}/{id}` is a run's id (that name, a slash, and the run's timestamp).
 
+2026-12-26: a script's routes are `GET /api/scripts`, `GET /api/scripts/{name}` and `POST /api/scripts/{name}/test`, where `{name}` is what an ensemble writes in `script:`, with its folders and its ending. There is no route to create or delete a script.
+
 ```yaml
 # Ensembles (CRUD)
 GET    /api/ensembles                    # list_ensembles tool
