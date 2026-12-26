@@ -488,8 +488,8 @@ Recorded on the issues named; none is in the next tranche.
   ships, so the containment above gives a typo'd name a refusal; it is
   not an access boundary.
 - #191: ensemble validate, runnable, execute and preflight, script get
-  and test still answer a refused call with
-  500. `MCPServer.call_tool` has no production caller.
+  and test still answer a refused call with 500.
+  `MCPServer.call_tool` has no production caller.
 - #165: three timing tests failed once each under load on 2026-11-25
   and passed alone; the original `test_artifact_manager_integration`
   flake is still unexplained.
