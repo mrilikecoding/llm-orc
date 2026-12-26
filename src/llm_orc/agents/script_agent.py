@@ -395,21 +395,14 @@ class ScriptAgent:
         text, agent_input = read_input(input_data)
         if agent_input:
             ScriptAgentInput.model_validate_json(text)
-            return self._agent_input_start(script_path, text)
-        return self._wrapped_start(script_path, self._json_input(text, {}))
+            return self._start(script_path, text, direct_json=True)
+        return self._start(script_path, self._json_input(text, {}), direct_json=False)
 
-    def _wrapped_start(self, script_path: str, json_input: str) -> ScriptStart:
+    def _start(self, script_path: str, stdin: str, *, direct_json: bool) -> ScriptStart:
         return ScriptStart(
             command=self._get_interpreter(script_path) + [script_path],
-            stdin=json_input,
-            env=self._prepare_script_environment(json_input),
-        )
-
-    def _agent_input_start(self, script_path: str, input_json: str) -> ScriptStart:
-        return ScriptStart(
-            command=self._get_interpreter(script_path) + [script_path],
-            stdin=input_json,
-            env=self._env_manager.prepare_environment(input_json, direct_json=True),
+            stdin=stdin,
+            env=self._env_manager.prepare_environment(stdin, direct_json=direct_json),
         )
 
     async def run_file(self, start: ScriptStart) -> subprocess.CompletedProcess[str]:
@@ -780,20 +773,10 @@ class ScriptAgent:
         if process.stderr:
             process.stderr.close()
 
-    def _prepare_script_environment(self, json_input: str) -> dict[str, str]:
-        """Prepare environment variables for script execution.
-
-        Args:
-            json_input: JSON input to parse for environment variables
-
-        Returns:
-            Environment dictionary with INPUT_DATA and AGENT_PARAMETERS
-        """
-        return self._env_manager.prepare_environment(json_input, direct_json=False)
-
     async def _execute_script_file(self, script_path: str, json_input: str) -> str:
         """Execute a script file with JSON input via stdin."""
-        result = await self.run_file(self._wrapped_start(script_path, json_input))
+        start = self._start(script_path, json_input, direct_json=False)
+        result = await self.run_file(start)
         return result.stdout
 
     async def _execute_inline_script(self, script_content: str, json_input: str) -> str:
@@ -890,7 +873,8 @@ class ScriptAgent:
         self, script_path: str, input_json: str
     ) -> str:
         """Execute a script file with ScriptAgentInput JSON as it is."""
-        result = await self.run_file(self._agent_input_start(script_path, input_json))
+        start = self._start(script_path, input_json, direct_json=True)
+        result = await self.run_file(start)
         return result.stdout.strip()
 
     async def _execute_inline_script_with_schema_json(
