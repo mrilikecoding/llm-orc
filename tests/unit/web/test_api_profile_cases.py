@@ -286,7 +286,7 @@ def test_a_tool_outside_the_table_still_ignores_an_unknown_argument(
     project: Path,
 ) -> None:
     with _client() as client:
-        result = _Mcp(client).call("list_scripts", {"provder": "x"})
+        result = _Mcp(client).call("library_browse", {"provder": "x"})
 
     assert result.get("isError") is not True, result
 

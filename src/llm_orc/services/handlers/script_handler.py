@@ -2,20 +2,94 @@
 
 import posixpath
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
+from llm_orc.agents.script_agent import ScriptAgent
 from llm_orc.core.config.config_manager import ConfigurationManager
-from llm_orc.core.execution.scripting.resolver import ScriptResolver
+from llm_orc.core.execution.scripting.resolver import (
+    ScriptNotFoundError,
+    ScriptResolver,
+)
+from llm_orc.core.execution.utils import resolve_agent_timeout
 from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import (
+    NotFoundInScopeError,
     Scope,
     check_write_target,
     find_in_scope,
     parse_scope,
     resolve_in_dir,
 )
+
+
+def _template(name: str, template: str) -> str:
+    """The source of a new script."""
+    if template == "extraction":
+        return f'''"""Extraction script: {name}
+
+Extracts structured data from input text.
+"""
+
+import json
+import sys
+
+
+def extract(text: str) -> dict:
+    """Extract data from text."""
+    # TODO: Implement extraction logic
+    return {{"input_length": len(text)}}
+
+
+if __name__ == "__main__":
+    input_text = sys.stdin.read()
+    result = extract(input_text)
+    print(json.dumps(result))
+'''
+    return f'''"""Primitive script: {name}
+
+Process input and produce output.
+"""
+
+import sys
+
+
+def process(text: str) -> str:
+    """Process input text."""
+    # TODO: Implement processing logic
+    return text
+
+
+if __name__ == "__main__":
+    input_text = sys.stdin.read()
+    result = process(input_text)
+    print(result)
+'''
+
+
+def _required_name(arguments: dict[str, Any]) -> str:
+    name = arguments.get("name")
+    if not name:
+        raise ValueError("name is required")
+    return str(name)
+
+
+def _check_name(name: str) -> None:
+    """Refuse a name the list could never show."""
+    path = Path(name)
+    if path.is_absolute() or ".." in path.parts:
+        reason = (
+            "it could resolve outside the scripts folders; a terminal takes "
+            "any path, with llm-orc scripts test"
+        )
+    elif any(part.startswith("__") for part in path.parts):
+        reason = "a leading __ keeps a file private"
+    elif not name.endswith(ScriptResolver.SCRIPT_EXTENSIONS):
+        endings = ", ".join(ScriptResolver.SCRIPT_EXTENSIONS)
+        reason = f"it must end in one of {endings}"
+    else:
+        return
+    raise ValueError(f"Script name is not allowed: {reason}")
 
 
 class ScriptHandler:
@@ -82,18 +156,6 @@ class ScriptHandler:
                 return scope
         return "unknown"
 
-    def _find_script(self, category: str, name: str) -> Path:
-        for scope, scripts_dir in self._scope_dirs():
-            candidate = resolve_in_dir(
-                scope_dir=scripts_dir,
-                filename=f"{category}/{name}.py",
-                scope=scope,
-                label="Script",
-            )
-            if candidate.exists():
-                return candidate
-        raise ValueError(f"Script '{category}/{name}' not found")
-
     def _resolver(self) -> ScriptResolver:
         """A new one each call, so no answer is from before a create, a delete
         or a change of project."""
@@ -115,27 +177,42 @@ class ScriptHandler:
             ]
         }
 
+    def _open(self, name: str) -> str:
+        """The file ``name`` opens: the one a run finds, when it is in a
+        scripts folder."""
+        _check_name(name)
+        resolver = self._resolver()
+        try:
+            path, scope = resolver.locate(name)
+        except ScriptNotFoundError as e:
+            raise NotFoundInScopeError(
+                f"Script not found: {name} (searched from {resolver.base_dir()})"
+            ) from e
+        except OSError as e:
+            raise ValueError(
+                "Script name is not allowed: the file system cannot take it "
+                f"({e.strerror})"
+            ) from e
+        if scope is None:
+            raise ValueError(
+                f"Script '{name}' is outside the scripts folders; test it in a "
+                "terminal with llm-orc scripts test"
+            )
+        return path
+
     async def get_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Get script details."""
-        name = arguments.get("name")
-        category = arguments.get("category")
-
-        if not name:
-            raise ValueError("name is required")
-        if not category:
-            raise ValueError("category is required")
-
-        script_file = self._find_script(category, name)
-
-        content = script_file.read_text()
-        description = self._extract_docstring(content)
-
+        name = _required_name(arguments)
+        path = self._open(name)
+        try:
+            source = Path(path).read_text(encoding="utf-8")
+        except UnicodeDecodeError as e:
+            raise ValueError(f"Script '{name}' is not UTF-8 text") from e
         return {
             "name": name,
-            "category": category,
-            "path": str(script_file),
-            "description": description,
-            "source": content,
+            "path": path,
+            "description": self._extract_docstring(source),
+            "source": source,
         }
 
     def _extract_docstring(self, content: str) -> str:
@@ -168,53 +245,51 @@ class ScriptHandler:
         return text.strip()
 
     async def test_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """Test a script with sample input."""
-        name = arguments.get("name")
-        category = arguments.get("category")
-        input_data = arguments.get("input", "")
+        """Run a script the list can show, as a run would."""
+        path = self._open(_required_name(arguments))
+        return await self._test(
+            path, arguments.get("input") or "", arguments.get("parameters") or {}
+        )
 
-        if not name:
-            raise ValueError("name is required")
-        if not category:
-            raise ValueError("category is required")
-
-        script_file = self._find_script(category, name)
-
+    async def _test(
+        self, path: str, input_data: str, parameters: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Start the file as a run starts a first agent's script, and answer
+        with what it wrote."""
+        config_manager = self._config_manager or ConfigurationManager(
+            project_dir=self._project_path, provision=False
+        )
+        timeout = resolve_agent_timeout({}, config_manager.load_performance_config())
         try:
-            result = subprocess.run(
-                [sys.executable, str(script_file)],
-                input=input_data,
-                capture_output=True,
-                text=True,
-                timeout=30,
+            agent = ScriptAgent(
+                "test",
+                {
+                    "script": path,
+                    "parameters": parameters,
+                    "timeout_seconds": timeout,
+                },
+                project_dir=self._project_path,
             )
-            return {
-                "success": result.returncode == 0,
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-                "return_code": result.returncode,
-            }
+            done = await agent.run_file(agent.start_file(path, input_data))
+        except subprocess.CalledProcessError as e:
+            done = subprocess.CompletedProcess(e.cmd, e.returncode, e.stdout, e.stderr)
         except subprocess.TimeoutExpired:
-            return {
-                "success": False,
-                "error": "Script execution timed out",
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": str(e),
-            }
+            error = f"Script timed out after {timeout} seconds"
+            return {"success": False, "path": path, "error": error}
+        except (OSError, ValueError) as e:
+            return {"success": False, "path": path, "error": str(e)}
+        return {
+            "success": done.returncode == 0,
+            "path": path,
+            "stdout": done.stdout,
+            "stderr": done.stderr,
+            "return_code": done.returncode,
+        }
 
     async def create_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Create a new script."""
-        name = arguments.get("name")
-        category = arguments.get("category")
+        name = _required_name(arguments)
         template = arguments.get("template", "basic")
-
-        if not name:
-            raise ValueError("name is required")
-        if not category:
-            raise ValueError("category is required")
 
         scope = parse_scope(arguments)
         scripts_dir = self._dir_for_scope(scope)
@@ -225,63 +300,29 @@ class ScriptHandler:
                 f"write under {global_scripts}, or run llm-orc config init"
             )
         script_file = resolve_in_dir(
-            scope_dir=scripts_dir,
-            filename=f"{category}/{name}.py",
-            scope=scope,
-            label="Script",
+            scope_dir=scripts_dir, filename=name, scope=scope, label="Script"
         )
         check_write_target(
             path=script_file, scope_dir=scripts_dir, scope=scope, label="Script"
         )
-        category_dir = script_file.parent
-
+        _check_name(name)
+        if not name.endswith(".py"):
+            raise ValueError(
+                "Script name is not allowed: create_script writes Python, so it "
+                "must end in .py"
+            )
         if script_file.exists():
-            raise ValueError(f"Script '{category}/{name}' already exists")
+            raise ValueError(f"Script '{name}' already exists")
 
-        if template == "extraction":
-            content = f'''"""Extraction script: {name}
-
-Extracts structured data from input text.
-"""
-
-import json
-import sys
-
-
-def extract(text: str) -> dict:
-    """Extract data from text."""
-    # TODO: Implement extraction logic
-    return {{"input_length": len(text)}}
-
-
-if __name__ == "__main__":
-    input_text = sys.stdin.read()
-    result = extract(input_text)
-    print(json.dumps(result))
-'''
-        else:
-            content = f'''"""Primitive script: {name}
-
-Process input and produce output.
-"""
-
-import sys
-
-
-def process(text: str) -> str:
-    """Process input text."""
-    # TODO: Implement processing logic
-    return text
-
-
-if __name__ == "__main__":
-    input_text = sys.stdin.read()
-    result = process(input_text)
-    print(result)
-'''
-
-        category_dir.mkdir(parents=True, exist_ok=True)
-        script_file.write_text(content)
+        content = _template(script_file.stem, template)
+        try:
+            script_file.parent.mkdir(parents=True, exist_ok=True)
+            script_file.write_text(content)
+        except OSError as e:
+            raise ValueError(
+                "Script name is not allowed: the file system cannot take it "
+                f"({e.strerror})"
+            ) from e
 
         return {
             "created": True,
@@ -292,31 +333,23 @@ if __name__ == "__main__":
 
     async def delete_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Delete a script."""
-        name = arguments.get("name")
-        category = arguments.get("category")
-        confirm = arguments.get("confirm", False)
-
-        if not name:
-            raise ValueError("name is required")
-        if not category:
-            raise ValueError("category is required")
-        if not confirm:
+        name = _required_name(arguments)
+        if not arguments.get("confirm", False):
             raise ValueError("Confirmation required to delete script")
 
         scope = parse_scope(arguments)
         script_file = find_in_scope(
-            name=f"{category}/{name}",
-            filename=f"{category}/{name}.py",
+            name=name,
+            filename=name,
             scope=scope,
             scope_dir=self._dir_for_scope(scope),
             search_dirs=[d for _s, d in self._scope_dirs()],
             classify=self._tier_of,
             label="Script",
         )
+        _check_name(name)
+        if not script_file.is_file():
+            raise NotFoundInScopeError(f"Script not found: {name}")
         script_file.unlink()
 
-        return {
-            "deleted": True,
-            "name": name,
-            "category": category,
-        }
+        return {"deleted": True, "name": name}

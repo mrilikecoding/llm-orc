@@ -804,13 +804,7 @@ class TestMCPServerScriptTools:
     async def test_get_script_requires_name(self, server: MCPServer) -> None:
         """Get script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool("get_script", {"category": "extraction"})
-
-    @pytest.mark.asyncio
-    async def test_get_script_requires_category(self, server: MCPServer) -> None:
-        """Get script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("get_script", {"name": "test"})
+            await server.call_tool("get_script", {})
 
     @pytest.mark.asyncio
     async def test_get_script_not_found(
@@ -820,9 +814,7 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         with pytest.raises(ValueError, match="not found"):
-            await server.call_tool(
-                "get_script", {"name": "nonexistent", "category": "extraction"}
-            )
+            await server.call_tool("get_script", {"name": "extraction/nonexistent.py"})
 
     @pytest.mark.asyncio
     async def test_get_script_returns_details(
@@ -835,12 +827,9 @@ class TestMCPServerScriptTools:
         (scripts_dir / "test.py").write_text(script_content)
         server._script_handler._project_path = tmp_path
 
-        result = await server.call_tool(
-            "get_script", {"name": "test", "category": "extraction"}
-        )
+        result = await server.call_tool("get_script", {"name": "extraction/test.py"})
 
-        assert result["name"] == "test"
-        assert result["category"] == "extraction"
+        assert result["name"] == "extraction/test.py"
         assert "source" in result
         assert "Test script for extraction" in result["description"]
 
@@ -848,13 +837,7 @@ class TestMCPServerScriptTools:
     async def test_create_script_requires_name(self, server: MCPServer) -> None:
         """Create script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool("create_script", {"category": "extraction"})
-
-    @pytest.mark.asyncio
-    async def test_create_script_requires_category(self, server: MCPServer) -> None:
-        """Create script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("create_script", {"name": "test"})
+            await server.call_tool("create_script", {})
 
     @pytest.mark.asyncio
     async def test_create_script_basic_template(
@@ -865,7 +848,7 @@ class TestMCPServerScriptTools:
 
         result = await server.call_tool(
             "create_script",
-            {"name": "new-script", "category": "utils", "template": "basic"},
+            {"name": "utils/new-script.py", "template": "basic"},
         )
 
         assert result["created"] is True
@@ -883,7 +866,7 @@ class TestMCPServerScriptTools:
 
         result = await server.call_tool(
             "create_script",
-            {"name": "extractor", "category": "extraction", "template": "extraction"},
+            {"name": "extraction/extractor.py", "template": "extraction"},
         )
 
         assert result["created"] is True
@@ -904,23 +887,13 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         with pytest.raises(ValueError, match="already exists"):
-            await server.call_tool(
-                "create_script", {"name": "existing", "category": "extraction"}
-            )
+            await server.call_tool("create_script", {"name": "extraction/existing.py"})
 
     @pytest.mark.asyncio
     async def test_delete_script_requires_name(self, server: MCPServer) -> None:
         """Delete script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool(
-                "delete_script", {"category": "extraction", "confirm": True}
-            )
-
-    @pytest.mark.asyncio
-    async def test_delete_script_requires_category(self, server: MCPServer) -> None:
-        """Delete script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("delete_script", {"name": "test", "confirm": True})
+            await server.call_tool("delete_script", {"confirm": True})
 
     @pytest.mark.asyncio
     async def test_delete_script_requires_confirmation(self, server: MCPServer) -> None:
@@ -928,7 +901,7 @@ class TestMCPServerScriptTools:
         with pytest.raises(ValueError, match="Confirmation required"):
             await server.call_tool(
                 "delete_script",
-                {"name": "test", "category": "extraction", "confirm": False},
+                {"name": "extraction/test.py", "confirm": False},
             )
 
     @pytest.mark.asyncio
@@ -941,7 +914,7 @@ class TestMCPServerScriptTools:
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(
                 "delete_script",
-                {"name": "nonexistent", "category": "extraction", "confirm": True},
+                {"name": "extraction/nonexistent.py", "confirm": True},
             )
 
     @pytest.mark.asyncio
@@ -957,7 +930,7 @@ class TestMCPServerScriptTools:
 
         result = await server.call_tool(
             "delete_script",
-            {"name": "test", "category": "extraction", "confirm": True},
+            {"name": "extraction/test.py", "confirm": True},
         )
 
         assert result["deleted"] is True
@@ -967,15 +940,7 @@ class TestMCPServerScriptTools:
     async def test_test_script_requires_name(self, server: MCPServer) -> None:
         """Test script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool(
-                "test_script", {"category": "extraction", "input": "test"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_test_script_requires_category(self, server: MCPServer) -> None:
-        """Test script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("test_script", {"name": "test", "input": "test"})
+            await server.call_tool("test_script", {"input": "test"})
 
     @pytest.mark.asyncio
     async def test_test_script_runs_script(
@@ -990,7 +955,7 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(
-            "test_script", {"name": "echo", "category": "utils", "input": "hello"}
+            "test_script", {"name": "utils/echo.py", "input": "hello"}
         )
 
         assert result["success"] is True
