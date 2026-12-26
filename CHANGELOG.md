@@ -25,12 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run's timestamp. `llm-orc artifacts list`, `GET /api/artifacts` and the
   tools give names with folders (`grp/nested`, not `nested`), and those
   names open.
-- `llm-orc artifacts show` prints when the run happened (local time, with
-  its zone), its status, duration, and each agent with its whole result or
-  error. It takes a run's id as well as a name.
+- `llm-orc artifacts show` prints when the run happened (local time with
+  its zone; a run saved without a zone shows its time without one), its
+  status, duration, and each agent with its whole result or error. It takes
+  a run's id as well as a name.
 - A run read over REST, the tools, the resources or `--format json` gains
   `id`, `artifact_id`, `timestamp`, `duration` and `agents`. In a list of
-  runs the newest comes first and `timestamp` is an ISO time.
+  runs the newest comes first and `timestamp` is an ISO time, without a
+  zone for a run saved without one.
 - The artifact MCP tools and the `/api/artifacts` routes are built from one
   table. An argument, query key or body they do not declare is refused
   (422 on REST).

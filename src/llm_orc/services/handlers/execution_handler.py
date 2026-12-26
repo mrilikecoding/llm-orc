@@ -673,7 +673,7 @@ class ExecutionHandler:
         artifact_data: dict[str, Any] = {
             "ensemble_name": ensemble_name,
             "input": input_data,
-            "timestamp": datetime.datetime.now().isoformat(),
+            "timestamp": datetime.datetime.now().astimezone().isoformat(),
             "status": status,
             "results": results,
             "deliverable": deliverable,

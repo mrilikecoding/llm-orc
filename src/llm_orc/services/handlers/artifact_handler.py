@@ -47,19 +47,31 @@ def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _local(seconds: float) -> datetime.datetime:
+    return datetime.datetime.fromtimestamp(seconds).astimezone()
+
+
+def _saved_time(text: str) -> datetime.datetime:
+    """An ISO time, in the local zone when it was saved with one."""
+    moment = datetime.datetime.fromisoformat(text)
+    return moment.astimezone() if moment.tzinfo else moment
+
+
 def _started(record: dict[str, Any], run: str) -> str | None:
-    """When the run started, as ISO with its zone; for a record that holds
-    only ``timestamp``, the time it was saved. A time saved without a zone is
-    local, and so is the one in the run's id."""
+    """When the run started, as ISO; for a record that holds only
+    ``timestamp``, the time it was saved. Epoch seconds and a time saved with
+    a zone are given in the local zone. A time saved without one, like the
+    one in the run's id, is given without one: the zone it was written in is
+    not known."""
     metadata = _mapping(record.get("metadata"))
     sources: tuple[tuple[Callable[[Any], datetime.datetime], Any], ...] = (
-        (datetime.datetime.fromtimestamp, metadata.get("started_at")),
-        (datetime.datetime.fromisoformat, record.get("timestamp")),
+        (_local, metadata.get("started_at")),
+        (_saved_time, record.get("timestamp")),
         (run_id_time, run),
     )
     for read, saved in sources:
         try:
-            return read(saved).astimezone().isoformat()
+            return read(saved).isoformat()
         except (TypeError, ValueError, OverflowError, OSError):
             continue
     return None

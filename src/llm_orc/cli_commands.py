@@ -953,8 +953,8 @@ def _display_artifact_text_format(run: dict[str, Any]) -> None:
     click.echo(f"Run: {run['artifact_id']}")
 
     if run["timestamp"]:
-        started = datetime.datetime.fromisoformat(run["timestamp"]).astimezone()
-        click.echo(f"Executed: {started:%Y-%m-%d %H:%M:%S %z}")
+        started = datetime.datetime.fromisoformat(run["timestamp"])
+        click.echo(f"Executed: {started:%Y-%m-%d %H:%M:%S %z}".rstrip())
 
     if run.get("status"):
         click.echo(f"Status: {run['status']}")
