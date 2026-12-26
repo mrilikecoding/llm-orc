@@ -674,14 +674,15 @@ class TestOnePredicateFileVsInline:
         """Instrument 4. ``.ts``/``.mjs`` (and ``.pl``/``.zsh``/``.ps1``/
         ``.R``, the issue's own list) are not in ``SCRIPT_EXTENSIONS``, so
         a bare ``probe.ts`` only classifies as a file through the
-        CWD-existence clause -- the exact shape the issue measured.
-        Anchored (``./probe.ts``), not verbatim (#177 review round 2
-        finding 1)."""
+        base-folder clause -- the exact shape the issue measured.
+        Given as its full path, not verbatim."""
         monkeypatch.chdir(tmp_path)
         (tmp_path / "probe.ts").write_text("console.log('hi')\n")
         resolver = ScriptResolver()
 
-        assert resolver.resolve_and_classify("probe.ts") == ("./probe.ts", True)
+        resolved = resolver.resolve_and_classify("probe.ts")
+
+        assert resolved == (str(tmp_path / "probe.ts"), True)
 
     def test_a_bare_name_present_in_both_cwd_and_llm_orc_scripts_keeps_cwd(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -706,8 +707,8 @@ class TestOnePredicateFileVsInline:
 
         result = resolver.resolve_script_path("probe")
 
-        # Anchored (./probe), not verbatim (#177 review round 2 finding 1).
-        assert result == "./probe"
+        # A full path, not verbatim (#177 review round 2 finding 1).
+        assert result == str(tmp_path / "probe")
         assert Path(result).read_text() == "cwd version"
 
 
@@ -724,9 +725,9 @@ class TestResolveAndClassify:
     reference returned VERBATIM is still slashless, and handing a
     slashless name to an interpreter or execvp is subject to a PATH
     search if the file is gone by execution time -- measured true, a
-    same-named PATH impostor ran and reported success. The FILE branch
-    below is anchored (``./name``) rather than verbatim so a vanished
-    file cannot be re-resolved that way.
+    same-named PATH impostor ran and reported success. A bare file is
+    given as its full path, so a vanished one cannot be re-resolved that
+    way.
     """
 
     def test_a_bare_cwd_file_is_one_call_not_two_stats(
@@ -743,14 +744,14 @@ class TestResolveAndClassify:
         calls: list[str] = []
 
         def counting_exists(path: str) -> bool:
-            if path == "probe":
+            if path == str(tmp_path / "probe"):
                 calls.append(path)
             return real_exists(path)
 
         with patch("os.path.exists", counting_exists):
             resolved, is_file = resolver.resolve_and_classify("probe")
 
-        assert (resolved, is_file) == ("./probe", True)
+        assert (resolved, is_file) == (str(tmp_path / "probe"), True)
         assert len(calls) == 1, f"expected one stat, saw {len(calls)}"
 
     def test_a_bare_name_naming_nothing_answers_inline_without_raising(

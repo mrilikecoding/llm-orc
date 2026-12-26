@@ -402,7 +402,7 @@ def _key(
         return posixpath.join(posixpath.dirname(keys[dep.beside]), dep.listed)
     if not resolver.has_path_syntax(dep.name):
         raise ShipError(
-            f"{label} is a file in the working directory; the remote would "
+            f"{label} is a file in the project's folder; the remote would "
             "read the name as inline shell"
         )
     try:

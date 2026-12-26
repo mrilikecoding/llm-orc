@@ -1245,7 +1245,7 @@ class TestOnePredicateFileVsInline:
         seen = {"n": 0}
 
         def vanish_after_first_look(path: str) -> bool:
-            if path == "probe":
+            if path == str(script):
                 seen["n"] += 1
                 if seen["n"] == 1:
                     script.unlink()  # vanishes in the gap between two stats
@@ -1293,7 +1293,7 @@ class TestOnePredicateFileVsInline:
         real_exists = os.path.exists
 
         def vanish_after_classification(path: str) -> bool:
-            if path == "probe":
+            if path == str(script):
                 found = real_exists(path)
                 script.unlink()  # gone by the time the subprocess launches
                 return found

@@ -8,7 +8,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from llm_orc.core.config.config_manager import resolve_global_config_dir
+from llm_orc.core.config.config_manager import (
+    discover_local_config_dir,
+    resolve_global_config_dir,
+)
 from llm_orc.core.config.packaged import packaged_serving_project_dir
 
 
@@ -70,6 +73,14 @@ class ScriptResolver:
         self._project_dir = project_dir
         self._run_dir = run_dir
 
+    def base_dir(self) -> Path:
+        """The folder names start from: the project given, else the nearest
+        folder upwards that holds ``.llm-orc``, else the current one."""
+        if self._project_dir is not None:
+            return self._project_dir
+        local = discover_local_config_dir()
+        return local.parent if local is not None else Path(os.getcwd())
+
     def _get_search_paths(self) -> list[str]:
         """Get search paths in priority order.
 
@@ -83,7 +94,7 @@ class ScriptResolver:
         if self._custom_search_paths:
             return self._custom_search_paths
 
-        base = self._project_dir or Path(os.getcwd())
+        base = self.base_dir()
         search_paths = []
 
         # Priority -1: the one-run layer, ahead of everything (Arc 4)
@@ -181,54 +192,21 @@ class ScriptResolver:
         )
 
     def resolve_and_classify(self, script_ref: str) -> tuple[str, bool]:
-        """Resolve AND classify ``script_ref`` from ONE observation of the
-        filesystem, so a resolution and the decision that picks which
-        subprocess shape runs cannot be taken at two different moments and
-        disagree (#177 review round 1).
+        """The file or shell text ``script_ref`` stands for, and which it is.
 
-        Before this, a consumer that needed both called
-        ``resolve_script_path`` and a separate classification predicate,
-        each doing its OWN ``os.path.exists`` on a bare name. If the file
-        vanished in the gap between those two calls, the resolve had
-        already returned the bare name (found) while the LATER, fresh
-        classification saw it gone and called it inline — so the bare
-        name was handed to ``bash -c``, which runs whatever program
-        shares that name on ``PATH`` rather than erroring. Measured true
-        end to end, with a fresh ``ScriptAgent`` per execution (the
-        production shape): a bare reference that classified as a file at
-        the START of a call must stay a file for the REST of that call.
-
-        Closing that gap is not the whole fix (#177 review round 2 finding
-        1): a bare, slashless name handed to the FILE branch's own
-        interpreter (``bash <name>``, or any execvp-style call) is
-        ITSELF subject to a PATH search once the name is not found in
-        CWD — measured true end to end, a same-named PATH impostor ran
-        and reported success after the file vanished post-classification.
-        So the resolved value for a bare CWD file below is anchored
-        (``./name``), never verbatim: a name that carries a separator
-        cannot be re-resolved via PATH by anything that execs it, so a
-        vanished file fails LOUDLY in either branch instead.
-
-        Every consumer that needs both the resolved value and the
-        classification — ``ScriptAgent``'s three execution sites and
-        ``ScriptAgentRunner._cache_identity`` — calls this rather than
-        deriving either independently.
+        One call answers both from one look at the disk, so a caller cannot
+        resolve a file and then, finding it gone, run its name as shell text
+        (#177).
 
         Returns:
-            ``(resolved, is_file)``. ``is_file`` is authoritative for the
-            rest of the caller's turn. For a bare reference ``resolved``
-            is anchored (``./name``) when it names a file, so an absence
-            discovered later — the file removed between this call and the
-            subprocess launch — cannot be re-resolved via PATH by the
-            interpreter or execvp; it fails loudly instead of silently
-            reinterpreting the reference as inline, or running a
-            same-named PATH impostor.
+            ``(resolved, is_file)``. A bare name (no separator, no script
+            ending) is a file of that name in the base folder, given as its
+            full path so that no ``PATH`` search can pick another program, else
+            shell text.
 
         Raises:
             ScriptNotFoundError: for an absolute or path-syntax reference
-                that does not resolve to a file — unchanged from
-                ``resolve_script_path``. A bare reference never raises:
-                absent, it is inline content and answers ``(ref, False)``.
+                that is not found.
         """
         if os.path.isabs(script_ref):
             path = Path(script_ref)
@@ -248,16 +226,12 @@ class ScriptResolver:
             is_primitive = script_ref.startswith("primitives/")
             raise ScriptNotFoundError(script_ref, is_primitive=is_primitive)
 
-        # Bare name: the ONE stat that decides both the resolved value and
-        # the classification together (trap 1: CWD wins, before any
-        # search-path logic; unchanged when it names nothing -- trap 2).
-        if os.path.exists(script_ref):
-            # Anchored, not verbatim (#177 review round 2 finding 1): a
-            # slashless name handed to `bash <name>` (or execvp) is
-            # subject to a PATH search if it is not found where it is
-            # run -- `./name` carries a separator, so it cannot be
-            # re-resolved that way.
-            return f"./{script_ref}", True
+        # os.path.exists, which answers False for text too long to be a file
+        # name. An empty name would be the folder itself.
+        if script_ref:
+            bare = os.path.abspath(self.base_dir() / script_ref)
+            if os.path.exists(bare):
+                return bare, True
         return script_ref, False
 
     def _resolve_uncached(self, script_ref: str) -> str:
