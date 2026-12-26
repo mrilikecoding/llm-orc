@@ -16,6 +16,10 @@ from llm_orc.core.config.config_manager import (
     ConfigurationManager,
     resolve_global_config_dir,
 )
+from llm_orc.core.execution.scripting.resolver import (
+    ScriptNotFoundError,
+    ScriptResolver,
+)
 from llm_orc.services.handlers.scope import NotFoundInScopeError
 from llm_orc.services.handlers.script_handler import ScriptHandler
 
@@ -357,6 +361,14 @@ class TestMakingAndDeleting:
 
 _PRIMITIVE = "primitives/file_ops/read_file.py"
 
+# One name four ways: as written, with a leading scripts/, with a hyphen, both.
+_SPELLINGS = (
+    "cat/hy_phen.py",
+    "scripts/cat/hy_phen.py",
+    "cat/hy-phen.py",
+    "scripts/cat/hy-phen.py",
+)
+
 
 def _global(name: str) -> Path:
     return _write(resolve_global_config_dir() / "scripts" / name)
@@ -482,15 +494,73 @@ class TestDeletingByTheNamesARunTakes:
         )
         assert path.exists()
 
-    async def test_a_linked_script_loses_the_link_and_keeps_its_target(
+    @pytest.mark.parametrize("file", _SPELLINGS)
+    @pytest.mark.parametrize("name", _SPELLINGS)
+    @pytest.mark.parametrize("scope", ["project", "global"])
+    async def test_what_a_run_finds_for_the_name_is_what_goes(
+        self, project: Path, scope: str, name: str, file: str
+    ) -> None:
+        path = _script(project, file) if scope == "project" else _global(file)
+        try:
+            found, _ = ScriptResolver(project_dir=project).resolve_and_classify(name)
+        except ScriptNotFoundError:
+            with pytest.raises(NotFoundInScopeError):
+                await _delete(project, name, scope=scope)
+            assert path.exists()
+            return
+
+        answer = await _delete(project, name, scope=scope)
+
+        assert (found, answer["path"]) == (str(path), str(path))
+        assert not path.exists()
+
+    async def test_a_run_that_finds_the_projects_file_leaves_the_global_one(
         self, project: Path
+    ) -> None:
+        name = "scripts/cat/hy-phen.py"
+        mine = _script(project, "cat/hy_phen.py")
+        other = _global("cat/hy_phen.py")
+
+        with pytest.raises(ValueError, match="is not in scope") as refused:
+            await _delete(project, name, scope="global")
+
+        assert str(refused.value) == _elsewhere(name, "global", "project", mine)
+        await _delete(project, name)
+        assert (mine.exists(), other.exists()) == (False, True)
+
+    async def test_a_project_made_after_the_handler_is_not_called_another_scope(
+        self, project: Path
+    ) -> None:
+        shutil.rmtree(project / ".llm-orc")
+        handler = _handler(project)
+        path = _script(project, "cat/who.py")
+
+        with pytest.raises(ValueError, match="restart llm-orc"):
+            await handler.delete_script({"name": "cat/who.py", "confirm": True})
+
+        assert path.exists()
+
+    async def test_a_respelled_name_through_a_linked_folder_is_refused(
+        self, project: Path
+    ) -> None:
+        outside = _write(project / "elsewhere" / "hy_phen.py")
+        (project / ".llm-orc" / "scripts" / "cat").symlink_to(outside.parent)
+
+        with pytest.raises(ValueError, match="outside"):
+            await _delete(project, "scripts/cat/hy-phen.py")
+
+        assert outside.exists()
+
+    @pytest.mark.parametrize("name", ["cat/hy-phen.py", "scripts/cat/hy-phen.py"])
+    async def test_a_linked_script_loses_the_link_and_keeps_its_target(
+        self, project: Path, name: str
     ) -> None:
         target = _write(project / "elsewhere.py")
         link = project / ".llm-orc" / "scripts" / "cat" / "hy_phen.py"
         link.parent.mkdir(parents=True)
         link.symlink_to(target)
 
-        answer = await _delete(project, "cat/hy-phen.py")
+        answer = await _delete(project, name)
 
         assert answer["path"] == str(link)
         assert (link.is_symlink(), target.exists()) == (False, True)
