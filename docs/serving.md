@@ -269,13 +269,10 @@ Configuration is read from four tiers, highest precedence first:
 | packaged | `llm_orc/serving_project/` in the wheel; this repo's `.llm-orc/` in a checkout | nothing (read-only; `brew upgrade` changes it) |
 
 Ensembles and scripts merge all four (first match wins). Runs look
-for library scripts only in an `llm-orchestra-library/` in the current
-directory or, after `set_project`, in the folder it was given: not in the
-project's root when you are in a folder below it, and not at
-`LLM_ORC_LIBRARY_PATH`.
-A `/v1` turn looks from the serving root instead, so it does not see that
-checkout. Project scripts differ from the table too: a run from a
-subfolder does not find a script in the root's `.llm-orc/scripts/`. Model
+for library scripts only in an `llm-orchestra-library/` in the project's
+folder, or in the current directory with no project: not at
+`LLM_ORC_LIBRARY_PATH`. A `/v1` turn looks from the serving root instead,
+so it does not see that checkout. Model
 profiles, for runs, `list_profiles`, `/api/profiles` and
 `llm-orc://profiles`, merge packaged → global → project and leave the
 library out; `validate_ensemble` and promotion still read it. The serving

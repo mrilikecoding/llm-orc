@@ -202,7 +202,7 @@ def _rows(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {row["name"]: row for row in rows}
 
 
-# AC-1: the terminal
+# The terminal
 
 
 @pytest.mark.parametrize(
@@ -357,7 +357,7 @@ def test_a_script_ends_where_a_run_ends_it_and_every_door_says_so(
             assert says_so.search(answer["error"]), answer
 
 
-# AC-2: the same file and input through every door
+# The same file and input through every door
 
 
 @pytest.mark.parametrize(
@@ -531,7 +531,7 @@ def test_a_file_outside_the_scripts_folders_is_refused_not_swapped(
         assert "SECRET-OUTPUT" in result.output
 
 
-# AC-3: from a subfolder
+# From a subfolder
 
 
 def _listed(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, dict[str, Any]]]:
@@ -593,7 +593,7 @@ def test_every_door_finds_the_projects_file_from_two_folders_down(
         assert {"cat/who.py", "a/b/deep.py"} <= set(rows), sorted(rows)
 
 
-# AC-4: the two commands
+# The script commands
 
 
 def test_scripts_list_and_show_are_gone_and_test_stays(project: _Project) -> None:
@@ -671,7 +671,7 @@ def test_documented_scripts_test_examples_run_as_written(
     assert not failures, "\n".join(failures)
 
 
-# AC-5: the script operations
+# The script operations
 
 
 def test_an_argument_no_operation_declares_is_refused(project: _Project) -> None:

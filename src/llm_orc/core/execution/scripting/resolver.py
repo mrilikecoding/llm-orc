@@ -111,9 +111,8 @@ class ScriptResolver:
         return [str(folder.path) for folder in self._search_folders(self.base_dir())]
 
     def _search_folders(self, base: Path) -> list[_SearchFolder]:
-        """The one-run layer (Arc 4), the BDD tests' primitives, the project,
-        the installed package's primitives, the library submodule, the global
-        scripts, then the packaged serving project (#196)."""
+        """Each folder a run searches, first first, with the scope of those a
+        caller may list and open."""
         folders: list[_SearchFolder] = []
 
         if self._run_dir is not None:
@@ -207,8 +206,7 @@ class ScriptResolver:
         """The file or shell text ``script_ref`` stands for, and which it is.
 
         One call answers both from one look at the disk, so a caller cannot
-        resolve a file and then, finding it gone, run its name as shell text
-        (#177).
+        resolve a file and then, finding it gone, run its name as shell text.
 
         Returns:
             ``(resolved, is_file)``. A bare name (no separator, no script

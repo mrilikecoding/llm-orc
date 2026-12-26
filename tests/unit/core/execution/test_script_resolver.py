@@ -354,21 +354,13 @@ class TestScriptResolver:
 
 
 class TestOnePredicateFileVsInline:
-    """#177: file-vs-inline was decided in three places by two rules, and
-    they disagreed for a bare name that names a file in the process CWD
-    -- the resolver called it content while ``ScriptAgent`` executed the
-    file. ``resolve_and_classify`` is now the sole call and describes
-    what actually executes; these pin the traps the widening has to
-    respect.
-    """
+    """``resolve_and_classify`` says whether a reference is a file or inline
+    text, and its answer is what ``ScriptAgent`` executes."""
 
     def test_a_bare_cwd_file_classifies_the_same_as_scriptagent_would(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Instrument 1. ``os.path.exists`` on the resolved reference is
-        exactly how ``ScriptAgent`` decided file-vs-inline before one
-        predicate existed, so ``resolve_and_classify``'s own answer has
-        to agree -- including this one, where the two used to disagree."""
+        """What it calls a file is a file on disk at the path it gives."""
         monkeypatch.chdir(tmp_path)
         (tmp_path / "probe").write_text("#!/bin/bash\necho hi\n")
         resolver = ScriptResolver()
@@ -383,9 +375,7 @@ class TestOnePredicateFileVsInline:
     def test_a_bare_name_naming_nothing_stays_inline(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Trap 2, unchanged: a bare name that names nothing in the CWD is
-        still inline content, resolved verbatim (never anchored -- only a
-        FILE reference is anchored)."""
+        """A bare name that names no file is inline text, given as it is."""
         monkeypatch.chdir(tmp_path)
         resolver = ScriptResolver()
 
@@ -394,11 +384,9 @@ class TestOnePredicateFileVsInline:
     def test_a_dot_ts_bare_name_in_cwd_still_classifies_as_a_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Instrument 4. ``.ts``/``.mjs`` (and ``.pl``/``.zsh``/``.ps1``/
-        ``.R``, the issue's own list) are not in ``SCRIPT_EXTENSIONS``, so
-        a bare ``probe.ts`` only classifies as a file through the
-        base-folder clause -- the exact shape the issue measured.
-        Given as its full path, not verbatim."""
+        """``.ts`` is not in ``SCRIPT_EXTENSIONS``, so ``probe.ts`` is a bare
+        name: a file because the base folder holds one, given as its full
+        path."""
         monkeypatch.chdir(tmp_path)
         (tmp_path / "probe.ts").write_text("console.log('hi')\n")
         resolver = ScriptResolver()
@@ -410,16 +398,8 @@ class TestOnePredicateFileVsInline:
     def test_a_bare_name_present_in_both_cwd_and_llm_orc_scripts_keeps_cwd(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Trap 1, a PRESERVATION guard, not a red-first pin (#177 review
-        round 1 finding 2). Main already returned a bare name verbatim
-        without ever consulting search paths, so this shape was never
-        reachable pre-#177 and this assertion was already true on main --
-        widening the predicate never sends a bare name through
-        ``_try_resolve_with_search_paths`` at all (only path-syntax
-        references search). Kept so a future reimplementation that DID
-        route bare names through search paths could not silently let a
-        same-named ``.llm-orc/scripts`` (or library) entry take over what
-        a bare CWD name already executes."""
+        """A bare name does not go through the search folders, so a file of
+        that name in ``.llm-orc/scripts`` does not take its place."""
         llm_orc_scripts = tmp_path / ".llm-orc" / "scripts"
         llm_orc_scripts.mkdir(parents=True)
         (llm_orc_scripts / "probe").write_text("library version")
@@ -430,28 +410,15 @@ class TestOnePredicateFileVsInline:
 
         result = resolver.resolve_script_path("probe")
 
-        # A full path, not verbatim (#177 review round 2 finding 1).
         assert result == str(tmp_path / "probe")
         assert Path(result).read_text() == "cwd version"
 
 
 class TestResolveAndClassify:
-    """#177 review round 1 finding 1 (BLOCKER): the resolve and the
-    classification used to come from two independent ``os.path.exists``
-    calls, which a bare name's file could vanish between -- the resolve
-    saw it and the later, separate classification did not, flipping a
-    FILE reference to inline. ``resolve_and_classify`` is the one call
-    every production consumer now uses instead, so there is only one
-    observation to ask.
-
-    Round 2 finding 1: one observation was not the whole fix. A bare FILE
-    reference returned VERBATIM is still slashless, and handing a
-    slashless name to an interpreter or execvp is subject to a PATH
-    search if the file is gone by execution time -- measured true, a
-    same-named PATH impostor ran and reported success. A bare file is
-    given as its full path, so a vanished one cannot be re-resolved that
-    way.
-    """
+    """One look at the disk answers both what a reference stands for and
+    whether it is a file, so a file that vanishes is not taken for inline text.
+    A bare file is given as its full path, so one that has vanished is not
+    looked for on ``PATH``."""
 
     def test_a_bare_cwd_file_is_one_call_not_two_stats(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

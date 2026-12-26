@@ -327,31 +327,11 @@ class ScriptAgent:
         self._env_manager = ScriptEnvironmentManager(self.environment, self.parameters)
 
     def _resolve_and_classify(self, script_ref: str) -> tuple[str, bool]:
-        """Resolve ``script_ref`` and classify it file-vs-inline, in one
-        place, so the sites below consume the answer instead of each
-        independently re-deriving it (#177).
+        """The file or inline text ``script_ref`` stands for, and which it is.
 
-        Delegates to ``ScriptResolver.resolve_and_classify``, which takes
-        ONE observation of the filesystem for both halves. Calling the
-        resolve and a separate classification predicate independently
-        here — the shape round 1 review found live — let a bare name's
-        file vanish in the gap BETWEEN those two calls: the resolve had
-        already returned the bare name (found) while the later,
-        independent classification saw it gone and called it inline, so
-        the reference was handed to ``bash -c``, which runs whatever
-        program shares that name on ``PATH``.
-
-        One observation alone is not the whole fix (round 2 review): a
-        bare name returned VERBATIM is still slashless, and handing a
-        slashless name to the FILE branch's own interpreter is subject to
-        the SAME PATH search if the file is gone by execution time —
-        measured true, a same-named PATH impostor ran and reported
-        success. ``resolve_and_classify`` anchors a bare file reference
-        (``./name``) rather than returning it verbatim, so a name
-        classified FILE here stays a path the shell CANNOT re-resolve via
-        PATH: a vanished file fails loudly in either branch instead of
-        silently falling back to inline execution or running an
-        impostor.
+        Both come from one call, so a file that vanishes is never run as
+        inline text. A file is a full path, so an interpreter does not search
+        ``PATH`` for its name: a vanished file fails.
         """
         return self._script_resolver.resolve_and_classify(script_ref)
 

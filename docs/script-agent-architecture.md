@@ -339,7 +339,7 @@ An absolute path is used as it is. A name with no slash and no script ending is 
 
 ```yaml
 agents:
-  # Resolved from library
+  # Resolved from the installed package
   - name: reader
     script: primitives/file-ops/read_file.py
     # → primitives/file_ops/read_file.py in the installed llm_orc package

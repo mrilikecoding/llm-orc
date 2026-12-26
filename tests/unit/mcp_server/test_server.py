@@ -37,9 +37,8 @@ def mock_config_manager(tmp_path: Path) -> Any:
     # hangs forever. Tests that set up an ensembles/profiles/scripts dir
     # use the `.llm-orc` convention below, matching this default.
     config.local_config_dir = tmp_path / ".llm-orc"
-    # A real (nonexistent) path, not a MagicMock: ScriptHandler's read paths
-    # merge project and global unconditionally, so `.exists()` on the global
-    # scripts dir must give a real False rather than a truthy mock.
+    # A real (nonexistent) path, not a MagicMock, so `.exists()` on a folder
+    # below it gives a real False rather than a truthy mock.
     config.global_config_dir = tmp_path / "global-config"
     # The service builds its executor on this manager, and CredentialStorage
     # reads real key/credential files from it.

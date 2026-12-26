@@ -1,4 +1,4 @@
-"""ScriptHandler scope: writes target one dir, reads merge project then global."""
+"""ScriptHandler scope: a write goes to one folder, a read finds what a run does."""
 
 from __future__ import annotations
 
