@@ -1,6 +1,5 @@
 """Script management handler for MCP server."""
 
-import contextlib
 import os
 import posixpath
 import subprocess
@@ -113,14 +112,9 @@ class ScriptHandler:
         self._config_manager = ctx.config_manager
 
     def _get_scripts_dir(self) -> Path:
-        """The project's scripts folder, where scripts are created and deleted."""
-        if self._config_manager is not None:
-            local_config_dir = self._config_manager.local_config_dir
-            if local_config_dir is not None:
-                return local_config_dir / "scripts"
-        if self._project_path is not None:
-            return self._project_path / ".llm-orc" / "scripts"
-        return Path.cwd() / ".llm-orc" / "scripts"
+        """The scripts folder of the project a read searches."""
+        base = self._resolver().base_dir()
+        return base / ScriptResolver.LLM_ORC_DIR / ScriptResolver.SCRIPTS_DIR
 
     def _global_scripts_dir(self) -> Path:
         if self._config_manager is None:
@@ -131,12 +125,8 @@ class ScriptHandler:
         """Write directory for one scope; None when the project has none."""
         if scope == "global":
             return self._global_scripts_dir()
-        if (
-            self._config_manager is not None
-            and self._config_manager.local_config_dir is None
-        ):
-            return None
-        return self._get_scripts_dir()
+        scripts_dir = self._get_scripts_dir()
+        return scripts_dir if scripts_dir.parent.is_dir() else None
 
     def _resolver(self) -> ScriptResolver:
         """A new one each call, so no answer is from before a create, a delete
@@ -384,19 +374,12 @@ class ScriptHandler:
                 f"Script '{name}' is not in scope '{scope}'; "
                 f"a run finds it outside the scripts folders at {path}"
             )
-        if tier != scope:
+        # A project tier means the project has a folder; the check is for mypy.
+        if tier != scope or scripts_dir is None:
             raise not_in_scope("Script", name, scope, tier, path)
-        if scripts_dir is not None:
-            # Refused only when the run's project is not the one here, and then
-            # the message below says what to do about it.
-            with contextlib.suppress(ValueError):
-                return resolve_in_dir(
-                    scope_dir=scripts_dir,
-                    filename=os.path.abspath(path),
-                    scope=scope,
-                    label="Script",
-                )
-        raise ValueError(
-            f"Script '{name}' is at {path}, in a project directory made "
-            "after llm-orc started; restart llm-orc to delete it"
+        return resolve_in_dir(
+            scope_dir=scripts_dir,
+            filename=os.path.abspath(path),
+            scope=scope,
+            label="Script",
         )

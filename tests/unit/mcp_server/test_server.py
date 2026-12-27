@@ -1125,13 +1125,7 @@ class TestMCPServerHelperMethods:
     def test_get_scripts_dir_with_project_path(
         self, server: MCPServer, tmp_path: Path
     ) -> None:
-        """Get scripts dir uses project path when set.
-
-        This is the fallback path: local_config_dir takes priority when
-        the configuration manager has found a project tier, so it must
-        be cleared here to isolate the project_path branch under test.
-        """
-        _mock_config(server).local_config_dir = None
+        """Get scripts dir uses project path when set."""
         server._script_handler._project_path = tmp_path / "my-project"
 
         result = server._script_handler._get_scripts_dir()
@@ -1142,7 +1136,6 @@ class TestMCPServerHelperMethods:
         self, server: MCPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Get scripts dir defaults to .llm-orc/scripts when no project path."""
-        _mock_config(server).local_config_dir = None
         monkeypatch.chdir(tmp_path)
         server._script_handler._project_path = None
 
