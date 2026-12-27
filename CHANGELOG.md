@@ -56,6 +56,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refuses a name whose spellings already find a file in that scope.
 - `create_script` and `delete_script` refuse a name with `..` or a leading
   `__`.
+- The script tools and routes look for the project at each call, so one
+  made while a server runs is used without a restart.
+- `description` in `get_script`'s answer is a Python script's whole
+  docstring, where it dropped the opening line of one that runs over
+  several. For other languages it is empty.
 - A missing script is 404 over REST and a refused name 400, instead of
   500. The script tools and routes refuse an argument they do not declare.
 - The web page shows a script's source and what its test printed, and
