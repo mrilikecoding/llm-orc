@@ -37,9 +37,8 @@ def mock_config_manager(tmp_path: Path) -> Any:
     # hangs forever. Tests that set up an ensembles/profiles/scripts dir
     # use the `.llm-orc` convention below, matching this default.
     config.local_config_dir = tmp_path / ".llm-orc"
-    # A real (nonexistent) path, not a MagicMock: ScriptHandler's read paths
-    # merge project and global unconditionally, so `.exists()` on the global
-    # scripts dir must give a real False rather than a truthy mock.
+    # A real (nonexistent) path, not a MagicMock, so `.exists()` on a folder
+    # below it gives a real False rather than a truthy mock.
     config.global_config_dir = tmp_path / "global-config"
     # The service builds its executor on this manager, and CredentialStorage
     # reads real key/credential files from it.
@@ -267,6 +266,11 @@ class TestMCPServerDeleteEnsemble:
             )
 
 
+def _project_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows apart from what ships with llm-orc."""
+    return [row for row in result["scripts"] if row["scope"] != "packaged"]
+
+
 class TestMCPServerListScripts:
     """Tests for list_scripts tool."""
 
@@ -279,7 +283,7 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert result["scripts"] == []
+        assert _project_rows(result) == []
 
     @pytest.mark.asyncio
     async def test_list_scripts_finds_scripts(
@@ -293,9 +297,10 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["name"] == "uppercase"
-        assert result["scripts"][0]["category"] == "transform"
+        rows = _project_rows(result)
+        assert [(row["name"], row["category"]) for row in rows] == [
+            ("transform/uppercase.py", "transform")
+        ]
 
     @pytest.mark.asyncio
     async def test_list_scripts_filters_by_category(
@@ -313,8 +318,7 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {"category": "transform"})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["category"] == "transform"
+        assert [row["name"] for row in result["scripts"]] == ["transform/upper.py"]
 
     @pytest.mark.asyncio
     async def test_list_scripts_finds_root_level_scripts(
@@ -330,9 +334,9 @@ class TestMCPServerListScripts:
 
         result = await server.call_tool("list_scripts", {})
 
-        assert len(result["scripts"]) == 1
-        assert result["scripts"][0]["name"] == "aggregator"
-        assert result["scripts"][0]["category"] == ""  # No category for root scripts
+        rows = _project_rows(result)
+        assert [row["name"] for row in rows] == ["aggregator.py"]
+        assert rows[0]["category"] == ""  # No category for root scripts
 
 
 class TestMCPServerLibraryBrowse:
@@ -799,13 +803,7 @@ class TestMCPServerScriptTools:
     async def test_get_script_requires_name(self, server: MCPServer) -> None:
         """Get script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool("get_script", {"category": "extraction"})
-
-    @pytest.mark.asyncio
-    async def test_get_script_requires_category(self, server: MCPServer) -> None:
-        """Get script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("get_script", {"name": "test"})
+            await server.call_tool("get_script", {})
 
     @pytest.mark.asyncio
     async def test_get_script_not_found(
@@ -815,9 +813,7 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         with pytest.raises(ValueError, match="not found"):
-            await server.call_tool(
-                "get_script", {"name": "nonexistent", "category": "extraction"}
-            )
+            await server.call_tool("get_script", {"name": "extraction/nonexistent.py"})
 
     @pytest.mark.asyncio
     async def test_get_script_returns_details(
@@ -830,12 +826,9 @@ class TestMCPServerScriptTools:
         (scripts_dir / "test.py").write_text(script_content)
         server._script_handler._project_path = tmp_path
 
-        result = await server.call_tool(
-            "get_script", {"name": "test", "category": "extraction"}
-        )
+        result = await server.call_tool("get_script", {"name": "extraction/test.py"})
 
-        assert result["name"] == "test"
-        assert result["category"] == "extraction"
+        assert result["name"] == "extraction/test.py"
         assert "source" in result
         assert "Test script for extraction" in result["description"]
 
@@ -843,24 +836,19 @@ class TestMCPServerScriptTools:
     async def test_create_script_requires_name(self, server: MCPServer) -> None:
         """Create script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool("create_script", {"category": "extraction"})
-
-    @pytest.mark.asyncio
-    async def test_create_script_requires_category(self, server: MCPServer) -> None:
-        """Create script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("create_script", {"name": "test"})
+            await server.call_tool("create_script", {})
 
     @pytest.mark.asyncio
     async def test_create_script_basic_template(
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """Create script with basic template."""
+        (tmp_path / ".llm-orc").mkdir()
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "create_script",
-            {"name": "new-script", "category": "utils", "template": "basic"},
+            {"name": "utils/new-script.py", "template": "basic"},
         )
 
         assert result["created"] is True
@@ -874,11 +862,12 @@ class TestMCPServerScriptTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """Create script with extraction template."""
+        (tmp_path / ".llm-orc").mkdir()
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(
             "create_script",
-            {"name": "extractor", "category": "extraction", "template": "extraction"},
+            {"name": "extraction/extractor.py", "template": "extraction"},
         )
 
         assert result["created"] is True
@@ -899,23 +888,13 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         with pytest.raises(ValueError, match="already exists"):
-            await server.call_tool(
-                "create_script", {"name": "existing", "category": "extraction"}
-            )
+            await server.call_tool("create_script", {"name": "extraction/existing.py"})
 
     @pytest.mark.asyncio
     async def test_delete_script_requires_name(self, server: MCPServer) -> None:
         """Delete script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool(
-                "delete_script", {"category": "extraction", "confirm": True}
-            )
-
-    @pytest.mark.asyncio
-    async def test_delete_script_requires_category(self, server: MCPServer) -> None:
-        """Delete script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("delete_script", {"name": "test", "confirm": True})
+            await server.call_tool("delete_script", {"confirm": True})
 
     @pytest.mark.asyncio
     async def test_delete_script_requires_confirmation(self, server: MCPServer) -> None:
@@ -923,7 +902,7 @@ class TestMCPServerScriptTools:
         with pytest.raises(ValueError, match="Confirmation required"):
             await server.call_tool(
                 "delete_script",
-                {"name": "test", "category": "extraction", "confirm": False},
+                {"name": "extraction/test.py", "confirm": False},
             )
 
     @pytest.mark.asyncio
@@ -936,7 +915,7 @@ class TestMCPServerScriptTools:
         with pytest.raises(ValueError, match="not found"):
             await server.call_tool(
                 "delete_script",
-                {"name": "nonexistent", "category": "extraction", "confirm": True},
+                {"name": "extraction/nonexistent.py", "confirm": True},
             )
 
     @pytest.mark.asyncio
@@ -952,7 +931,7 @@ class TestMCPServerScriptTools:
 
         result = await server.call_tool(
             "delete_script",
-            {"name": "test", "category": "extraction", "confirm": True},
+            {"name": "extraction/test.py", "confirm": True},
         )
 
         assert result["deleted"] is True
@@ -962,15 +941,7 @@ class TestMCPServerScriptTools:
     async def test_test_script_requires_name(self, server: MCPServer) -> None:
         """Test script requires name."""
         with pytest.raises(ValueError, match="name is required"):
-            await server.call_tool(
-                "test_script", {"category": "extraction", "input": "test"}
-            )
-
-    @pytest.mark.asyncio
-    async def test_test_script_requires_category(self, server: MCPServer) -> None:
-        """Test script requires category."""
-        with pytest.raises(ValueError, match="category is required"):
-            await server.call_tool("test_script", {"name": "test", "input": "test"})
+            await server.call_tool("test_script", {"input": "test"})
 
     @pytest.mark.asyncio
     async def test_test_script_runs_script(
@@ -985,7 +956,7 @@ class TestMCPServerScriptTools:
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(
-            "test_script", {"name": "echo", "category": "utils", "input": "hello"}
+            "test_script", {"name": "utils/echo.py", "input": "hello"}
         )
 
         assert result["success"] is True
@@ -1143,24 +1114,10 @@ class TestMCPServerHelperMethods:
 
         assert result == ""
 
-    def test_strip_docstring_quotes(self, server: MCPServer) -> None:
-        """Strip triple quotes from docstring."""
-        text = '"""Test docstring"""'
-
-        result = server._script_handler._strip_docstring_quotes(text)
-
-        assert result == "Test docstring"
-
     def test_get_scripts_dir_with_project_path(
         self, server: MCPServer, tmp_path: Path
     ) -> None:
-        """Get scripts dir uses project path when set.
-
-        This is the fallback path: local_config_dir takes priority when
-        the configuration manager has found a project tier, so it must
-        be cleared here to isolate the project_path branch under test.
-        """
-        _mock_config(server).local_config_dir = None
+        """Get scripts dir uses project path when set."""
         server._script_handler._project_path = tmp_path / "my-project"
 
         result = server._script_handler._get_scripts_dir()
@@ -1171,7 +1128,6 @@ class TestMCPServerHelperMethods:
         self, server: MCPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Get scripts dir defaults to .llm-orc/scripts when no project path."""
-        _mock_config(server).local_config_dir = None
         monkeypatch.chdir(tmp_path)
         server._script_handler._project_path = None
 

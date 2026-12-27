@@ -464,20 +464,15 @@ class TestRefusals:
         with pytest.raises(ShipError, match="'/nowhere/x.py'.*absolute path"):
             _ship(service, "top")
 
-    def test_a_bare_name_that_is_a_file_in_the_cwd_is_refused(
-        self,
-        project: Path,
-        service: OrchestraService,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
+    def test_a_bare_name_that_is_a_file_in_the_project_folder_is_refused(
+        self, project: Path, service: OrchestraService
     ) -> None:
         """Review focus 4: shipped, the remote would run it as inline
         shell (the ``date`` case)."""
-        _write(tmp_path / "cwd" / "date", "#!/bin/sh\necho mine\n")
-        monkeypatch.chdir(tmp_path / "cwd")
+        _write(project / "date", "#!/bin/sh\necho mine\n")
         _uses(project, "date")
 
-        with pytest.raises(ShipError, match="'date'.*working directory"):
+        with pytest.raises(ShipError, match="'date'.*project's folder"):
             _ship(service, "top")
 
     def test_a_script_that_is_not_utf8_is_refused_naming_it(

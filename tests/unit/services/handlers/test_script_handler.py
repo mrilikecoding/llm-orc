@@ -1,7 +1,8 @@
-"""ScriptHandler scope: writes target one dir, reads merge project then global."""
+"""ScriptHandler scope: a write goes to one folder, a read finds what a run does."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,7 @@ class TestScriptScope:
         assert not expected.parent.exists()
 
         result = await handler.create_script(
-            {"name": "shout", "category": "util", "scope": "global"}
+            {"name": "util/shout.py", "scope": "global"}
         )
 
         assert result["scope"] == "global"
@@ -40,7 +41,7 @@ class TestScriptScope:
         (tmp_path / ".llm-orc").mkdir()
         handler = _handler(tmp_path)
 
-        result = await handler.create_script({"name": "mine", "category": "util"})
+        result = await handler.create_script({"name": "util/mine.py"})
 
         assert result["scope"] == "project"
         assert (
@@ -51,43 +52,37 @@ class TestScriptScope:
     async def test_list_reports_scope_and_includes_global(self, tmp_path: Path) -> None:
         (tmp_path / ".llm-orc").mkdir()
         handler = _handler(tmp_path)
-        await handler.create_script({"name": "p", "category": "util"})
-        await handler.create_script(
-            {"name": "g", "category": "util", "scope": "global"}
-        )
+        await handler.create_script({"name": "util/p.py"})
+        await handler.create_script({"name": "util/g.py", "scope": "global"})
 
         listed = await handler.list_scripts({})
 
-        by_name = {s["name"]: s["scope"] for s in listed["scripts"]}
-        assert by_name == {"p": "project", "g": "global"}
+        by_name = {
+            s["name"]: s["scope"] for s in listed["scripts"] if s["scope"] != "packaged"
+        }
+        assert by_name == {"util/p.py": "project", "util/g.py": "global"}
 
     async def test_get_and_test_find_global_script(self, tmp_path: Path) -> None:
         handler = _handler(tmp_path)
-        await handler.create_script(
-            {"name": "g", "category": "util", "scope": "global"}
-        )
+        await handler.create_script({"name": "util/g.py", "scope": "global"})
 
-        got = await handler.get_script({"name": "g", "category": "util"})
-        ran = await handler.test_script(
-            {"name": "g", "category": "util", "input": "ping"}
-        )
+        got = await handler.get_script({"name": "util/g.py"})
+        ran = await handler.test_script({"name": "util/g.py", "input": "ping"})
 
         assert (
             Path(got["path"])
             == resolve_global_config_dir() / "scripts" / "util" / "g.py"
         )
         assert ran["success"] is True
-        assert ran["stdout"].strip() == "ping"
+        assert json.loads(ran["stdout"])["input"] == "ping"
 
     async def test_project_shadows_global_on_read(self, tmp_path: Path) -> None:
         (tmp_path / ".llm-orc").mkdir()
         handler = _handler(tmp_path)
-        await handler.create_script(
-            {"name": "twin", "category": "util", "scope": "global"}
-        )
-        await handler.create_script({"name": "twin", "category": "util"})
+        await handler.create_script({"name": "util/twin.py", "scope": "global"})
+        await handler.create_script({"name": "util/twin.py"})
 
-        got = await handler.get_script({"name": "twin", "category": "util"})
+        got = await handler.get_script({"name": "util/twin.py"})
 
         assert (
             Path(got["path"]) == tmp_path / ".llm-orc" / "scripts" / "util" / "twin.py"
@@ -98,13 +93,12 @@ class TestScriptScope:
     ) -> None:
         (tmp_path / ".llm-orc").mkdir()
         handler = _handler(tmp_path)
-        created = await handler.create_script({"name": "keep", "category": "util"})
+        created = await handler.create_script({"name": "util/keep.py"})
 
         with pytest.raises(ValueError, match=r"not in scope 'global'.*project tier"):
             await handler.delete_script(
                 {
-                    "name": "keep",
-                    "category": "util",
+                    "name": "util/keep.py",
                     "confirm": True,
                     "scope": "global",
                 }
@@ -117,12 +111,12 @@ class TestScriptScope:
     ) -> None:
         handler = _handler(tmp_path)
         created = await handler.create_script(
-            {"name": "only-global", "category": "util", "scope": "global"}
+            {"name": "util/only-global.py", "scope": "global"}
         )
 
         with pytest.raises(ValueError, match=r"not in scope 'project'.*global tier"):
             await handler.delete_script(
-                {"name": "only-global", "category": "util", "confirm": True}
+                {"name": "util/only-global.py", "confirm": True}
             )
 
         assert Path(created["path"]).exists()
@@ -133,9 +127,7 @@ class TestScriptScope:
         handler = ScriptHandler(project_path=tmp_path)
 
         with pytest.raises(ValueError, match="global"):
-            await handler.create_script(
-                {"name": "x", "category": "util", "scope": "global"}
-            )
+            await handler.create_script({"name": "util/x.py", "scope": "global"})
 
     async def test_project_scope_without_project_dir_errors_and_writes_nothing(
         self, tmp_path: Path
@@ -143,7 +135,7 @@ class TestScriptScope:
         handler = _handler(tmp_path)  # no .llm-orc created
 
         with pytest.raises(ValueError, match=r"No project directory.*scope: global"):
-            await handler.create_script({"name": "orphan", "category": "util"})
+            await handler.create_script({"name": "util/orphan.py"})
 
         expected = resolve_global_config_dir() / "scripts" / "util" / "orphan.py"
         assert not expected.exists()
@@ -153,12 +145,12 @@ class TestScriptScope:
     ) -> None:
         handler = _handler(tmp_path)  # no .llm-orc created
         created = await handler.create_script(
-            {"name": "only-global", "category": "util", "scope": "global"}
+            {"name": "util/only-global.py", "scope": "global"}
         )
 
         with pytest.raises(ValueError, match=r"not in scope 'project'.*global tier"):
             await handler.delete_script(
-                {"name": "only-global", "category": "util", "confirm": True}
+                {"name": "util/only-global.py", "confirm": True}
             )
 
         assert Path(created["path"]).exists()
@@ -172,12 +164,13 @@ class TestScriptScope:
         monkeypatch.chdir(sub)
         handler = ScriptHandler(config_manager=ConfigurationManager(provision=False))
 
-        created = await handler.create_script({"name": "w", "category": "util"})
+        created = await handler.create_script({"name": "util/w.py"})
         listed = await handler.list_scripts({})
-        got = await handler.get_script({"name": "w", "category": "util"})
+        got = await handler.get_script({"name": "util/w.py"})
 
         assert (
             Path(created["path"]) == tmp_path / ".llm-orc" / "scripts" / "util" / "w.py"
         )
-        assert [s["name"] for s in listed["scripts"]] == ["w"]
+        names = [s["name"] for s in listed["scripts"] if s["scope"] != "packaged"]
+        assert names == ["util/w.py"]
         assert Path(got["path"]) == Path(created["path"])

@@ -29,7 +29,10 @@ class HelpHandler:
                 "subdirs": {
                     "ensembles/": "Project ensembles (YAML files)",
                     "profiles/": "Model profiles",
-                    "scripts/": "Primitive scripts by category",
+                    "scripts/": (
+                        "Scripts, named as an ensemble writes them in script:, "
+                        "with folders and ending (cat/who.py)"
+                    ),
                     "artifacts/": ("Execution results (auto-generated)"),
                 },
             },
@@ -134,7 +137,9 @@ class HelpHandler:
                 "list_profiles, create_profile, update_profile, delete_profile"
             ),
             "script_management": (
-                "list_scripts, get_script, test_script, create_script, delete_script"
+                "list_scripts, get_script, test_script, create_script, "
+                "delete_script; a script's name is what an ensemble writes in "
+                "script:, with its folders and its ending, such as cat/who.py"
             ),
             "library": ("library_browse, library_copy, library_search, library_info"),
             "artifacts": (

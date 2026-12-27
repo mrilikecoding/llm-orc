@@ -333,7 +333,6 @@ def init(project_name: str | None) -> None:
       llm-orc init --project-name my-ensemble-project
 
     Ready! After init, try:
-      llm-orc scripts list          # See installed primitives
       llm-orc list-ensembles        # See example ensembles
     """
     init_local_config(project_name)
@@ -436,7 +435,10 @@ def library() -> None:
 
 @cli.group()
 def scripts() -> None:
-    """Script management commands."""
+    """Script management commands.
+
+    The web page and the list_scripts tool list the names.
+    """
     pass
 
 
@@ -697,38 +699,20 @@ def mcp_serve(transport: str, port: int) -> None:
             click.echo("\nShutting down MCP server...", err=True)
 
 
-@scripts.command("list")
-@click.option(
-    "--format",
-    "format_type",
-    type=click.Choice(["text", "json"]),
-    default="text",
-    help="Output format",
-)
-def scripts_list(format_type: str) -> None:
-    """List available scripts."""
-    from llm_orc.cli_commands import scripts_list_command
-
-    scripts_list_command(format_type)
-
-
-@scripts.command("show")
-@click.argument("name")
-def scripts_show(name: str) -> None:
-    """Show script documentation."""
-    from llm_orc.cli_commands import scripts_show_command
-
-    scripts_show_command(name)
-
-
 @scripts.command("test")
 @click.argument("name")
+@click.option("--input", "input_data", help="Input text, as for invoke")
 @click.option("--parameters", help="JSON parameters for the script")
-def scripts_test(name: str, parameters: str | None) -> None:
-    """Test script with parameters."""
+def scripts_test(name: str, input_data: str | None, parameters: str | None) -> None:
+    """Run a script on the file and input a run would use.
+
+    NAME is what an ensemble writes in script:, such as cat/who.py. With no
+    --input the script gets what invoke would: piped text, else a stock
+    sentence.
+    """
     from llm_orc.cli_commands import scripts_test_command
 
-    scripts_test_command(name, parameters)
+    scripts_test_command(name, parameters, input_data)
 
 
 @artifacts.command("list")

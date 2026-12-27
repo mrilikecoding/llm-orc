@@ -113,6 +113,16 @@ def resolve_unlinked(base_dir: Path, name: str, *, label: str) -> Path:
     return base_dir / name
 
 
+def not_in_scope(
+    label: str, name: str, scope: str, tier: str, path: Path | str
+) -> ValueError:
+    """What a write says of a name that lives in a tier other than its own."""
+    return ValueError(
+        f"{label} '{name}' is not in scope '{scope}'; "
+        f"it lives in the {tier} tier at {path}"
+    )
+
+
 def find_in_scope(
     *,
     name: str,
@@ -140,8 +150,5 @@ def find_in_scope(
             scope_dir=Path(directory), filename=filename, scope=scope, label=label
         )
         if other.exists():
-            raise ValueError(
-                f"{label} '{name}' is not in scope '{scope}'; "
-                f"it lives in the {classify(other)} tier at {other}"
-            )
+            raise not_in_scope(label, name, scope, classify(other), other)
     raise NotFoundInScopeError(f"{label} not found: {name}")

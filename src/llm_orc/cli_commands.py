@@ -850,27 +850,6 @@ def _format_json_output(data: Any) -> None:
     click.echo(json.dumps(data, indent=2))
 
 
-def scripts_list_command(format_type: str) -> None:
-    """List available scripts."""
-    from llm_orc.cli_modules.commands.script_commands import list_scripts_impl
-
-    json_output = format_type == "json"
-    output = list_scripts_impl(category=None, json_output=json_output)
-    click.echo(output)
-
-
-def scripts_show_command(script_name: str) -> None:
-    """Show script documentation."""
-    from llm_orc.cli_modules.commands.script_commands import show_script_impl
-
-    try:
-        output = show_script_impl(script_name)
-        click.echo(output)
-    except (FileNotFoundError, KeyError):
-        click.echo(f"Script '{script_name}' not found", err=True)
-        raise SystemExit(1) from None
-
-
 def _parse_json_parameters(parameters_json: str | None) -> dict[str, Any]:
     """Parse JSON parameters with error handling."""
     if not parameters_json:
@@ -888,24 +867,35 @@ def _parse_json_parameters(parameters_json: str | None) -> dict[str, Any]:
         raise SystemExit(1) from e
 
 
-def scripts_test_command(script_name: str, parameters_json: str | None) -> None:
-    """Test script with parameters."""
-    from llm_orc.core.execution.scripting.resolver import ScriptResolver
+def scripts_test_command(
+    script_name: str, parameters_json: str | None, input_option: str | None
+) -> None:
+    """Run one script as a run would, and print the file and what it wrote."""
+    from llm_orc.cli_modules.utils.service_utils import ask, looking_service
 
-    resolver = ScriptResolver()
     parameters = _parse_json_parameters(parameters_json)
+    input_data = _resolve_input_data(None, input_option)
+    result = ask(looking_service().run_script_test(script_name, input_data, parameters))
 
-    # Execute script test
-    result = resolver.test_script(script_name, parameters)
-
-    if result["success"]:
-        click.echo(result["output"])
-        click.echo(f"Duration: {result['duration_ms']}ms")
-    else:
-        click.echo(result["output"], err=True)
-        if "error" in result:
-            click.echo(f"Error: {result['error']}", err=True)
+    click.echo(result["path"])
+    click.echo(result.get("stdout", ""), nl=False)
+    click.echo(result.get("stderr", ""), nl=False, err=True)
+    if "error" in result:
+        click.echo(f"Error: {result['error']}", err=True)
+    if not result["success"]:
+        if "return_code" in result:
+            _say_why_a_script_failed(result)
         raise SystemExit(1)
+
+
+def _say_why_a_script_failed(result: dict[str, Any]) -> None:
+    """The last line on stderr, on a line of its own."""
+    written = result["stderr"] or result["stdout"]
+    if written and not written.endswith("\n"):
+        click.echo(err=True)
+    code = result["return_code"]
+    why = f"exit code {code}" if code else "the script reports failure"
+    click.echo(f"Failed: {why}", err=True)
 
 
 def artifacts_list_command(format_type: str) -> None:

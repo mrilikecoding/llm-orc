@@ -170,35 +170,33 @@ class TestScriptNamesStayInScope:
     def _handler(self, project: Path) -> ScriptHandler:
         return ScriptHandler(project_path=project, config_manager=_config(project))
 
-    @pytest.mark.parametrize("category", ["..", "ABS"])
-    async def test_delete_refuses(self, project: Path, category: str) -> None:
+    @pytest.mark.parametrize("folder", ["..", "ABS"])
+    async def test_delete_refuses(self, project: Path, folder: str) -> None:
         outside = project / ".llm-orc" / "outside.py"
         outside.write_text("print('x')\n")
-        if category == "ABS":
-            category = str(project / ".llm-orc")
+        if folder == "ABS":
+            folder = str(project / ".llm-orc")
 
         with pytest.raises(ValueError, match="outside"):
             await self._handler(project).delete_script(
-                {"name": "outside", "category": category, "confirm": True}
+                {"name": f"{folder}/outside.py", "confirm": True}
             )
 
         assert outside.exists()
 
-    @pytest.mark.parametrize("category", ["..", "ABS"])
-    async def test_create_refuses(self, project: Path, category: str) -> None:
-        if category == "ABS":
-            category = str(project / ".llm-orc")
+    @pytest.mark.parametrize("folder", ["..", "ABS"])
+    async def test_create_refuses(self, project: Path, folder: str) -> None:
+        if folder == "ABS":
+            folder = str(project / ".llm-orc")
 
         with pytest.raises(ValueError, match="outside"):
-            await self._handler(project).create_script(
-                {"name": "outside", "category": category}
-            )
+            await self._handler(project).create_script({"name": f"{folder}/outside.py"})
 
         assert not (project / ".llm-orc" / "outside.py").exists()
 
 
 class TestScriptLookupsStayInScope:
-    """``get_script`` and ``test_script`` find a script by ``category/name``;
+    """``get_script`` and ``test_script`` find a script by its name;
     neither may read or run a file above the scripts directory."""
 
     def _handler(self, project: Path) -> ScriptHandler:
@@ -210,15 +208,13 @@ class TestScriptLookupsStayInScope:
         script.write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
         return script, marker
 
-    async def test_get_script_refuses_a_category_above_the_scripts_dir(
+    async def test_get_script_refuses_a_name_above_the_scripts_dir(
         self, project: Path
     ) -> None:
         self._outside_script(project)
 
         with pytest.raises(ValueError, match="outside"):
-            await self._handler(project).get_script(
-                {"name": "outside", "category": ".."}
-            )
+            await self._handler(project).get_script({"name": "../outside.py"})
 
     async def test_test_script_does_not_run_a_script_above_the_scripts_dir(
         self, project: Path
@@ -226,30 +222,26 @@ class TestScriptLookupsStayInScope:
         _script, marker = self._outside_script(project)
 
         with pytest.raises(ValueError, match="outside"):
-            await self._handler(project).test_script(
-                {"name": "outside", "category": ".."}
-            )
+            await self._handler(project).test_script({"name": "../outside.py"})
 
         assert not marker.exists()
 
-    async def test_a_longer_category_is_refused_too(self, project: Path) -> None:
+    async def test_a_longer_climb_is_refused_too(self, project: Path) -> None:
         _script, marker = self._outside_script(project)
 
         with pytest.raises(ValueError, match="outside"):
             await self._handler(project).test_script(
-                {"name": "outside", "category": "../../.llm-orc"}
+                {"name": "../../.llm-orc/outside.py"}
             )
 
         assert not marker.exists()
 
-    async def test_a_script_inside_a_category_still_runs(self, project: Path) -> None:
+    async def test_a_script_inside_a_folder_still_runs(self, project: Path) -> None:
         inner = project / ".llm-orc" / "scripts" / "cat" / "ok.py"
         inner.parent.mkdir()
         inner.write_text("print('fine')\n")
 
-        result = await self._handler(project).test_script(
-            {"name": "ok", "category": "cat"}
-        )
+        result = await self._handler(project).test_script({"name": "cat/ok.py"})
 
         assert result["stdout"].strip() == "fine"
 
@@ -634,7 +626,7 @@ class TestWritesDoNotFollowALinkOutside:
         with pytest.raises(ValueError, match="not allowed"):
             await ScriptHandler(
                 project_path=project, config_manager=_config(project)
-            ).create_script({"name": "evil", "category": "cat"})
+            ).create_script({"name": "cat/evil.py"})
 
         assert not outside.exists()
 
@@ -705,7 +697,7 @@ class TestUnusableNamesAreRefusals:
         with pytest.raises(ValueError, match="not allowed"):
             await ScriptHandler(
                 project_path=project, config_manager=_config(project)
-            ).get_script({"name": "a" * 4000, "category": "cat"})
+            ).get_script({"name": f"cat/{'a' * 4000}.py"})
 
     async def test_create_ensemble_into_a_new_subdirectory_makes_it(
         self, project: Path

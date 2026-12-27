@@ -381,8 +381,8 @@ class TestTheGateOnARunLayerView:
 
 
 class TestThePairIsOneThing:
-    """A view with no project dir would resolve scripts against the cwd
-    while the executor uses the service's project path: gate ready, run
+    """A view with no project dir would resolve scripts from the cwd's
+    project while the executor uses the service's project path: gate ready, run
     failed. Half a pair is an error, not a fallback."""
 
     async def _root(self, project: Path) -> EnsembleConfig:

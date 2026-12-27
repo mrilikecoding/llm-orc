@@ -33,14 +33,14 @@ agents:
 
 ### 2. Pure Primitive-Driven Architecture
 
-Complex behaviors emerge from primitive composition. No special modes or infrastructure:
+Complex behaviors emerge from primitive composition. No special modes or infrastructure. In the examples on this page, a script under `scripts/` is one you write:
 
 ```yaml
 # Interactive game = loop + user input + LLM generation
 name: cyberpunk-detective
 agents:
   - name: game-loop
-    script: primitives/control-flow/loop_until_quit.py
+    script: scripts/game/loop_until_quit.py
 
   - name: player-input
     script: primitives/user-interaction/get_user_input.py
@@ -53,7 +53,7 @@ agents:
 
 ### 3. Library-Based Content Separation
 
-Primitives live in `llm-orchestra-library` submodule, not in core application:
+Primitives ship with llm-orc, in `src/llm_orc/primitives/`. The `llm-orchestra-library` submodule holds ensembles, profiles and domain-specific scripts:
 
 ```
 llm-orc/                          # Orchestration infrastructure
@@ -62,14 +62,13 @@ llm-orc/                          # Orchestration infrastructure
     ├── core/execution/
     │   └── scripting/
     │       └── resolver.py       # Script discovery
+    ├── primitives/               # The primitive scripts
     └── schemas/script_agent.py   # Type-safe I/O schemas
 
 llm-orchestra-library/            # Orchestrable content
-└── primitives/
-    ├── file-ops/
-    ├── user-interaction/
-    ├── data-transform/
-    └── research/
+├── ensembles/
+├── profiles/
+└── scripts/specialized/
 ```
 
 ## Agent Type Comparison
@@ -169,9 +168,8 @@ sequenceDiagram
     participant Script as External Script
     participant Context as AgentContext
 
-    Executor->>Resolver: resolve_script_path("primitives/read_file.py")
-    Resolver->>Resolver: Check .llm-orc/scripts/primitives/
-    Resolver->>Resolver: Check llm-orchestra-library/primitives/
+    Executor->>Resolver: resolve_script_path("primitives/file-ops/read_file.py")
+    Resolver->>Resolver: Search the folders under Search Path Priority
     Resolver-->>Executor: /path/to/read_file.py
 
     Executor->>Agent: execute(input_data, context)
@@ -228,6 +226,8 @@ graph LR
 All script agents communicate via JSON I/O following Pydantic schemas:
 
 ### Input Schema (ScriptAgentInput)
+
+An agent with `depends_on` gets this shape. An agent with no `depends_on` gets `input`, `parameters` and `context` instead. In a run, `get_user_input.py` and `confirm_action.py` get the typed answer as `input`, with `parameters`, either way. See [What a script receives](primitive-script-development.md#what-a-script-receives).
 
 ```python
 class ScriptAgentInput(BaseModel):
@@ -325,53 +325,25 @@ the listed files with the script. Rules and examples:
 
 ### Search Path Priority
 
-ScriptResolver finds scripts in this order:
+A name starts from the project's folder, the nearest one upwards that holds `.llm-orc` (the current directory with no project). ScriptResolver looks in this order, and takes the first file:
 
-1. **Relative paths from project root** - `.llm-orc/scripts/`
-2. **Library primitives** - `llm-orchestra-library/primitives/`
-3. **Absolute paths** - `/usr/local/bin/script.py`
-4. **Inline content** - Backward compatibility (deprecated)
+1. A run's own shipped scripts
+2. `.llm-orc/scripts/`, `.llm-orc/`, then the project's folder
+3. The installed package, for `primitives/...`
+4. `llm-orchestra-library/` in the project's folder
+5. The global `scripts/`
+6. The scripts packaged with llm-orc
 
-```mermaid
-graph TD
-    START[Script Reference: primitives/read_file.py]
-
-    CHECK1{Exists in<br/>.llm-orc/scripts/?}
-    CHECK2{Exists in<br/>library/primitives/?}
-    CHECK3{Absolute path<br/>exists?}
-    CHECK4{Inline content?}
-
-    FOUND1[Use local project script]
-    FOUND2[Use library primitive]
-    FOUND3[Use absolute path]
-    FOUND4[Use inline content]
-    ERROR[ScriptNotFoundError]
-
-    START --> CHECK1
-    CHECK1 -->|Yes| FOUND1
-    CHECK1 -->|No| CHECK2
-    CHECK2 -->|Yes| FOUND2
-    CHECK2 -->|No| CHECK3
-    CHECK3 -->|Yes| FOUND3
-    CHECK3 -->|No| CHECK4
-    CHECK4 -->|Yes| FOUND4
-    CHECK4 -->|No| ERROR
-
-    style FOUND1 fill:#90EE90
-    style FOUND2 fill:#90EE90
-    style FOUND3 fill:#90EE90
-    style FOUND4 fill:#FFE4B5
-    style ERROR fill:#FFB6C6
-```
+An absolute path is used as it is. A name with no slash and no script ending is a file in the project's folder, else text run in a shell.
 
 ### Example Resolution
 
 ```yaml
 agents:
-  # Resolved from library
+  # Resolved from the installed package
   - name: reader
     script: primitives/file-ops/read_file.py
-    # → llm-orchestra-library/primitives/file-ops/read_file.py
+    # → primitives/file_ops/read_file.py in the installed llm_orc package
 
   # Resolved from local project
   - name: custom-processor
@@ -386,43 +358,16 @@ agents:
 
 ## Primitive Categories
 
-### Core Primitives (in llm-orchestra-library)
+### Core Primitives
 
-#### File Operations (`primitives/file-ops/`)
-- `read_file.py` - Read file content with encoding support
-- `write_file.py` - Write content to file
-- `list_files.py` - List directory contents
-- `file_exists.py` - Check file existence
+llm-orc ships these six:
 
-#### User Interaction (`primitives/user-interaction/`)
-- `get_user_input.py` - Prompt for user input
-- `confirm_action.py` - Yes/no confirmation
-- `select_option.py` - Multiple choice selection
-- `pause_for_review.py` - Pause for human review
-
-#### Data Transformation (`primitives/data-transform/`)
-- `json_extract.py` - Extract fields from JSON
-- `json_merge.py` - Merge multiple JSON objects
-- `json_filter.py` - Filter JSON by criteria
-- `format_markdown.py` - Convert data to markdown
-
-#### Control Flow (`primitives/control-flow/`)
-- `loop_until.py` - Conditional looping
-- `replicate_n_times.py` - Repeat execution N times
-- `aggregate_results.py` - Combine multiple outputs
-- `conditional_execute.py` - Conditional execution
-
-#### Research & Analytics (`primitives/research/`)
-- `t_test.py` - Statistical significance testing
-- `anova.py` - Analysis of variance
-- `effect_size.py` - Cohen's d calculation
-- `compare_populations.py` - Population comparison
-
-#### Network Science (`primitives/network-science/`)
-- `generate_topology.py` - Create network topologies
-- `calculate_centrality.py` - Centrality metrics
-- `detect_communities.py` - Community detection
-- `measure_emergence.py` - Emergent properties
+- `primitives/file-ops/read_file.py` - Read file content with encoding support
+- `primitives/file-ops/write_file.py` - Write content to file
+- `primitives/user-interaction/get_user_input.py` - Prompt for user input
+- `primitives/user-interaction/confirm_action.py` - Yes/no confirmation
+- `primitives/data-transform/json_extract.py` - Extract fields from JSON
+- `primitives/control-flow/replicate_n_times.py` - List N replications, each with its own number and random seed
 
 ## Use Case Patterns
 
@@ -491,7 +436,7 @@ graph TB
 name: network-topology-study
 agents:
   - name: generate-network
-    script: primitives/network-science/generate_topology.py
+    script: scripts/network/generate_topology.py
     parameters:
       topology_type: small_world
       nodes: 100
@@ -499,7 +444,7 @@ agents:
       p: 0.1
 
   - name: calculate-metrics
-    script: primitives/network-science/calculate_centrality.py
+    script: scripts/network/calculate_centrality.py
     depends_on: [generate-network]
 
   - name: analyze-patterns
@@ -508,7 +453,7 @@ agents:
     depends_on: [calculate-metrics]
 
   - name: statistical-test
-    script: primitives/research/t_test.py
+    script: scripts/research/t_test.py
     depends_on: [analyze-patterns]
     parameters:
       baseline_type: random_network

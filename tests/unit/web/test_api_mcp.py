@@ -462,7 +462,7 @@ def _check_update_profile(
 
 
 def _setup_create_script(global_dir: Path) -> dict[str, Any]:
-    return {"name": "remote-made", "category": "util", "scope": "global"}
+    return {"name": "util/remote-made.py", "scope": "global"}
 
 
 def _check_create_script(
@@ -480,12 +480,7 @@ def _setup_delete_script(global_dir: Path) -> dict[str, Any]:
     target = global_dir / "scripts" / "util" / "only-global.py"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text('"""Only in global."""\n')
-    return {
-        "name": "only-global",
-        "category": "util",
-        "confirm": True,
-        "scope": "global",
-    }
+    return {"name": "util/only-global.py", "confirm": True, "scope": "global"}
 
 
 def _check_delete_script(

@@ -39,6 +39,7 @@ from llm_orc.services.remote_run import (
     preflight_remote,
     run_remote,
 )
+from llm_orc.services.script_operations import SCRIPT_OPERATIONS
 
 if TYPE_CHECKING:
     from llm_orc.core.execution.ensemble_execution import EnsembleExecutor
@@ -68,6 +69,9 @@ def _remote_problem(
             "holds a definition can send it to the remote itself"
         )
     return None
+
+
+_OPERATIONS = (*PROFILE_OPERATIONS, *ARTIFACT_OPERATIONS, *SCRIPT_OPERATIONS)
 
 
 class ProgressReporter(Protocol):
@@ -412,7 +416,6 @@ class MCPServer:
         """Register Phase 2 CRUD tools."""
         self._setup_ensemble_crud_tools()
         self._setup_operation_tools()
-        self._setup_script_tools()
         self._setup_library_extra_tools()
 
     def _setup_ensemble_crud_tools(self) -> None:
@@ -469,16 +472,6 @@ class MCPServer:
             return result
 
         @self._mcp.tool()
-        async def list_scripts(category: str | None = None) -> dict[str, Any]:
-            """List available primitive scripts.
-
-            Args:
-                category: Optional category to filter by
-            """
-            result = await self._service.list_scripts({"category": category})
-            return result
-
-        @self._mcp.tool()
         async def library_browse(
             browse_type: str = "all", category: str | None = None
         ) -> dict[str, Any]:
@@ -524,92 +517,8 @@ class MCPServer:
 
     def _setup_operation_tools(self) -> None:
         """Register the tools built from the operation tables."""
-        for operation in (*PROFILE_OPERATIONS, *ARTIFACT_OPERATIONS):
+        for operation in _OPERATIONS:
             self._mcp.add_operation(operation, lambda: self._service)
-
-    def _setup_script_tools(self) -> None:
-        """Register script management tools."""
-
-        @self._mcp.tool()
-        async def get_script(name: str, category: str) -> dict[str, Any]:
-            """Get script details.
-
-            Args:
-                name: Script name
-                category: Script category
-            """
-            result = await self._service.get_script(
-                {"name": name, "category": category}
-            )
-            return result
-
-        @self._mcp.tool()
-        async def test_script(
-            name: str,
-            category: str,
-            input: str,  # noqa: A002
-        ) -> dict[str, Any]:
-            """Test a script with sample input.
-
-            Args:
-                name: Script name
-                category: Script category
-                input: Test input data
-            """
-            result = await self._service.test_script(
-                {"name": name, "category": category, "input": input}
-            )
-            return result
-
-        @self._mcp.tool()
-        async def create_script(
-            name: str,
-            category: str,
-            template: str = "basic",
-            scope: Scope = "project",
-        ) -> dict[str, Any]:
-            """Create a new primitive script.
-
-            Args:
-                name: Script name
-                category: Script category
-                template: Template to use (basic, extraction, etc.)
-                scope: Where to write: "project" (default) or "global"
-            """
-            result = await self._service.create_script(
-                {
-                    "name": name,
-                    "category": category,
-                    "template": template,
-                    "scope": scope,
-                }
-            )
-            return result
-
-        @self._mcp.tool()
-        async def delete_script(
-            name: str,
-            category: str,
-            confirm: bool = False,
-            scope: Scope = "project",
-        ) -> dict[str, Any]:
-            """Delete a script.
-
-            Args:
-                name: Script name
-                category: Script category
-                confirm: Must be True to actually delete
-                scope: Which scope holds the item: "project" (default) or "global"
-            """
-            result = await self._service.delete_script(
-                {
-                    "name": name,
-                    "category": category,
-                    "confirm": confirm,
-                    "scope": scope,
-                }
-            )
-            return result
 
     def _setup_library_extra_tools(self) -> None:
         """Register library extra tools."""
@@ -929,20 +838,11 @@ class MCPServer:
             "list_ensembles": self._list_ensembles_tool,
             "create_ensemble": svc.create_ensemble,
             "delete_ensemble": svc.delete_ensemble,
-            # Scripts and library
-            "list_scripts": svc.list_scripts,
+            # Library
             "library_browse": svc.library_browse,
             "library_copy": svc.library_copy,
-            # Profiles and saved runs
-            **{
-                op.name: partial(op.handler, svc)
-                for op in (*PROFILE_OPERATIONS, *ARTIFACT_OPERATIONS)
-            },
-            # Script management
-            "get_script": svc.get_script,
-            "test_script": svc.test_script,
-            "create_script": svc.create_script,
-            "delete_script": svc.delete_script,
+            # Profiles, saved runs and scripts
+            **{op.name: partial(op.handler, svc) for op in _OPERATIONS},
             # Library extras
             "library_search": svc.library_search,
             "library_info": svc.library_info,

@@ -1,8 +1,6 @@
 """Tests for script resolution and discovery."""
 
 import os
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -163,243 +161,6 @@ class TestScriptResolver:
                 result2 = resolver.resolve_script_path("scripts/cached.py")
 
             assert result1 == result2
-
-    def test_list_available_scripts_empty_directory(self, tmp_path: Path) -> None:
-        """Test list_available_scripts with empty scripts directory still finds
-        package primitives."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            scripts = resolver.list_available_scripts()
-            # Only package primitives (no local scripts)
-            local_scripts = [
-                s
-                for s in scripts
-                if not (s.get("relative_path") or "").startswith("primitives/")
-            ]
-            assert local_scripts == []
-
-    def test_list_available_scripts_no_scripts_directory(self, tmp_path: Path) -> None:
-        """Test list_available_scripts when scripts directory doesn't exist."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            scripts = resolver.list_available_scripts()
-            local_scripts = [
-                s
-                for s in scripts
-                if not (s.get("relative_path") or "").startswith("primitives/")
-            ]
-            assert local_scripts == []
-
-    def test_list_available_scripts_includes_package_primitives(self) -> None:
-        """Test list_available_scripts includes package primitives."""
-        resolver = ScriptResolver()
-        scripts = resolver.list_available_scripts()
-        pkg_scripts = [
-            s
-            for s in scripts
-            if (s.get("relative_path") or "").startswith("primitives/")
-        ]
-        assert len(pkg_scripts) >= 6
-        names = [s["name"] for s in pkg_scripts]
-        assert "get_user_input.py" in names
-        assert "read_file.py" in names
-
-    def test_list_available_scripts_with_various_extensions(
-        self, tmp_path: Path
-    ) -> None:
-        """Test list_available_scripts finds all supported script extensions."""
-        scripts_dir = tmp_path / ".llm-orc" / "scripts"
-        scripts_dir.mkdir(parents=True)
-
-        # Create scripts with different extensions
-        extensions = [".py", ".sh", ".bash", ".js", ".rb"]
-        for ext in extensions:
-            script = scripts_dir / f"test{ext}"
-            script.write_text(f"#!/usr/bin/env python3\n# Test script {ext}")
-
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            scripts = resolver.list_available_scripts()
-
-            script_names = [s["name"] for s in scripts]
-            for ext in extensions:
-                assert f"test{ext}" in script_names
-
-    def test_list_available_scripts_with_nested_structure(self, tmp_path: Path) -> None:
-        """Test list_available_scripts with nested directory structure."""
-        scripts_dir = tmp_path / ".llm-orc" / "scripts"
-
-        # Create nested structure
-        primitives_dir = scripts_dir / "primitives"
-        network_dir = primitives_dir / "network"
-        network_dir.mkdir(parents=True)
-
-        # Create scripts at different levels
-        root_script = scripts_dir / "root.py"
-        root_script.write_text("# Root script")
-
-        primitives_script = primitives_dir / "primitive.py"
-        primitives_script.write_text("# Primitive script")
-
-        network_script = network_dir / "topology.py"
-        network_script.write_text("# Network script")
-
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            scripts = resolver.list_available_scripts()
-
-            # Filter to local scripts only for structure assertions
-            local_scripts = [
-                s
-                for s in scripts
-                if not (s.get("relative_path") or "").startswith("primitives/")
-                or (s["path"] or "").startswith(str(tmp_path))
-            ]
-            assert len(local_scripts) >= 3
-
-            # Sort by display_name to check order (expected: network < primitive < root)
-            scripts_by_name = {
-                s["display_name"]: s for s in scripts if s["display_name"] is not None
-            }
-
-            # Check that all expected scripts are present
-            assert "primitives/primitive.py" in scripts_by_name
-            assert "primitives/network/topology.py" in scripts_by_name
-            assert "root.py" in scripts_by_name
-
-            # Check structure for each script
-            primitive_script_info: dict[str, str | None] = scripts_by_name[
-                "primitives/primitive.py"
-            ]
-            assert primitive_script_info["name"] == "primitive.py"
-            assert primitive_script_info["relative_path"] == "primitives"
-
-            network_script_info: dict[str, str | None] = scripts_by_name[
-                "primitives/network/topology.py"
-            ]
-            assert network_script_info["name"] == "topology.py"
-            assert network_script_info["relative_path"] == "primitives/network"
-
-            root_script_info: dict[str, str | None] = scripts_by_name["root.py"]
-            assert root_script_info["name"] == "root.py"
-            assert root_script_info["relative_path"] is None
-
-    def test_get_script_info_existing_script(self, tmp_path: Path) -> None:
-        """Test get_script_info for existing script."""
-        scripts_dir = tmp_path / ".llm-orc" / "scripts"
-        scripts_dir.mkdir(parents=True)
-        script = scripts_dir / "test.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Test')")
-
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("scripts/test.py")
-
-            assert info is not None
-            assert info["name"] == "scripts/test.py"
-            assert info["path"] == str(script)
-            assert "Script at" in info["description"]
-            assert info["parameters"] == []
-
-    def test_get_script_info_nonexistent_script(self, tmp_path: Path) -> None:
-        """Test get_script_info for nonexistent script."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("scripts/missing.py")
-            assert info is None
-
-    def test_get_script_info_inline_content(self, tmp_path: Path) -> None:
-        """Test get_script_info for inline script content."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            info = resolver.get_script_info("echo 'inline content'")
-
-            # Should return None for inline content (no file path)
-            assert info is None
-
-    def test_get_script_info_absolute_path(self, tmp_path: Path) -> None:
-        """Test get_script_info with absolute path."""
-        script = tmp_path / "absolute_test.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Absolute')")
-
-        resolver = ScriptResolver()
-        info = resolver.get_script_info(str(script))
-
-        assert info is not None
-        assert info["name"] == str(script)
-        assert info["path"] == str(script)
-        assert "Script at" in info["description"]
-
-    def test_test_script_successful_execution(self, tmp_path: Path) -> None:
-        """Test test_script with successful script execution."""
-        script = tmp_path / "success.py"
-        script.write_text("#!/usr/bin/env python3\nprint('Success!')")
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {"key": "value"})
-
-        assert result["success"] is True
-        assert "Success!" in result["output"]
-        assert "duration_ms" in result
-        assert isinstance(result["duration_ms"], int)
-
-    def test_test_script_failed_execution(self, tmp_path: Path) -> None:
-        """Test test_script with failed script execution."""
-        script = tmp_path / "failure.py"
-        script.write_text("#!/usr/bin/env python3\nimport sys; sys.exit(1)")
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {})
-
-        assert result["success"] is False
-        assert "duration_ms" in result
-        assert isinstance(result["duration_ms"], int)
-
-    def test_test_script_nonexistent(self, tmp_path: Path) -> None:
-        """Test test_script with nonexistent script."""
-        with patch("os.getcwd", return_value=str(tmp_path)):
-            resolver = ScriptResolver()
-            result = resolver.test_script("missing.py", {})
-
-            assert result["success"] is False
-            assert "not found" in result["error"]
-            assert result["duration_ms"] == 0
-
-    def test_test_script_timeout(self, tmp_path: Path) -> None:
-        """Test test_script with script timeout."""
-        script = tmp_path / "timeout.py"
-        script.write_text("#!/usr/bin/env python3\n")
-        script.chmod(0o755)
-
-        with patch(
-            "llm_orc.core.execution.scripting.resolver.subprocess.run",
-            side_effect=subprocess.TimeoutExpired(cmd=str(script), timeout=1),
-        ):
-            resolver = ScriptResolver()
-            result = resolver.test_script(str(script), {}, timeout=1)
-
-        assert result["success"] is False
-        assert "timed out" in result["error"]
-        assert result["duration_ms"] == 1000
-
-    def test_test_script_parameters_passed(self, tmp_path: Path) -> None:
-        """Test test_script passes parameters via environment."""
-        script = tmp_path / "params.py"
-        script.write_text(
-            "#!/usr/bin/env python3\n"
-            "import os, json\n"
-            "params = json.loads(os.environ.get('SCRIPT_PARAMS', '{}'))\n"
-            "print(f'Got: {params}')"
-        )
-        script.chmod(0o755)
-
-        resolver = ScriptResolver()
-        result = resolver.test_script(str(script), {"test": "value"})
-
-        assert result["success"] is True
-        assert "Got: {'test': 'value'}" in result["output"]
 
     def test_script_not_found_error_primitive_guidance(self) -> None:
         """Test ScriptNotFoundError provides helpful guidance for primitives."""
@@ -592,60 +353,14 @@ class TestScriptResolver:
                 resolver.resolve_script_path("primitives/nonexistent-dir/missing.py")
 
 
-class TestTestScriptInterpreter:
-    """#154: ``llm-orc scripts test`` ran a .py script bare, relying on its
-    shebang and the exec bit, so it failed with Permission denied on any
-    script checked in as mode 644 (every serving script) and otherwise
-    resolved python through PATH like the engine used to. Same invariant,
-    same fix, so the repo has one way to run a python script."""
-
-    def test_a_non_executable_python_script_still_runs(self, tmp_path: Path) -> None:
-        script = tmp_path / ".llm-orc" / "scripts" / "probe.py"
-        script.parent.mkdir(parents=True)
-        script.write_text('import json\nprint(json.dumps({"ran": True}))\n')
-        script.chmod(0o644)
-
-        resolver = ScriptResolver(project_dir=tmp_path)
-        result = resolver.test_script("probe.py", {})
-
-        assert result["success"] is True, result
-        assert "ran" in str(result["output"])
-
-    def test_a_python_script_runs_under_the_host_interpreter(
-        self, tmp_path: Path
-    ) -> None:
-        """The same guarantee the engine gives: an import that works
-        in-process works here."""
-        script = tmp_path / ".llm-orc" / "scripts" / "imports_llm_orc.py"
-        script.parent.mkdir(parents=True)
-        script.write_text(
-            'import json, sys, llm_orc\nprint(json.dumps({"exe": sys.executable}))\n'
-        )
-        script.chmod(0o644)
-
-        resolver = ScriptResolver(project_dir=tmp_path)
-        result = resolver.test_script("imports_llm_orc.py", {})
-
-        assert result["success"] is True, result
-        assert sys.executable in str(result["output"])
-
-
 class TestOnePredicateFileVsInline:
-    """#177: file-vs-inline was decided in three places by two rules, and
-    they disagreed for a bare name that names a file in the process CWD
-    -- the resolver called it content while ``ScriptAgent`` executed the
-    file. ``resolve_and_classify`` is now the sole call and describes
-    what actually executes; these pin the traps the widening has to
-    respect.
-    """
+    """``resolve_and_classify`` says whether a reference is a file or inline
+    text, and its answer is what ``ScriptAgent`` executes."""
 
     def test_a_bare_cwd_file_classifies_the_same_as_scriptagent_would(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Instrument 1. ``os.path.exists`` on the resolved reference is
-        exactly how ``ScriptAgent`` decided file-vs-inline before one
-        predicate existed, so ``resolve_and_classify``'s own answer has
-        to agree -- including this one, where the two used to disagree."""
+        """What it calls a file is a file on disk at the path it gives."""
         monkeypatch.chdir(tmp_path)
         (tmp_path / "probe").write_text("#!/bin/bash\necho hi\n")
         resolver = ScriptResolver()
@@ -660,9 +375,7 @@ class TestOnePredicateFileVsInline:
     def test_a_bare_name_naming_nothing_stays_inline(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Trap 2, unchanged: a bare name that names nothing in the CWD is
-        still inline content, resolved verbatim (never anchored -- only a
-        FILE reference is anchored)."""
+        """A bare name that names no file is inline text, given as it is."""
         monkeypatch.chdir(tmp_path)
         resolver = ScriptResolver()
 
@@ -671,31 +384,22 @@ class TestOnePredicateFileVsInline:
     def test_a_dot_ts_bare_name_in_cwd_still_classifies_as_a_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Instrument 4. ``.ts``/``.mjs`` (and ``.pl``/``.zsh``/``.ps1``/
-        ``.R``, the issue's own list) are not in ``SCRIPT_EXTENSIONS``, so
-        a bare ``probe.ts`` only classifies as a file through the
-        CWD-existence clause -- the exact shape the issue measured.
-        Anchored (``./probe.ts``), not verbatim (#177 review round 2
-        finding 1)."""
+        """``.ts`` is not in ``SCRIPT_EXTENSIONS``, so ``probe.ts`` is a bare
+        name: a file because the base folder holds one, given as its full
+        path."""
         monkeypatch.chdir(tmp_path)
         (tmp_path / "probe.ts").write_text("console.log('hi')\n")
         resolver = ScriptResolver()
 
-        assert resolver.resolve_and_classify("probe.ts") == ("./probe.ts", True)
+        resolved = resolver.resolve_and_classify("probe.ts")
+
+        assert resolved == (str(tmp_path / "probe.ts"), True)
 
     def test_a_bare_name_present_in_both_cwd_and_llm_orc_scripts_keeps_cwd(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Trap 1, a PRESERVATION guard, not a red-first pin (#177 review
-        round 1 finding 2). Main already returned a bare name verbatim
-        without ever consulting search paths, so this shape was never
-        reachable pre-#177 and this assertion was already true on main --
-        widening the predicate never sends a bare name through
-        ``_try_resolve_with_search_paths`` at all (only path-syntax
-        references search). Kept so a future reimplementation that DID
-        route bare names through search paths could not silently let a
-        same-named ``.llm-orc/scripts`` (or library) entry take over what
-        a bare CWD name already executes."""
+        """A bare name does not go through the search folders, so a file of
+        that name in ``.llm-orc/scripts`` does not take its place."""
         llm_orc_scripts = tmp_path / ".llm-orc" / "scripts"
         llm_orc_scripts.mkdir(parents=True)
         (llm_orc_scripts / "probe").write_text("library version")
@@ -706,28 +410,15 @@ class TestOnePredicateFileVsInline:
 
         result = resolver.resolve_script_path("probe")
 
-        # Anchored (./probe), not verbatim (#177 review round 2 finding 1).
-        assert result == "./probe"
+        assert result == str(tmp_path / "probe")
         assert Path(result).read_text() == "cwd version"
 
 
 class TestResolveAndClassify:
-    """#177 review round 1 finding 1 (BLOCKER): the resolve and the
-    classification used to come from two independent ``os.path.exists``
-    calls, which a bare name's file could vanish between -- the resolve
-    saw it and the later, separate classification did not, flipping a
-    FILE reference to inline. ``resolve_and_classify`` is the one call
-    every production consumer now uses instead, so there is only one
-    observation to ask.
-
-    Round 2 finding 1: one observation was not the whole fix. A bare FILE
-    reference returned VERBATIM is still slashless, and handing a
-    slashless name to an interpreter or execvp is subject to a PATH
-    search if the file is gone by execution time -- measured true, a
-    same-named PATH impostor ran and reported success. The FILE branch
-    below is anchored (``./name``) rather than verbatim so a vanished
-    file cannot be re-resolved that way.
-    """
+    """One look at the disk answers both what a reference stands for and
+    whether it is a file, so a file that vanishes is not taken for inline text.
+    A bare file is given as its full path, so one that has vanished is not
+    looked for on ``PATH``."""
 
     def test_a_bare_cwd_file_is_one_call_not_two_stats(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -743,14 +434,14 @@ class TestResolveAndClassify:
         calls: list[str] = []
 
         def counting_exists(path: str) -> bool:
-            if path == "probe":
+            if path == str(tmp_path / "probe"):
                 calls.append(path)
             return real_exists(path)
 
         with patch("os.path.exists", counting_exists):
             resolved, is_file = resolver.resolve_and_classify("probe")
 
-        assert (resolved, is_file) == ("./probe", True)
+        assert (resolved, is_file) == (str(tmp_path / "probe"), True)
         assert len(calls) == 1, f"expected one stat, saw {len(calls)}"
 
     def test_a_bare_name_naming_nothing_answers_inline_without_raising(

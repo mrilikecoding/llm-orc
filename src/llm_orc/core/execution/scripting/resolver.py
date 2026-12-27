@@ -1,14 +1,15 @@
 """Script resolution and discovery for script agents."""
 
-import json
 import os
-import subprocess
 import sys
-import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
-from llm_orc.core.config.config_manager import resolve_global_config_dir
+from llm_orc.core.config.config_manager import (
+    discover_local_config_dir,
+    resolve_global_config_dir,
+)
 from llm_orc.core.config.packaged import packaged_serving_project_dir
 
 
@@ -46,6 +47,31 @@ def _script_command(script_path: str) -> list[str]:
     return [script_path]
 
 
+@dataclass(frozen=True)
+class _SearchFolder:
+    """One folder a run searches. ``scope`` is set when it is a scripts folder,
+    whose files a caller may list and open; ``listed`` is the part of it that
+    is one, when that is not the whole."""
+
+    path: Path
+    scope: str | None = None
+    listed: str = ""
+
+    @property
+    def scripts(self) -> Path:
+        return self.path / self.listed
+
+
+@dataclass(frozen=True)
+class ListedScript:
+    """A script by the name an ensemble writes, the file a run finds for it,
+    and where that file is."""
+
+    name: str
+    path: str
+    scope: str
+
+
 class ScriptResolver:
     """Resolves script references to executable paths with library support."""
 
@@ -70,77 +96,73 @@ class ScriptResolver:
         self._project_dir = project_dir
         self._run_dir = run_dir
 
+    def base_dir(self) -> Path:
+        """The folder names start from: the project given, else the nearest
+        folder upwards that holds ``.llm-orc``, else the current one."""
+        if self._project_dir is not None:
+            return self._project_dir
+        local = discover_local_config_dir()
+        return local.parent if local is not None else Path(os.getcwd())
+
     def _get_search_paths(self) -> list[str]:
-        """Get search paths in priority order.
-
-        The run layer's two entries (Arc 4) when there is one, then
-        project (three entries), package primitives, library submodule,
-        global config scripts, then the packaged serving project (#196).
-
-        Returns:
-            List of search paths in priority order
-        """
+        """The folders a run searches, first first."""
         if self._custom_search_paths:
             return self._custom_search_paths
+        return [str(folder.path) for folder in self._search_folders(self.base_dir())]
 
-        base = self._project_dir or Path(os.getcwd())
-        search_paths = []
+    def _search_folders(self, base: Path) -> list[_SearchFolder]:
+        """Each folder a run searches, first first, with the scope of those a
+        caller may list and open."""
+        folders: list[_SearchFolder] = []
 
-        # Priority -1: the one-run layer, ahead of everything (Arc 4)
         if self._run_dir is not None:
-            search_paths.extend(
-                [str(self._run_dir / self.SCRIPTS_DIR), str(self._run_dir)]
-            )
+            folders += [
+                _SearchFolder(self._run_dir / self.SCRIPTS_DIR),
+                _SearchFolder(self._run_dir),
+            ]
 
-        # Priority 0: Test primitives directory (for BDD tests)
         test_primitives_dir = os.environ.get("LLM_ORC_TEST_PRIMITIVES_DIR")
         if test_primitives_dir:
-            search_paths.append(test_primitives_dir)
+            folders.append(_SearchFolder(Path(test_primitives_dir), "packaged"))
 
-        # Priority 1: Local project paths
-        search_paths.extend(
-            [
-                str(base / self.LLM_ORC_DIR / self.SCRIPTS_DIR),
-                str(base / self.LLM_ORC_DIR),
-                str(base),
+        folders += [
+            _SearchFolder(base / self.LLM_ORC_DIR / self.SCRIPTS_DIR, "project"),
+            _SearchFolder(base / self.LLM_ORC_DIR),
+            _SearchFolder(base),
+        ]
+
+        # The parent of the primitives/ dir, so that refs like
+        # "primitives/user_interaction/get_user_input.py" resolve.
+        package = Path(__file__).resolve().parents[3]
+        if (package / self.PRIMITIVES_DIR).exists():
+            folders.append(_SearchFolder(package, "packaged", self.PRIMITIVES_DIR))
+
+        library = base / self.LIBRARY_DIR
+        if library.exists():
+            folders += [
+                _SearchFolder(library / self.SCRIPTS_DIR, "library"),
+                _SearchFolder(library / self.PRIMITIVES_DIR / "python"),
+                _SearchFolder(library / self.PRIMITIVES_DIR),
+                _SearchFolder(library),
             ]
-        )
 
-        # Priority 1.5: Installed package primitives
-        # The parent of the primitives/ dir so that refs like
-        # "primitives/user_interaction/get_user_input.py" resolve correctly
-        package_primitives = Path(__file__).resolve().parents[3] / "primitives"
-        if package_primitives.exists():
-            search_paths.append(str(package_primitives.parent))
-
-        # Priority 2: Library submodule paths
-        library_base = base / self.LIBRARY_DIR
-        if library_base.exists():
-            search_paths.extend(
-                [
-                    str(library_base / self.SCRIPTS_DIR),
-                    str(library_base / self.PRIMITIVES_DIR / "python"),
-                    str(library_base / self.PRIMITIVES_DIR),
-                    str(library_base),
-                ]
-            )
-
-        # Priority 3: global config scripts (written by CRUD with scope: global)
         global_scripts = resolve_global_config_dir() / self.SCRIPTS_DIR
         if global_scripts.exists():
-            search_paths.append(str(global_scripts))
+            folders.append(_SearchFolder(global_scripts, "global"))
 
-        # Priority 4: the packaged serving project (#196), the lowest tier.
-        # Skipped in a checkout, where it is the project's own dot-dir
-        # and already covered by priority 1.
+        # The lowest tier. In a checkout it is the project's own dot-dir,
+        # already searched.
         packaged = packaged_serving_project_dir()
         if (
             packaged is not None
             and packaged.resolve() != (base / self.LLM_ORC_DIR).resolve()
         ):
-            search_paths.extend([str(packaged / self.SCRIPTS_DIR), str(packaged)])
+            folders += [
+                _SearchFolder(packaged / self.SCRIPTS_DIR, "packaged"),
+                _SearchFolder(packaged),
+            ]
 
-        return search_paths
+        return folders
 
     def resolve_script_path(self, script_ref: str) -> str:
         """Resolve script reference to executable path or inline content.
@@ -181,54 +203,20 @@ class ScriptResolver:
         )
 
     def resolve_and_classify(self, script_ref: str) -> tuple[str, bool]:
-        """Resolve AND classify ``script_ref`` from ONE observation of the
-        filesystem, so a resolution and the decision that picks which
-        subprocess shape runs cannot be taken at two different moments and
-        disagree (#177 review round 1).
+        """The file or shell text ``script_ref`` stands for, and which it is.
 
-        Before this, a consumer that needed both called
-        ``resolve_script_path`` and a separate classification predicate,
-        each doing its OWN ``os.path.exists`` on a bare name. If the file
-        vanished in the gap between those two calls, the resolve had
-        already returned the bare name (found) while the LATER, fresh
-        classification saw it gone and called it inline — so the bare
-        name was handed to ``bash -c``, which runs whatever program
-        shares that name on ``PATH`` rather than erroring. Measured true
-        end to end, with a fresh ``ScriptAgent`` per execution (the
-        production shape): a bare reference that classified as a file at
-        the START of a call must stay a file for the REST of that call.
-
-        Closing that gap is not the whole fix (#177 review round 2 finding
-        1): a bare, slashless name handed to the FILE branch's own
-        interpreter (``bash <name>``, or any execvp-style call) is
-        ITSELF subject to a PATH search once the name is not found in
-        CWD — measured true end to end, a same-named PATH impostor ran
-        and reported success after the file vanished post-classification.
-        So the resolved value for a bare CWD file below is anchored
-        (``./name``), never verbatim: a name that carries a separator
-        cannot be re-resolved via PATH by anything that execs it, so a
-        vanished file fails LOUDLY in either branch instead.
-
-        Every consumer that needs both the resolved value and the
-        classification — ``ScriptAgent``'s three execution sites and
-        ``ScriptAgentRunner._cache_identity`` — calls this rather than
-        deriving either independently.
+        One call answers both from one look at the disk, so a caller cannot
+        resolve a file and then, finding it gone, run its name as shell text.
 
         Returns:
-            ``(resolved, is_file)``. ``is_file`` is authoritative for the
-            rest of the caller's turn. For a bare reference ``resolved``
-            is anchored (``./name``) when it names a file, so an absence
-            discovered later — the file removed between this call and the
-            subprocess launch — cannot be re-resolved via PATH by the
-            interpreter or execvp; it fails loudly instead of silently
-            reinterpreting the reference as inline, or running a
-            same-named PATH impostor.
+            ``(resolved, is_file)``. A bare name (no separator, no script
+            ending) is a file of that name in the base folder, given as its
+            full path so that no ``PATH`` search can pick another program, else
+            shell text.
 
         Raises:
             ScriptNotFoundError: for an absolute or path-syntax reference
-                that does not resolve to a file — unchanged from
-                ``resolve_script_path``. A bare reference never raises:
-                absent, it is inline content and answers ``(ref, False)``.
+                that is not found.
         """
         if os.path.isabs(script_ref):
             path = Path(script_ref)
@@ -248,16 +236,12 @@ class ScriptResolver:
             is_primitive = script_ref.startswith("primitives/")
             raise ScriptNotFoundError(script_ref, is_primitive=is_primitive)
 
-        # Bare name: the ONE stat that decides both the resolved value and
-        # the classification together (trap 1: CWD wins, before any
-        # search-path logic; unchanged when it names nothing -- trap 2).
-        if os.path.exists(script_ref):
-            # Anchored, not verbatim (#177 review round 2 finding 1): a
-            # slashless name handed to `bash <name>` (or execvp) is
-            # subject to a PATH search if it is not found where it is
-            # run -- `./name` carries a separator, so it cannot be
-            # re-resolved that way.
-            return f"./{script_ref}", True
+        # os.path.exists, which answers False for text too long to be a file
+        # name. An empty name would be the folder itself.
+        if script_ref:
+            bare = os.path.abspath(self.base_dir() / script_ref)
+            if os.path.exists(bare):
+                return bare, True
         return script_ref, False
 
     def _resolve_uncached(self, script_ref: str) -> str:
@@ -285,8 +269,9 @@ class ScriptResolver:
         Returns:
             Resolved path or None if not found
         """
-        search_paths = self._get_search_paths()
+        return self._search(script_ref, self._get_search_paths())
 
+    def _search(self, script_ref: str, search_paths: list[str]) -> str | None:
         for search_path in search_paths:
             search_dir = Path(search_path)
 
@@ -315,172 +300,66 @@ class ScriptResolver:
         """Clear the resolution cache."""
         self._cache.clear()
 
-    def list_available_scripts(self) -> list[dict[str, str | None]]:
-        """List available scripts from .llm-orc/scripts and package primitives.
+    def list_scripts(self) -> list[ListedScript]:
+        """Every script in the scripts folders, each with the file a run finds
+        for its name. A name a run answers with a file outside those folders is
+        left out."""
+        folders = self._search_folders(self.base_dir())
+        scripts = self._scripts_folders(folders)
+        names = dict.fromkeys(
+            name for folder in folders for name in self._names_in(folder)
+        )
+        rows = []
+        for name in names:
+            found = self._search(name, [str(folder.path) for folder in folders])
+            if found is None or not os.path.isfile(found):
+                continue
+            scope = self._scope_of(found, scripts)
+            if scope is not None:
+                rows.append(ListedScript(name, found, scope))
+        return rows
 
-        Returns:
-            List of script dictionaries with name, path, and relative_path
+    def locate(self, name: str) -> tuple[str, str | None]:
+        """The file a run finds for ``name``, a relative path with a script
+        ending, and its scope: None when it is in no scripts folder.
+
+        Raises:
+            ScriptNotFoundError: when a run finds nothing.
         """
-        scripts: list[dict[str, str | None]] = []
-        base = self._project_dir or Path(os.getcwd())
-        scripts_dir = base / self.LLM_ORC_DIR / self.SCRIPTS_DIR
+        folders = self._search_folders(self.base_dir())
+        found = self._search(name, [str(folder.path) for folder in folders])
+        if found is None or not os.path.isfile(found):
+            raise ScriptNotFoundError(name)
+        return found, self._scope_of(found, self._scripts_folders(folders))
 
-        if scripts_dir.exists():
-            self._collect_local_scripts(scripts_dir, scripts)
+    def find_in(self, name: str, folder: Path) -> str | None:
+        """What the spellings a run tries for ``name`` find in one folder."""
+        return self._search(name, [str(folder)])
 
-        package_primitives = Path(__file__).resolve().parents[3] / "primitives"
-        if package_primitives.exists():
-            self._collect_package_primitives(package_primitives, scripts)
-
-        return sorted(scripts, key=lambda x: x["display_name"] or "")
-
-    def _collect_local_scripts(
-        self,
-        scripts_dir: Path,
-        scripts: list[dict[str, str | None]],
-    ) -> None:
-        """Collect scripts from .llm-orc/scripts directory."""
-        for ext in self.SCRIPT_EXTENSIONS:
-            for script_file in scripts_dir.rglob(f"*{ext}"):
-                relative_path = script_file.relative_to(scripts_dir)
-                relative_dir = (
-                    str(relative_path.parent)
-                    if relative_path.parent != Path(".")
-                    else None
-                )
-                display_name = (
-                    f"{relative_dir}/{script_file.name}"
-                    if relative_dir
-                    else script_file.name
-                )
-                scripts.append(
-                    {
-                        "name": script_file.name,
-                        "display_name": display_name,
-                        "path": str(script_file),
-                        "relative_path": relative_dir,
-                    }
-                )
+    def _names_in(self, folder: _SearchFolder) -> Iterator[str]:
+        """The names of the scripts below a scripts folder. ``os.walk`` does
+        not go into a linked folder."""
+        if folder.scope is None:
+            return
+        for directory, subfolders, files in os.walk(folder.scripts):
+            subfolders[:] = sorted(d for d in subfolders if not d.startswith("__"))
+            for file in sorted(files):
+                if file.endswith(self.SCRIPT_EXTENSIONS) and not file.startswith("__"):
+                    yield Path(directory, file).relative_to(folder.path).as_posix()
 
     @staticmethod
-    def _collect_package_primitives(
-        package_primitives: Path,
-        scripts: list[dict[str, str | None]],
-    ) -> None:
-        """Collect primitives from the installed llm_orc package."""
-        for script_file in package_primitives.rglob("*.py"):
-            if script_file.name.startswith("__"):
-                continue
-            relative_path = script_file.relative_to(package_primitives)
-            category = str(relative_path.parent)
-            scripts.append(
-                {
-                    "name": script_file.name,
-                    "display_name": f"primitives/{category}/{script_file.name}",
-                    "path": str(script_file),
-                    "relative_path": f"primitives/{category}",
-                }
-            )
+    def _scripts_folders(folders: list[_SearchFolder]) -> list[tuple[Path, str]]:
+        return [
+            (folder.scripts.resolve(), folder.scope)
+            for folder in folders
+            if folder.scope is not None and folder.scripts.is_dir()
+        ]
 
-    def get_script_info(self, script_name: str) -> dict[str, str | list[str]] | None:
-        """Get information about a specific script.
-
-        Args:
-            script_name: Name of the script
-
-        Returns:
-            Script information dictionary or None if not found
-        """
-        try:
-            script_path = self.resolve_script_path(script_name)
-            if not os.path.exists(script_path):
-                return None
-
-            return {
-                "name": script_name,
-                "path": script_path,
-                "description": f"Script at {script_path}",
-                "parameters": [],  # Basic implementation
-            }
-        except (FileNotFoundError, ScriptNotFoundError):
-            return None
-
-    def test_script(
-        self,
-        script_name: str,
-        parameters: dict[str, str],
-        timeout: int = 30,
-    ) -> dict[str, Any]:
-        """Test script execution with given parameters.
-
-        Args:
-            script_name: Name of the script to test
-            parameters: Dictionary of parameters for the script
-            timeout: Maximum execution time in seconds
-
-        Returns:
-            Dictionary with execution results
-        """
-
-        try:
-            script_path = self.resolve_script_path(script_name)
-            start_time = time.time()
-
-            # Prepare environment with parameters as JSON
-            env = os.environ.copy()
-            env["SCRIPT_PARAMS"] = json.dumps(parameters)
-
-            # Execute script. A .py script runs under llm-orc's own
-            # interpreter, matching the engine (#154): running it bare
-            # relied on the shebang plus the exec bit, so any script
-            # checked in as mode 644 (every serving script) failed with
-            # Permission denied, and one that did run resolved python
-            # through PATH — the same fragility, in the command users
-            # reach for to debug a script.
-            result = subprocess.run(
-                _script_command(script_path),
-                capture_output=True,
-                text=True,
-                env=env,
-                timeout=timeout,
-            )
-
-            end_time = time.time()
-            duration_ms = int((end_time - start_time) * 1000)
-
-            if result.returncode == 0:
-                return {
-                    "success": True,
-                    "output": result.stdout.strip(),
-                    "duration_ms": duration_ms,
-                }
-            else:
-                return {
-                    "success": False,
-                    "output": result.stdout.strip(),
-                    "error": result.stderr.strip(),
-                    "duration_ms": duration_ms,
-                }
-
-        except (FileNotFoundError, ScriptNotFoundError):
-            return {
-                "success": False,
-                "output": "",
-                "error": f"Script '{script_name}' not found",
-                "duration_ms": 0,
-            }
-        except subprocess.TimeoutExpired:
-            timeout_ms = timeout * 1000
-            return {
-                "success": False,
-                "output": "",
-                "error": "Script execution timed out",
-                "duration_ms": timeout_ms,
-            }
-        except Exception as e:
-            return {
-                "success": False,
-                "output": "",
-                "error": str(e),
-                "duration_ms": 0,
-            }
+    @staticmethod
+    def _scope_of(path: str, scripts: list[tuple[Path, str]]) -> str | None:
+        """The scope of the scripts folder that holds ``path``'s folder, links
+        followed. A script that is itself a link counts where it is."""
+        parent = Path(path).parent.resolve()
+        return next(
+            (scope for root, scope in scripts if parent.is_relative_to(root)), None
+        )

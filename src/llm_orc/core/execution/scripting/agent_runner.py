@@ -16,6 +16,7 @@ from typing import Any
 
 from llm_orc.agents.script_agent import (
     ScriptAgent,
+    read_input,
 )
 from llm_orc.core.execution.scripting.cache import ScriptCache
 from llm_orc.core.execution.scripting.resolver import ScriptResolver
@@ -33,50 +34,15 @@ logger = logging.getLogger(__name__)
 
 
 def reports_failure(response: Any) -> bool:
-    """Whether a script's own response says it did not succeed (#159).
+    """Whether a script's own response says it did not succeed: a JSON object
+    with a falsy ``success``, or with a truthy ``error``.
 
-    Two readers now, not one. Originally gated caching alone (a failure
-    is never cached, below); fail-closed-composition B2 additionally
-    made it decide the agent's own STATUS — ``AgentDispatcher`` calls it
-    to turn a script's failure-shaped response into ``status: "failed"``
-    instead of a ``"success"`` wrapping an error string a downstream
-    consumer has to notice on its own. Both readers share this one
-    predicate rather than keeping two independently-drifting notions of
-    "did this script fail".
+    An object without ``success`` does not fail for that. A script may print
+    any JSON, a list included, and only an object can report failure.
 
-    Two clauses, because one does not cover the corpus:
-
-    - ``success`` read for TRUTHINESS with a ``True`` default, so
-      ``{"success": 0}`` and ``{"success": null}`` count while a response
-      that simply omits the key does NOT (a bare
-      ``not parsed.get("success")`` would stop caching everything).
-    - a truthy ``error`` key, which is what catches the case this issue
-      was filed about: ``web_searcher`` reports every failure as
-      ``{"error": ...}`` and exits 0, so neither a ``success`` key nor an
-      exception envelope exists. NONE of the 33 scripts in
-      ``.llm-orc/scripts/agentic_serving/`` emit a boolean ``success``.
-
-    Two shape guards, and only ONE of them is doing real work. The
-    ``isinstance(response, str)`` check is redundant with ``TypeError``
-    in the except below (``json.loads`` raises it for list/None/int/bool),
-    kept for explicitness alone — mypy needs no narrowing here, since
-    ``response`` is ``Any``, and removing either guard alone changes
-    nothing. The ``isinstance(parsed, dict)`` check IS
-    load-bearing: ``execute_with_schema_json`` returns RAW stdout rather
-    than routing through ``_parse_output``, so on the ScriptAgentInput
-    dispatch shape a script printing ``[1,2,3]`` yields a str that parses
-    to a list, and ``.get`` on it raises ``AttributeError`` mid-run.
-    Do not tidy them as a pair; they are not one.
-
-    Known bounds. ADR-024's ``{"status": "error"|"timeout"|"partial"}``
-    envelopes are invisible here — the predicate never looks at
-    ``status`` — which is correct today only because every envelope
-    builder in the repo hardcodes ``"status": "success"``. And the
-    ``error`` clause assumes ``error`` means "a failure message", which
-    is convention rather than contract: a success carrying a truthy
-    non-string ``error`` (a count, a findings list, a standard-error
-    float) stops being cached. Nothing shipped does that; the cost if
-    something did would be performance, never correctness.
+    ``status`` is not read, so ADR-024's ``{"status": "error"}`` envelope is
+    no failure here. A script that succeeds and prints a truthy ``error`` that
+    is no message (a count, a list) counts as failed.
     """
     if not isinstance(response, str):
         return False
@@ -383,55 +349,17 @@ class ScriptAgentRunner:
         agent_config: AgentConfig,
         input_data: str,
     ) -> str | dict[str, Any]:
-        """Execute script with appropriate input format."""
+        """Execute script, asking the person first when the script does."""
+        if not self._requires_user_input(agent_config):
+            text, agent_input = read_input(input_data)
+            if agent_input:
+                return await script_agent.execute_with_schema_json(text)
+            return await script_agent.execute(text)
         try:
             parsed_input = json.loads(input_data)
-            return await self._execute_with_parsed_input(
-                script_agent,
-                agent_config,
-                input_data,
-                parsed_input,
-            )
         except (json.JSONDecodeError, TypeError):
-            return await self._execute_with_raw_input(
-                script_agent, agent_config, input_data
-            )
-
-    async def _execute_with_parsed_input(
-        self,
-        script_agent: ScriptAgent,
-        agent_config: AgentConfig,
-        input_data: str,
-        parsed_input: dict[str, Any],
-    ) -> str | dict[str, Any]:
-        """Execute script with parsed JSON input."""
-        if self._requires_user_input(agent_config):
-            return await self._execute_interactive(script_agent, parsed_input)
-
-        if self._is_script_agent_input(parsed_input):
-            return await script_agent.execute_with_schema_json(input_data)
-
-        return await script_agent.execute(json.dumps(parsed_input))
-
-    async def _execute_with_raw_input(
-        self,
-        script_agent: ScriptAgent,
-        agent_config: AgentConfig,
-        input_data: str,
-    ) -> str | dict[str, Any]:
-        """Execute script with raw string input."""
-        if self._requires_user_input(agent_config):
             return await self._execute_interactive(script_agent, input_data)
-
-        return await script_agent.execute(input_data)
-
-    def _is_script_agent_input(self, parsed_input: dict[str, Any]) -> bool:
-        """Check if parsed input is ScriptAgentInput."""
-        return (
-            isinstance(parsed_input, dict)
-            and "agent_name" in parsed_input
-            and "input_data" in parsed_input
-        )
+        return await self._execute_interactive(script_agent, parsed_input)
 
     def _requires_user_input(self, agent_config: AgentConfig) -> bool:
         """Check if script requires user input."""
