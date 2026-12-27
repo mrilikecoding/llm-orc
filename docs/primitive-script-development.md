@@ -284,7 +284,7 @@ agents:
       prompt: "What is your name?"
 
   - name: validate-input
-    script: primitives/validation/input_validator.py
+    script: scripts/validation/input_validator.py
     depends_on: [get-user-details]
     parameters:
       input_data: "${get-user-details.user_input}"
@@ -327,7 +327,7 @@ except Exception as e:
 ## Publishing to Library
 
 ### Contribution Workflow
-1. Implement primitive following contract
+1. Implement a script following the contract
 2. Add comprehensive test cases
 3. Document purpose and usage
 4. Submit PR to `llm-orchestra-library`

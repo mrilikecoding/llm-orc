@@ -383,9 +383,9 @@ if analysis["status"] == "success":
   "status": "error",
   "error": {
     "type": "ScriptExecutionError",
-    "message": "Script primitives/analysis.py failed with exit code 1",
+    "message": "Script scripts/analysis.py failed with exit code 1",
     "details": {
-      "script_path": "/path/to/primitives/analysis.py",
+      "script_path": "/path/to/scripts/analysis.py",
       "exit_code": 1,
       "stderr": "FileNotFoundError: data.json not found"
     },

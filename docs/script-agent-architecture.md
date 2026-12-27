@@ -168,7 +168,7 @@ sequenceDiagram
     participant Script as External Script
     participant Context as AgentContext
 
-    Executor->>Resolver: resolve_script_path("primitives/read_file.py")
+    Executor->>Resolver: resolve_script_path("primitives/file-ops/read_file.py")
     Resolver->>Resolver: Search the folders under Search Path Priority
     Resolver-->>Executor: /path/to/read_file.py
 
