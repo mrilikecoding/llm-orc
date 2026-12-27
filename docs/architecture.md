@@ -141,12 +141,13 @@ Fan-out is woven into the existing phase-based execution pipeline in `EnsembleEx
 
 ### Library Integration
 
+#### Primitive Scripts (`llm_orc/primitives/`)
+- **File operations**: Read and write files with JSON I/O
+- **User interaction**: Ask a person for text or a yes or no
+- **Data transformation**: Extract fields from JSON
+- **Control flow**: Replication
+
 #### LLM Orchestra Library (`llm-orchestra-library/` submodule)
-- **Primitive Scripts**: Reusable building blocks for common operations
-  - File operations: Read/write files with JSON I/O
-  - User interaction: Human-in-the-loop workflows  
-  - Data transformation: JSON manipulation and formatting
-  - Control flow: Loops, replication, and conditional execution
 - **Specialized Scripts**: Domain-specific tools
   - Network science: Topology generation and analysis
   - Research: Statistical tests and experimental design

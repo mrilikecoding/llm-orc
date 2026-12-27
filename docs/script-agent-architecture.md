@@ -33,14 +33,14 @@ agents:
 
 ### 2. Pure Primitive-Driven Architecture
 
-Complex behaviors emerge from primitive composition. No special modes or infrastructure:
+Complex behaviors emerge from primitive composition. No special modes or infrastructure. In the examples on this page, a script under `scripts/` is one you write:
 
 ```yaml
 # Interactive game = loop + user input + LLM generation
 name: cyberpunk-detective
 agents:
   - name: game-loop
-    script: primitives/control-flow/loop_until_quit.py
+    script: scripts/game/loop_until_quit.py
 
   - name: player-input
     script: primitives/user-interaction/get_user_input.py
@@ -53,7 +53,7 @@ agents:
 
 ### 3. Library-Based Content Separation
 
-Primitives live in `llm-orchestra-library` submodule, not in core application:
+Primitives ship with llm-orc, in `src/llm_orc/primitives/`. The `llm-orchestra-library` submodule holds ensembles, profiles and domain-specific scripts:
 
 ```
 llm-orc/                          # Orchestration infrastructure
@@ -62,14 +62,13 @@ llm-orc/                          # Orchestration infrastructure
     ├── core/execution/
     │   └── scripting/
     │       └── resolver.py       # Script discovery
+    ├── primitives/               # The primitive scripts
     └── schemas/script_agent.py   # Type-safe I/O schemas
 
 llm-orchestra-library/            # Orchestrable content
-└── primitives/
-    ├── file-ops/
-    ├── user-interaction/
-    ├── data-transform/
-    └── research/
+├── ensembles/
+├── profiles/
+└── scripts/specialized/
 ```
 
 ## Agent Type Comparison
@@ -361,43 +360,14 @@ agents:
 
 ### Core Primitives
 
-llm-orc ships six of these: `read_file.py`, `write_file.py`, `json_extract.py`, `replicate_n_times.py`, `get_user_input.py` and `confirm_action.py`.
+llm-orc ships these six:
 
-#### File Operations (`primitives/file-ops/`)
-- `read_file.py` - Read file content with encoding support
-- `write_file.py` - Write content to file
-- `list_files.py` - List directory contents
-- `file_exists.py` - Check file existence
-
-#### User Interaction (`primitives/user-interaction/`)
-- `get_user_input.py` - Prompt for user input
-- `confirm_action.py` - Yes/no confirmation
-- `select_option.py` - Multiple choice selection
-- `pause_for_review.py` - Pause for human review
-
-#### Data Transformation (`primitives/data-transform/`)
-- `json_extract.py` - Extract fields from JSON
-- `json_merge.py` - Merge multiple JSON objects
-- `json_filter.py` - Filter JSON by criteria
-- `format_markdown.py` - Convert data to markdown
-
-#### Control Flow (`primitives/control-flow/`)
-- `loop_until.py` - Conditional looping
-- `replicate_n_times.py` - Repeat execution N times
-- `aggregate_results.py` - Combine multiple outputs
-- `conditional_execute.py` - Conditional execution
-
-#### Research & Analytics (`primitives/research/`)
-- `t_test.py` - Statistical significance testing
-- `anova.py` - Analysis of variance
-- `effect_size.py` - Cohen's d calculation
-- `compare_populations.py` - Population comparison
-
-#### Network Science (`primitives/network-science/`)
-- `generate_topology.py` - Create network topologies
-- `calculate_centrality.py` - Centrality metrics
-- `detect_communities.py` - Community detection
-- `measure_emergence.py` - Emergent properties
+- `primitives/file-ops/read_file.py` - Read file content with encoding support
+- `primitives/file-ops/write_file.py` - Write content to file
+- `primitives/user-interaction/get_user_input.py` - Prompt for user input
+- `primitives/user-interaction/confirm_action.py` - Yes/no confirmation
+- `primitives/data-transform/json_extract.py` - Extract fields from JSON
+- `primitives/control-flow/replicate_n_times.py` - Repeat execution N times
 
 ## Use Case Patterns
 
@@ -466,7 +436,7 @@ graph TB
 name: network-topology-study
 agents:
   - name: generate-network
-    script: primitives/network-science/generate_topology.py
+    script: scripts/network/generate_topology.py
     parameters:
       topology_type: small_world
       nodes: 100
@@ -474,7 +444,7 @@ agents:
       p: 0.1
 
   - name: calculate-metrics
-    script: primitives/network-science/calculate_centrality.py
+    script: scripts/network/calculate_centrality.py
     depends_on: [generate-network]
 
   - name: analyze-patterns
@@ -483,7 +453,7 @@ agents:
     depends_on: [calculate-metrics]
 
   - name: statistical-test
-    script: primitives/research/t_test.py
+    script: scripts/research/t_test.py
     depends_on: [analyze-patterns]
     parameters:
       baseline_type: random_network
