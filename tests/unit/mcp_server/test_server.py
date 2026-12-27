@@ -843,6 +843,7 @@ class TestMCPServerScriptTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """Create script with basic template."""
+        (tmp_path / ".llm-orc").mkdir()
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(
@@ -861,6 +862,7 @@ class TestMCPServerScriptTools:
         self, server: MCPServer, tmp_path: Path
     ) -> None:
         """Create script with extraction template."""
+        (tmp_path / ".llm-orc").mkdir()
         server._script_handler._project_path = tmp_path
 
         result = await server.call_tool(

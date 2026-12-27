@@ -20,6 +20,7 @@ from llm_orc.core.execution.scripting.resolver import (
     ScriptNotFoundError,
     ScriptResolver,
 )
+from llm_orc.mcp.project_context import ProjectContext
 from llm_orc.services.handlers.scope import NotFoundInScopeError
 from llm_orc.services.handlers.script_handler import ScriptHandler
 
@@ -523,18 +524,6 @@ class TestDeletingByTheNamesARunTakes:
         await _delete(project, name)
         assert (mine.exists(), other.exists()) == (False, True)
 
-    async def test_a_project_made_after_the_handler_is_not_called_another_scope(
-        self, project: Path
-    ) -> None:
-        shutil.rmtree(project / ".llm-orc")
-        handler = _handler(project)
-        path = _script(project, "cat/who.py")
-
-        with pytest.raises(ValueError, match="restart llm-orc"):
-            await handler.delete_script({"name": "cat/who.py", "confirm": True})
-
-        assert path.exists()
-
     async def test_a_linked_folder_does_not_stand_for_the_scopes_own(
         self, project: Path
     ) -> None:
@@ -569,33 +558,6 @@ class TestDeletingByTheNamesARunTakes:
 
         assert answer["path"] == str(own)
         assert not own.exists()
-
-    @pytest.mark.parametrize(
-        ("in_old", "in_new"), [(True, False), (False, True), (True, True)]
-    )
-    async def test_after_a_nearer_project_is_made_only_the_old_ones_file_goes(
-        self, project: Path, in_old: bool, in_new: bool
-    ) -> None:
-        shutil.rmtree(project / ".llm-orc")
-        outer = project.parent
-        (outer / ".llm-orc").mkdir()
-        handler = ScriptHandler(config_manager=ConfigurationManager(provision=False))
-        (project / ".llm-orc").mkdir()
-        old = outer / ".llm-orc" / "scripts" / "cat" / "who.py"
-        new = project / ".llm-orc" / "scripts" / "cat" / "who.py"
-        for path, wanted in ((old, in_old), (new, in_new)):
-            if wanted:
-                _write(path)
-        arguments = {"name": "cat/who.py", "confirm": True}
-
-        if in_old:
-            answer = await handler.delete_script(arguments)
-            assert answer["path"] == str(old)
-        else:
-            with pytest.raises(ValueError, match="restart llm-orc"):
-                await handler.delete_script(arguments)
-
-        assert (old.exists(), new.exists()) == (False, in_new)
 
     async def test_a_respelled_name_through_a_linked_folder_is_refused(
         self, project: Path
@@ -723,3 +685,113 @@ class TestCreatingByTheNamesARunTakes:
             await _create(project, f"scripts/{outside}")
 
         assert not outside.exists()
+
+
+_WHO = "cat/who.py"
+
+
+def _who(project: Path) -> Path:
+    return project / ".llm-orc" / "scripts" / _WHO
+
+
+@pytest.fixture
+def below(project: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A folder under the project, with no ``.llm-orc`` yet, to start from."""
+    folder = project / "sub"
+    folder.mkdir()
+    monkeypatch.chdir(folder)
+    return folder
+
+
+def _found_handler() -> ScriptHandler:
+    """One that is given no project, as a server is."""
+    return ScriptHandler(config_manager=ConfigurationManager(provision=False))
+
+
+async def _deletes_what_get_shows(handler: ScriptHandler, *files: Path) -> None:
+    there = {path for path in files if path.exists()}
+    try:
+        shown: Path | None = Path((await handler.get_script({"name": _WHO}))["path"])
+    except NotFoundInScopeError:
+        shown = None
+
+    deleting = handler.delete_script({"name": _WHO, "confirm": True})
+    if shown is None:
+        with pytest.raises(NotFoundInScopeError):
+            await deleting
+    else:
+        assert (await deleting)["path"] == str(shown)
+
+    assert {path for path in files if path.exists()} == there - {shown}
+
+
+class TestTheProjectAWriteUses:
+    """Create and delete use the project that get reads, at each call."""
+
+    @pytest.mark.parametrize(
+        ("in_old", "in_new"), [(True, False), (False, True), (True, True)]
+    )
+    async def test_delete_after_a_nearer_project_is_made(
+        self, project: Path, below: Path, in_old: bool, in_new: bool
+    ) -> None:
+        handler = _found_handler()
+        (below / ".llm-orc").mkdir()
+        for folder, wanted in ((project, in_old), (below, in_new)):
+            if wanted:
+                _write(_who(folder))
+
+        await _deletes_what_get_shows(handler, _who(project), _who(below))
+
+    @pytest.mark.parametrize("in_old", [True, False])
+    async def test_delete_after_the_nearer_project_is_removed(
+        self, project: Path, below: Path, in_old: bool
+    ) -> None:
+        _write(_who(below))
+        handler = _found_handler()
+        shutil.rmtree(below / ".llm-orc")
+        if in_old:
+            _write(_who(project))
+
+        await _deletes_what_get_shows(handler, _who(project))
+
+    @pytest.mark.parametrize("change", ["made", "removed"])
+    async def test_create_writes_where_get_finds_it(
+        self, project: Path, below: Path, change: str
+    ) -> None:
+        if change == "removed":
+            (below / ".llm-orc").mkdir()
+        handler = _found_handler()
+        if change == "made":
+            (below / ".llm-orc").mkdir()
+        else:
+            (below / ".llm-orc").rmdir()
+
+        made = await handler.create_script({"name": _WHO})
+
+        assert made["path"] == str(_who(below if change == "made" else project))
+        opened = await handler.get_script({"name": _WHO})
+        assert opened["path"] == made["path"]
+
+    async def test_a_project_made_where_there_was_none_is_written_to(
+        self, project: Path
+    ) -> None:
+        shutil.rmtree(project / ".llm-orc")
+        handler = _handler(project)
+        path = _write(_who(project))
+
+        await _deletes_what_get_shows(handler, path)
+
+    async def test_a_project_that_was_set_stays_the_project(
+        self, project: Path, tmp_path: Path
+    ) -> None:
+        given = tmp_path / "given"
+        (given / ".llm-orc").mkdir(parents=True)
+        mine = _write(_who(project))
+        handler = _found_handler()
+        handler.set_project_context(ProjectContext.create(given))
+
+        made = await handler.create_script({"name": _WHO})
+
+        assert made["path"] == str(_who(given.resolve()))
+        await _deletes_what_get_shows(handler, _who(given.resolve()), mine)
+        assert mine.exists()
