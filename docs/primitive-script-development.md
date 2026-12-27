@@ -34,6 +34,8 @@ An agent with `depends_on` gets different JSON:
 
 Its stdin has no `parameters`, so read them from `AGENT_PARAMETERS`, which every script file gets. For a later agent `INPUT_DATA` is the whole JSON and `INPUT_TEXT` is its `input_data`. To try this shape, pass the JSON to `scripts test` as `--input`: JSON with both `agent_name` and `input_data` is sent as it is.
 
+In a run, the two scripts that ask a person (`get_user_input.py`, `confirm_action.py`) get the typed answer as `input`, with `parameters`, whether or not the agent has `depends_on`.
+
 A script reports failure by exiting with a code other than 0, or by printing a JSON object with `"success": false` or a non-empty `error`. The run marks that agent failed.
 
 A script may run for `performance.execution.default_timeout` seconds, set in `.llm-orc/config.yaml` or the global `config.yaml`. The global file llm-orc writes on its first run says 60. With no such setting it is 300. An agent's own `timeout_seconds` overrides it in a run. `scripts test` uses the configured default.

@@ -228,7 +228,7 @@ All script agents communicate via JSON I/O following Pydantic schemas:
 
 ### Input Schema (ScriptAgentInput)
 
-An agent with `depends_on` gets this shape. An agent with no `depends_on` gets `input`, `parameters` and `context` instead. See [What a script receives](primitive-script-development.md#what-a-script-receives).
+An agent with `depends_on` gets this shape. An agent with no `depends_on` gets `input`, `parameters` and `context` instead. In a run, `get_user_input.py` and `confirm_action.py` get the typed answer as `input`, with `parameters`, either way. See [What a script receives](primitive-script-development.md#what-a-script-receives).
 
 ```python
 class ScriptAgentInput(BaseModel):
@@ -359,7 +359,9 @@ agents:
 
 ## Primitive Categories
 
-### Core Primitives (in llm-orchestra-library)
+### Core Primitives
+
+llm-orc ships six of these: `read_file.py`, `write_file.py`, `json_extract.py`, `replicate_n_times.py`, `get_user_input.py` and `confirm_action.py`.
 
 #### File Operations (`primitives/file-ops/`)
 - `read_file.py` - Read file content with encoding support
