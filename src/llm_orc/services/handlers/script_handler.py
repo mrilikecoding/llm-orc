@@ -1,5 +1,6 @@
 """Script management handler for MCP server."""
 
+import ast
 import os
 import posixpath
 import subprocess
@@ -192,38 +193,19 @@ class ScriptHandler:
         return {
             "name": name,
             "path": path,
-            "description": self._extract_docstring(source),
+            "description": (
+                self._extract_docstring(source) if path.endswith(".py") else ""
+            ),
             "source": source,
         }
 
     def _extract_docstring(self, content: str) -> str:
-        """Extract module docstring from Python source code."""
-        lines = content.split("\n")
-        in_docstring = False
-        docstring_lines: list[str] = []
-
-        for line in lines:
-            if '"""' in line or "'''" in line:
-                if in_docstring:
-                    break
-                in_docstring = True
-                if line.count('"""') == 2 or line.count("'''") == 2:
-                    return self._strip_docstring_quotes(line.strip())
-            elif in_docstring:
-                docstring_lines.append(line)
-
-        if docstring_lines:
-            return "\n".join(docstring_lines).strip()
-        return ""
-
-    def _strip_docstring_quotes(self, text: str) -> str:
-        """Remove docstring quote marks from text."""
-        for quote in ('"""', "'''"):
-            if text.startswith(quote):
-                text = text[3:]
-            if text.endswith(quote):
-                text = text[:-3]
-        return text.strip()
+        """The module docstring of Python source, empty when it does not parse."""
+        try:
+            module = ast.parse(content.removeprefix("\ufeff"))
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return ""
+        return ast.get_docstring(module) or ""
 
     async def test_script(self, arguments: dict[str, Any]) -> dict[str, Any]:
         """Run a script the list can show, as a run would."""

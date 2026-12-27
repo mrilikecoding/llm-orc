@@ -1114,14 +1114,6 @@ class TestMCPServerHelperMethods:
 
         assert result == ""
 
-    def test_strip_docstring_quotes(self, server: MCPServer) -> None:
-        """Strip triple quotes from docstring."""
-        text = '"""Test docstring"""'
-
-        result = server._script_handler._strip_docstring_quotes(text)
-
-        assert result == "Test docstring"
-
     def test_get_scripts_dir_with_project_path(
         self, server: MCPServer, tmp_path: Path
     ) -> None:
