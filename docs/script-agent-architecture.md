@@ -367,7 +367,7 @@ llm-orc ships these six:
 - `primitives/user-interaction/get_user_input.py` - Prompt for user input
 - `primitives/user-interaction/confirm_action.py` - Yes/no confirmation
 - `primitives/data-transform/json_extract.py` - Extract fields from JSON
-- `primitives/control-flow/replicate_n_times.py` - Repeat execution N times
+- `primitives/control-flow/replicate_n_times.py` - List N replications, each with its own number and random seed
 
 ## Use Case Patterns
 
