@@ -835,9 +835,18 @@ class TestTheDescription:
 
         assert opened["description"] == description
 
-    async def test_quotes_in_another_language_are_not_one(self, project: Path) -> None:
-        _script(project, "s.sh", "#!/bin/sh\necho '''\necho two\necho '''\n")
+    @pytest.mark.parametrize(
+        ("name", "source"),
+        [
+            ("s.sh", "#!/bin/sh\necho '''\necho two\necho '''\n"),
+            ("s.js", '"use strict"\n'),
+        ],
+    )
+    async def test_quotes_in_another_language_are_not_one(
+        self, project: Path, name: str, source: str
+    ) -> None:
+        _script(project, name, source)
 
-        opened = await _handler(project).get_script({"name": "s.sh"})
+        opened = await _handler(project).get_script({"name": name})
 
         assert opened["description"] == ""
