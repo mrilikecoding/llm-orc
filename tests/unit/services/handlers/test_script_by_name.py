@@ -795,3 +795,49 @@ class TestTheProjectAWriteUses:
         assert made["path"] == str(_who(given.resolve()))
         await _deletes_what_get_shows(handler, _who(given.resolve()), mine)
         assert mine.exists()
+
+
+class TestTheDescription:
+    """A Python script's description is its module docstring."""
+
+    @pytest.mark.parametrize(
+        ("source", "description"),
+        [
+            (
+                '"""First line.\n\nSecond line.\nThird.\n"""\n',
+                "First line.\n\nSecond line.\nThird.",
+            ),
+            ('#!/usr/bin/env python\n"""One line."""\n', "One line."),
+            ('"""\nNext line.\n"""\n', "Next line."),
+            ('\ufeff"""After a byte order mark."""\n', "After a byte order mark."),
+            ('import sys\n\n\ndef f() -> None:\n    """Not the module\'s."""\n', ""),
+            ('"""Cut off."""\ndef (:\n', ""),
+            ('"""Never closed.\n', ""),
+            ('"""Holds a null."""\n\0\n', ""),
+        ],
+        ids=[
+            "from the opening line",
+            "one line",
+            "from the next line",
+            "byte order mark",
+            "none",
+            "does not parse",
+            "never closed",
+            "null byte",
+        ],
+    )
+    async def test_of_a_python_script(
+        self, project: Path, source: str, description: str
+    ) -> None:
+        _script(project, "s.py", source)
+
+        opened = await _handler(project).get_script({"name": "s.py"})
+
+        assert opened["description"] == description
+
+    async def test_quotes_in_another_language_are_not_one(self, project: Path) -> None:
+        _script(project, "s.sh", "#!/bin/sh\necho '''\necho two\necho '''\n")
+
+        opened = await _handler(project).get_script({"name": "s.sh"})
+
+        assert opened["description"] == ""
